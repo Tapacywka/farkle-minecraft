@@ -12,6 +12,28 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DiceMotionTest {
+    @Test void upperRightDiceInSlowMotionTakeTipGraduallyAtThirtyFps() {
+        Random rng = new Random(205);
+        var first = new DiceMotion(rng, 63, true, List.of());
+        var held = new ArrayList<Vector3f>();
+        for (int k = 0; k < 4; k++)
+            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float)FarkleSession.KEPT_ROW));
+        var second = new DiceMotion(rng, 3, true, held);
+        var hull = new DieHull();
+        for (var track : List.of(first.tracks[1], second.tracks[0])) {
+            for (int t = 180; t < first.duration; t++) {
+                Quaternionf a = track.rotation(t), b = track.rotation(t + 34);
+                double degrees = Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))));
+                assertTrue(degrees < 14, "Sudden turn at " + t);
+                hull.set(a);
+                float height = track.position(t).y + hull.height;
+                hull.set(b);
+                float drop = height - track.position(t + 34).y - hull.height;
+                assertTrue(drop < .13f * FarkleSession.DIE, "Sudden drop at " + t);
+            }
+        }
+    }
+
     @Test void airborneContactChangesBothVerticalVelocities() {
         for (int seed = 0; seed < 100; seed++) {
             var motion = new DiceMotion(new Random(seed), 3, false, List.of());

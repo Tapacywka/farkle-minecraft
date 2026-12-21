@@ -56,13 +56,17 @@ final class DiceMotion {
     }
 
     static final class Track {
+        private static final int RETURN_MS = 82;
+        private static final int REST_MS = 65;
+        private static final int MAX_TIP_MS = 250;
+        static final int SETTLE_MS = MAX_TIP_MS + RETURN_MS + REST_MS;
         private final Vector3f[] points;
         private final Quaternionf[] turns;
         private final DieHull hull = new DieHull();
         private final Quaternionf pose = new Quaternionf();
         private final Quaternionf flat = new Quaternionf();
         private final Vector3f rockAxis = new Vector3f();
-        private int settle = -1;
+        private int settle = -1, tipMs;
         private float rockAngle, angularX, angularZ;
         private float x, z, vx, vz, h, vy, spin;
         float yaw;
@@ -86,8 +90,8 @@ final class DiceMotion {
         // not move any vertex, and lets the game choose the upward number.
         private void orient(int step, int latest) {
             // Slow dice tip first. Reserve time for faster dice to settle too.
-            if (settle < 0 && (step >= latest || (step >= latest - 115 && h == 0
-                    && angularX * angularX + angularZ * angularZ < 1.8f))) {
+            if (settle < 0 && (step >= latest || (step >= latest - 185 && h == 0
+                    && angularX * angularX + angularZ * angularZ < 5f))) {
                 settle = step;
             }
             if (settle < 0) {
@@ -114,26 +118,42 @@ final class DiceMotion {
                     flat.rotationY(yaw);
                     rockAxis.set(normal.z, 0, -normal.x);
                     rockAngle = (float)Math.acos(Math.clamp(normal.y, -1f, 1f));
+                    // A die poised on a corner needs more time to descend than
+                    // one already almost flat. Bound the peak angular velocity.
+                    tipMs = Math.min(MAX_TIP_MS, 120 + Math.round(130 * rockAngle));
                     if (rockAxis.lengthSquared() > 1e-10f) rockAxis.normalize();
                     else rockAxis.set(1, 0, 0);
                 }
-                // A damped tip through level, then a smaller return. The support
-                // height follows the rotating edge all the way to a flat face.
-                float t = Math.min(1, (step - settle) / (float)(turns.length - 1 - latest));
-                float angle = rockAngle * (float)(Math.exp(-5.4 * t)
-                        * (Math.cos(8 * t) + .675 * Math.sin(8 * t)));
-                if (t > .8f) angle *= (1 - t) * 5;
-                if (t == 1) pose.set(flat);
-                else pose.rotationAxis(angle, rockAxis).mul(flat);
+                int elapsed = step - settle;
+                int back = elapsed - tipMs;
+                if (back >= RETURN_MS + REST_MS) {
+                    pose.set(flat);
+                } else {
+                    float tilt = back < 0 ? ease(1, -.092f, elapsed / (float)tipMs)
+                            : back < RETURN_MS ? ease(-.092f, .016f, back / (float)RETURN_MS)
+                            : ease(.016f, 0, (back - RETURN_MS) / (float)REST_MS);
+                    pose.rotationAxis(rockAngle * tilt, rockAxis).mul(flat);
+                    // Carry the incoming spin into the tip instead of stopping
+                    // at the balancing point for a frame.
+                    if (elapsed < 80) {
+                        float remaining = 1 - elapsed / 80f;
+                        float drift = elapsed * DT * remaining * remaining;
+                        pose.premul(new Quaternionf().rotationXYZ(angularX * drift, 0, angularZ * drift));
+                    }
+                }
             }
             hull.set(pose);
             turns[step] = new Quaternionf(pose);
+        }
+
+        private static float ease(float from, float to, float t) {
+            return from + (to - from) * t * t * (3 - 2 * t);
         }
     }
 
     DiceMotion(Random rng, int mask, boolean cup, List<Vector3f> obstacles) {
         fromCup = cup;
-        duration = cup ? 540 : 980;
+        duration = (cup ? 338 : 744) + Track.SETTLE_MS;
         row = obstacles.stream().map(p -> new Recoil(p, duration)).toArray(Recoil[]::new);
         int steps = duration;
         int count = Integer.bitCount(mask);
@@ -178,7 +198,7 @@ final class DiceMotion {
             for (Track d : tracks) {
                 if (d == null) continue;
                 if (step > 0) advance(d, ms, cup);
-                d.orient(step, steps - (cup ? 202 : 236));
+                d.orient(step, steps - Track.SETTLE_MS);
             }
             for (Recoil r : row) r.advance(ms);
             // Resolve chains (including a die squeezed between a neighbour and a rail).
