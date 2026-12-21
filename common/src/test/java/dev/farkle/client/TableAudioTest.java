@@ -8,6 +8,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class TableAudioTest {
     private final TableAudio audio = new TableAudio();
 
+    @Test void eachDieSoundsAtItsOwnLandingInsideTheCup() {
+        var sources = new org.joml.Vector3f[6];
+        for (int count = 1; count <= 6; count++) {
+            sources[count-1] = new org.joml.Vector3f(.15f * count - .5f, .053f, .22f);
+            var g = new DiceGather(500, sources);
+            audio.load(g, p -> new Vec3(p.x, p.y, p.z));
+            for (int i = 0; i < count; i++) {
+                long at = g.start + g.landing(i);
+                assertNull(audio.poll(at-1));
+                var hit = audio.poll(at);
+                assertEquals(i < 2 ? "single" : "clack", hit.sound());
+                var p = g.position(g.die(i), g.landing(i));
+                assertEquals(new Vec3(p.x, p.y, p.z), hit.point());
+            }
+            assertNull(audio.poll(g.start + g.withdraw + 1));
+        }
+    }
+
     @Test void throwSoundsFollowTheWristAndTheRim() {
         audio.throwCup(700, 6, p -> new Vec3(p.x, p.y, p.z));
         var cues = new java.util.ArrayList<TableAudio.Cue>();

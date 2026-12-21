@@ -68,8 +68,9 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         Matrix4f cup = session.cup(now);
         float t = session.throwTime(now);
         boolean throwing = cup != null && t >= 0;
-        Matrix4f left = throwing ? CupThrow.leftArm(t) : session.pickingArm(true, now);
-        Matrix4f right = throwing ? CupThrow.arm(t) : session.pickingArm(false, now);
+        Matrix4f left = throwing ? (t < CupThrow.SHAKE_UP ? CupThrow.supportingArm(cup, t)
+                : CupThrow.leftArm(t)) : session.pickingArm(true, now);
+        Matrix4f right = throwing ? CupThrow.holdingArm(cup, t) : session.pickingArm(false, now);
         if (throwing || left != null || right != null) {
             renderHands(session, cup, left, right, pose, buffers, topLight);
         }
@@ -105,14 +106,11 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         if (cup != null) {
             pose.pushPose();
             pose.mulPose(cup);
-            for (int layer = 0; layer < 2; layer++) {
-                boolean upper = layer == 1;
-                var rotation = session.loadRotation(upper, session.frameTime());
-                if (rotation == null) continue;
-                float t = session.throwTime(session.frameTime());
+            for (int i = 0; i < session.dice.length; i++) {
+                Matrix4f inside = session.insideCup(i, session.frameTime());
+                if (inside == null) break;
                 pose.pushPose();
-                pose.translate(0, CupThrow.loadHeight(upper, t), 0);
-                pose.mulPose(rotation);
+                pose.mulPose(inside);
                 pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
                 TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)),
                         light, OverlayTexture.NO_OVERLAY);

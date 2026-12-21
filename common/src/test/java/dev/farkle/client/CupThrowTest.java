@@ -145,7 +145,8 @@ class CupThrowTest {
         for (int frame = 0; frame <= 180; frame++) {
             for (Vector3f p : cupHull(frame / 60f)) {
                 if (p.y < 1 / 16f) {
-                    assertTrue(Math.max(Math.abs(p.x), Math.abs(p.z)) < FarkleSession.FIELD_EDGE);
+                    assertTrue(Math.max(Math.abs(p.x), Math.abs(p.z)) < FarkleSession.FIELD_EDGE,
+                            "Rail contact at frame " + frame + " " + p);
                 }
             }
         }
@@ -218,8 +219,28 @@ class CupThrowTest {
         return out;
     }
 
+    @Test void bothSleevesClearTheLeatherWhileLoadingAndClosingTheGrip() {
+        var sources = new Vector3f[6];
+        for (int count = 1; count <= 6; count++) {
+            sources[count-1] = new Vector3f(-.59f + .17f * (count-1), .053f, .71f);
+            var g = new DiceGather(0, sources);
+            for (int ms = 0; ms <= g.duration; ms += 5) {
+                if (g.cup(ms) == null) continue;
+                var hull = cupHull(g.cup(ms));
+                var left = corners(g.arm(true, ms), .25f, .5f, 0, .75f, -.125f, .125f);
+                var right = corners(g.arm(false, ms), -.5f, -.25f, 0, .75f, -.125f, .125f);
+                assertTrue(separated(left, hull), "left " + count + " at " + (ms - g.withdraw));
+                assertTrue(separated(right, hull), "right " + count + " at " + (ms - g.withdraw));
+            }
+        }
+    }
+
     private static Vector3f[] cupHull(float t) {
-        Matrix4f m = CupThrow.cup(t).scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
+        return cupHull(CupThrow.cup(t));
+    }
+
+    private static Vector3f[] cupHull(Matrix4f pose) {
+        Matrix4f m = pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
         Vector3f[] hull = new Vector3f[CUP_SIDES * 2];
         for (int i=0;i<CUP_SIDES;i++) {
             hull[i] = m.transformPosition(TableMeshes.rim(i,0.5f,0.5f));

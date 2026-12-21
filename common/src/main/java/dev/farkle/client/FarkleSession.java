@@ -94,6 +94,7 @@ public final class FarkleSession {
     private float leanFrom;
     private PickingHands hands;
     private DiceGather gather;
+    private CupLoad load;
     private long withdrawAt = Long.MIN_VALUE / 2;
 
     FarkleSession(BlockPos table) {
@@ -308,7 +309,9 @@ public final class FarkleSession {
         }
         throwStart = now + delay;
         released = false;
-        audio.throwCup(throwStart, Integer.bitCount(game.freeMask()), this::fromTable);
+        int count = Integer.bitCount(game.freeMask());
+        load = new CupLoad(count, gather != null);
+        audio.throwCup(throwStart, count, this::fromTable);
     }
 
     void humanBank() {
@@ -352,6 +355,7 @@ public final class FarkleSession {
 
     private void clearTable() {
         gather = null;
+        load = null;
         for (Die d : dice) {
             d.onTable = false;
             d.slot = -1;
@@ -414,12 +418,11 @@ public final class FarkleSession {
             nextSlot = 0;
         }
         if (human) {
-            gather = new DiceGather(now + (anyKept ? PickingHands.GATHER : 180), sources);
+            gather = new DiceGather(now + (anyKept ? PickingHands.GATHER : 450), sources);
             setAsideUntil = gather.start + gather.withdraw;
             int free = Integer.bitCount(game.freeMask());
             audio.gather(gather.start + gather.contact(gather.first()), fromTable(sources[gather.first()]), free);
-            audio.load(gather.start + gather.firstLanding(), fromTable(gather.cup(gather.withdraw)
-                    .getTranslation(new Vector3f())), free);
+            audio.load(gather, this::fromTable);
         }
     }
 
@@ -429,6 +432,7 @@ public final class FarkleSession {
      */
     private void roll(boolean fromCup) {
         gather = null;
+        load = null;
         game.roll();
         long now = Util.getMillis();
         int mask = game.freeMask();
@@ -498,19 +502,18 @@ public final class FarkleSession {
     Matrix4f cup(long now) {
         if (showing && gather != null && gather.active(gather.elapsed(now))) return gather.cup(gather.elapsed(now));
         float t = throwTime(now);
-        return showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, t) ? CupThrow.cup(t) : null;
+        if (!showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, t)) return null;
+        return gather == null ? CupThrow.cup(t) : CupThrow.reloaded(t);
     }
 
-    // Only the two exposed layers are visible through the mouth. Keep the
-    // previous faces until the cup is inverted, before generating the roll.
-    Quaternionf loadRotation(boolean upper, long now) {
-        float t = throwTime(now);
-        if (t >= CupThrow.FLIP || (upper && Integer.bitCount(game.freeMask()) < 2)) return null;
-        if (gather == null) return new Quaternionf(FACE_UP[upper ? 3 : 1]);
-        int ms = gather.elapsed(now);
-        int i = gather.loaded(ms, upper);
-        if (i < 0) return null;
-        return new Quaternionf().rotationY(gather.yaw(i, ms, dice[i].yaw)).mul(FACE_UP[game.dice[i]-1]);
+    // The result is generated only after the mouth has turned away.
+    Matrix4f insideCup(int index, long now) {
+        if (load == null || now - throwStart >= CupLoad.HIDDEN_MS) return null;
+        if (gather != null && (index >= gather.count || gather.elapsed(now) < gather.landing(index))) return null;
+        Matrix4f pose = new Matrix4f().translate(load.position(index, (int)Math.max(0, now - throwStart)));
+        if (gather == null) return pose.rotate(FACE_UP[index]);
+        int die = gather.die(index);
+        return pose.rotateY(gather.yaw(die, gather.elapsed(now), dice[die].yaw)).rotate(FACE_UP[game.dice[die]-1]);
     }
 
     static boolean showThrowProps(boolean showing, boolean human, FarkleGame.Phase phase, float t) {

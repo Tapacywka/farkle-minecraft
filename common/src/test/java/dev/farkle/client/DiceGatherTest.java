@@ -23,12 +23,12 @@ class DiceGatherTest {
                 int t = g.pour;
                 while (t <= g.withdraw && g.visible(i, t)) t++;
                 assertTrue(t <= g.withdraw);
-                boolean upper = t > g.firstLanding();
-                assertEquals(i, g.loaded(t, upper));
+                int slot = 0;
+                while (g.die(slot) != i) slot++;
+                assertEquals(g.landing(slot), t);
                 var inside = g.cup(t).invert().transformPosition(g.position(i, t - 1));
-                assertTrue(Math.abs(inside.x) < .001 && Math.abs(inside.z) < .001);
+                assertTrue(inside.distance(CupLoad.rest(slot, g.count)) < .005f);
                 assertTrue(Math.abs(inside.y) + FarkleSession.DIE / 2 < CupThrow.CUP_H / 2);
-                assertEquals(CupThrow.loadHeight(upper, 0), inside.y, .005f);
                 last = Math.max(last, t);
             }
             assertEquals(g.withdraw, last);
@@ -36,19 +36,28 @@ class DiceGatherTest {
     }
 
     @Test void visibleLoadStaysBelowTheRimDuringBothShakes() {
-        for (int ms = 0; ms <= 630; ms++) {
-            float low = CupThrow.loadHeight(false, ms / 1000f);
-            float high = CupThrow.loadHeight(true, ms / 1000f);
-            assertTrue(low - FarkleSession.DIE / 2 > -.43f * CupThrow.CUP_H);
-            assertTrue(high + FarkleSession.DIE / 2 < .5f * CupThrow.CUP_H);
-            assertTrue(high - low > FarkleSession.DIE);
+        for (int count = 1; count <= 6; count++) {
+            CupLoad load = new CupLoad(count, count < 6);
+            float travel = 0;
+            for (int ms = 0; ms <= CupLoad.HIDDEN_MS; ms++) {
+                for (int i = 0; i < count; i++) {
+                    Vector3f p = load.position(i, ms);
+                    assertTrue(p.y - .053f >= -.43f * CupThrow.CUP_H);
+                    assertTrue(p.y + .053f <= .5f * CupThrow.CUP_H);
+                    assertTrue(Math.abs(p.z) <= CupLoad.travel(p.y, p.x) + 1e-6f);
+                    if (i >= 2) assertTrue(p.y - load.position(i-2, ms).y >= FarkleSession.DIE - 1e-6f);
+                    travel = Math.max(travel, p.distance(CupLoad.rest(i, count)));
+                }
+            }
+            assertTrue(travel > .01f);
         }
     }
 
     @Test void cupAndBothWristsMatchTheFirstThrowFrame() {
         var g = new DiceGather(0, new Vector3f[]{new Vector3f(.1f, .053f, .38f)});
-        assertTrue(g.cup(g.duration).equals(CupThrow.cup(0), .00001f));
-        assertTrue(g.arm(false, g.duration).equals(CupThrow.arm(0), .00001f));
-        assertTrue(g.arm(true, g.duration).equals(CupThrow.leftArm(0), .00001f));
+        var start = CupThrow.reloaded(0);
+        assertTrue(g.cup(g.duration).equals(start, .00001f));
+        assertTrue(g.arm(false, g.duration).equals(CupThrow.holdingArm(start, 0), .00001f));
+        assertTrue(g.arm(true, g.duration).equals(CupThrow.supportingArm(start, 0), .00001f));
     }
 }

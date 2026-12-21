@@ -16,8 +16,8 @@ final class CupThrow {
     static final float SEAT_PITCH = 29;
 
     static final float DURATION = 2.90f; // seconds
-    static final float CUP_W = 0.232f;
-    static final float CUP_H = 0.272f;
+    static final float CUP_W = 0.278f;
+    static final float CUP_H = 0.375f;
     // Direction changes of the two-handed shake, then the one-handed flip.
     static final float SHAKE_UP = 0.17f;
     static final float SHAKE_BACK = 0.285f;
@@ -57,7 +57,7 @@ final class CupThrow {
     }
 
     private static final Key[] KEYS = {
-            new Key(0, new Vector3f(-0.06f, 0.27f, 1.43f), 12, 21, true),
+            new Key(0, new Vector3f(-0.06f, 0.345f, 1.43f), 12, 21, true),
             new Key(SHAKE_UP, -0.012f, 0.505f, 1.08f, 12, 28),
             new Key(SHAKE_BACK, -0.057f, 0.369f, 1.135f, 21, 17),
             new Key(SECOND_UP, 0.064f, 0.518f, 1.01f, 10, 34),
@@ -65,29 +65,27 @@ final class CupThrow {
             new Key(0.59f, 0.43f, 0.508f, 0.79f, 12, 87),
             new Key(FLIP, 0.47f, 0.525f, 0.67f, 6, 112),
             new Key(0.72f, 0.405f, 0.365f, 0.455f, 1, 154),
-            new Key(0.785f, 0.32f, 0.182f, 0.36f, 0, 177),
+            new Key(0.785f, 0.32f, 0.232f, 0.36f, 0, 177),
             new Key(SLAM, new Vector3f(0.305f, CUP_H / 2, 0.35f), 0, 180, true),
             new Key(SWEEP, 0.31f, CUP_H / 2, 0.36f, 0, 180),
             new Key(1.08f, 0.35f, CUP_H / 2, 0.46f, 0, 180),
             new Key(TURN, 0.315f, CUP_H / 2, 0.51f, 0, 180),
             new Key(1.36f, 0.186f, CUP_H / 2, 0.452f, 0, 180),
             new Key(REVEAL, SPILL, 0, 180, true),
-            new Key(SPILL_START, 0.155f, 0.316f, 0.365f, 1, 172),
+            new Key(SPILL_START, 0.155f, 0.353f, 0.365f, 1, 172),
             new Key(1.59f, 0.382f, 0.529f, 0.32f, 9, 104),
             new Key(1.68f, 0.591f, 0.59f, 0.395f, 18, 50),
             new Key(1.765f, 0.68f, 0.494f, 0.488f, 16, 20),
-            new Key(1.89f, 0.653f, 0.208f, 0.61f, 3, 5),
+            new Key(1.89f, 0.653f, 0.255f, 0.61f, 3, 5),
             new Key(SET_DOWN, REST, 0, 0, true)
     };
 
     private CupThrow() {}
 
-    // At each change of direction the loose load catches up with the wrist.
-    static float loadHeight(boolean upper, float t) {
-        float lift = smooth(t, .08f, SHAKE_UP) - smooth(t, SHAKE_UP, SHAKE_BACK)
-                + smooth(t, SHAKE_BACK, SECOND_UP) - smooth(t, SECOND_UP, SECOND_BACK)
-                + smooth(t, SECOND_BACK, FLIP);
-        return (upper ? .049f : -.061f) + .022f * lift;
+    // Keep a freshly filled cup in view instead of fetching it a second time.
+    static Matrix4f reloaded(float t) {
+        float u = 1 - smooth(t, 0, SHAKE_UP);
+        return cup(t).translateLocal(.035f * u, .047f * u, -.313f * u);
     }
 
     static Matrix4f cup(float t) {
@@ -143,6 +141,14 @@ final class CupThrow {
         }
     }
 
+    // Keep an approaching wrist outside the leather, including the raised rim.
+    static void clearRim(Matrix4f cup, Vector3f dir, Vector3f wrist) {
+        Vector3f delta = new Vector3f(wrist).sub(cup.getTranslation(new Vector3f()));
+        if (delta.lengthSquared() < 1e-8f) delta.set(-1, 0, 0);
+        Vector3f contact = grip(cup, dir, delta.normalize());
+        if (delta.dot(contact) > delta.dot(wrist)) wrist.set(contact);
+    }
+
     private static Vector3f grip(Matrix4f cup, Vector3f dir, Vector3f ray) {
         Quaternionf inv = cup.getNormalizedRotation(new Quaternionf()).conjugate();
         Vector3f localRay = inv.transform(new Vector3f(ray));
@@ -180,12 +186,14 @@ final class CupThrow {
     // The left hand briefly steadies the cup at the bottom of the frame, then falls away.
     static Matrix4f leftArm(float t) {
         if (t < 0 || t >= 0.62f) return null;
-        float lift = smooth(t, 0.07f, 0.39f);
+        return supportingArm(cup(Math.min(t, 0.39f)), t);
+    }
+
+    static Matrix4f supportingArm(Matrix4f cup, float t) {
         float drop = smooth(t, 0.365f, 0.62f);
-        Matrix4f cup = cup(Math.min(t, 0.39f));
         Vector3f dir = cup.getTranslation(new Vector3f()).sub(-1.3f, 0.82f, 2.12f).normalize();
-        Vector3f fist = grip(cup, dir, new Vector3f(-1, 0.33f, 0.15f));
-        fist.add(-0.05f * (1 - lift) - 0.23f * drop, -0.30f * drop, 0.28f * drop);
+        Vector3f fist = grip(cup, dir, new Vector3f(-1, .61f, .15f));
+        fist.add(-.23f * drop, -.30f * drop, .28f * drop);
         // Left arm pivot is at +6 px, with the palm on the opposite face.
         return armTo(fist, dir).translate(-6 / 16f, 0, 0).rotateY(Mth.PI).translate(-6 / 16f, 0, 0);
     }

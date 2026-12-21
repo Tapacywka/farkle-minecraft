@@ -84,7 +84,7 @@ final class TableMeshes {
             Vector3f a=rim(i,0.5f,0.5f), b=rim(j,0.5f,0.5f);
             Vector3f c=rim(i,0.414f,-0.5f), d=rim(j,0.414f,-0.5f);
             Vector3f e=rim(i,0.445f,0.5f), f=rim(j,0.445f,0.5f);
-            Vector3f g=rim(i,0.365f,-0.43f), h=rim(j,0.365f,-0.43f);
+            Vector3f g=rim(i,CupLoad.BASE_RADIUS,-0.43f), h=rim(j,CupLoad.BASE_RADIUS,-0.43f);
             Vector3f up=new Vector3f(0,1,0), down=new Vector3f(0,-1,0);
             mesh.quad(d,c,a,b,a,u,0,v,0.5f,-1);
             mesh.quad(g,h,f,e,new Vector3f(a).negate(),u,0.5f,v,1,-1);

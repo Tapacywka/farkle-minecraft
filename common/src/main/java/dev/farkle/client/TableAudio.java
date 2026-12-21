@@ -82,8 +82,13 @@ final class TableAudio {
         add(time, count == 1 ? "slide" : "gather", point, 0.24f + count * 0.035f);
     }
 
-    void load(long time, Vec3 point, int count) {
-        add(time, count == 1 ? "single" : "rattle", point, .14f + count * .025f);
+    void load(DiceGather gather, Function<Vector3f, Vec3> toBoard) {
+        for (int i = 0; i < gather.count; i++) {
+            int ms = gather.landing(i);
+            Vector3f p = gather.position(gather.die(i), ms);
+            add(gather.start + ms, i < 2 ? "single" : "clack", toBoard.apply(p),
+                    i == 0 ? .24f : .155f - .009f * i);
+        }
     }
 
     void placed(long time, Vec3 point, int count) {
