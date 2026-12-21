@@ -34,14 +34,17 @@ final class TableAudio {
         cup(start, CupThrow.SHAKE_UP, inside, 0.31f * load, toBoard);
         cup(start, CupThrow.SHAKE_BACK, inside, 0.40f * load, toBoard);
         cup(start, CupThrow.FLIP, inside, 0.24f * load, toBoard);
-        cup(start, CupThrow.SLAM, "slam", 0.60f, toBoard);
+        cup(start, CupThrow.SLAM, "slam", 0.46f + 0.13f * load, toBoard);
         // The rim hits first. The load then settles under the inverted cup.
         cup(start, CupThrow.SLAM + 0.032f, inside, 0.29f * load, toBoard);
-        cup(start, CupThrow.SWEEP, "rim", 0.075f, toBoard);
-        cup(start, CupThrow.TURN, "single", 0.14f * load, toBoard);
-        cup(start, CupThrow.SPILL_START, count == 1 ? "clack" : "spill", 0.26f * load, toBoard);
-        cup(start, CupThrow.SET_DOWN, "down", 0.23f, toBoard);
-        cup(start, CupThrow.RELEASE, "leather", 0.055f, toBoard);
+        cup(start, CupThrow.SWEEP, "rim", 0.052f, toBoard);
+        cup(start, CupThrow.TURN, "single", 0.11f * load, toBoard);
+        if (count > 1) {
+            add(start + Math.round(CupThrow.SPILL_START * 1000), "spill",
+                    toBoard.apply(new Vector3f(CupThrow.SPILL)), 0.24f * load);
+        }
+        cup(start, CupThrow.SET_DOWN, "down", 0.20f, toBoard);
+        cup(start, CupThrow.RELEASE, "leather", 0.038f, toBoard);
     }
 
     private void cup(long start, float t, String sound, float volume, Function<Vector3f, Vec3> toBoard) {
@@ -55,11 +58,12 @@ final class TableAudio {
         float hit = cup ? FarkleSession.FIRST_BOUNCE : 1f / 3;
         float force = cup ? 0.40f * 350 / duration : 0.56f;
         float volume = force / (float)Math.sqrt(1 + 0.30f * (count - 1));
-        Vec3 first = from.lerp(rest, 1 - Math.pow(1 - hit, 3));
+        Vec3 first = from.lerp(rest, FarkleSession.rollProgress(hit));
         add(start + Math.round(duration * hit), "clack", first, volume);
         if (cup) {
-            add(start + Math.round(duration * FarkleSession.SECOND_BOUNCE), "clack", rest, volume * 0.33f);
-            add(start + duration, "clack", rest, volume * 0.11f);
+            Vec3 second = from.lerp(rest, FarkleSession.rollProgress(FarkleSession.SECOND_BOUNCE));
+            add(start + Math.round(duration * FarkleSession.SECOND_BOUNCE), "clack", second, volume * 0.32f);
+            add(start + duration, "clack", rest, volume * 0.095f);
         }
     }
 
@@ -89,16 +93,35 @@ final class TableAudio {
         return null;
     }
 
+    // Impacts falling in the same frame would otherwise start identical
+    // samples in phase. Mix their energy at the weighted contact point.
+    static Cue mergeImpacts(Cue a, Cue b) {
+        float e1 = a.volume * a.volume, e2 = b.volume * b.volume;
+        return new Cue(Math.max(a.time, b.time), "clack", a.point.lerp(b.point, e2 / (e1 + e2)),
+                (float)Math.sqrt(e1 + e2));
+    }
+
     void playDue(long now, BlockPos table) {
+        Cue impact = null;
         Cue cue;
         while ((cue = poll(now)) != null) {
-            Vec3 pos = cue.point.add(table.getX(), table.getY(), table.getZ());
-            // Audio randomness must never advance the dice generator.
-            float pitch = 0.955f + ThreadLocalRandom.current().nextFloat() * 0.09f;
-            Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(
-                    FarkleMod.id("table." + cue.sound), SoundSource.BLOCKS, cue.volume, pitch,
-                    SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
-                    pos.x, pos.y, pos.z, false));
+            if (cue.sound.equals("clack")) {
+                if (now - cue.time <= 65) impact = impact == null ? cue : mergeImpacts(impact, cue);
+            } else {
+                play(cue, table);
+            }
         }
+        if (impact != null) play(impact, table);
+    }
+
+    private void play(Cue cue, BlockPos table) {
+        Vec3 pos = cue.point.add(table.getX(), table.getY(), table.getZ());
+        // Audio randomness must never advance the dice generator.
+        float pitch = 1 + ThreadLocalRandom.current().nextFloat(-0.035f, 0.035f);
+        float gain = Math.min(0.58f, cue.volume);
+        Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(
+                FarkleMod.id("table." + cue.sound), SoundSource.BLOCKS, gain, pitch,
+                SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
+                pos.x, pos.y, pos.z, false));
     }
 }

@@ -60,8 +60,8 @@ final class CupThrow {
             new Key(SHAKE_UP, 0.042f, 0.49f, 1.16f, 14, 35),
             new Key(SHAKE_BACK, 0.006f, 0.405f, 1.213f, 23, 23),
             new Key(0.50f, 0.26f, 0.455f, 1.00f, 24, 53),
-            new Key(0.59f, 0.43f, 0.515f, 0.79f, 12, 87),
-            new Key(FLIP, 0.47f, 0.516f, 0.67f, 6, 112),
+            new Key(0.59f, 0.43f, 0.508f, 0.79f, 12, 87),
+            new Key(FLIP, 0.47f, 0.525f, 0.67f, 6, 112),
             new Key(0.72f, 0.405f, 0.365f, 0.455f, 1, 154),
             new Key(0.785f, 0.32f, 0.182f, 0.36f, 0, 177),
             new Key(SLAM, new Vector3f(0.305f, CUP_H / 2, 0.35f), 0, 180, true),
@@ -70,7 +70,7 @@ final class CupThrow {
             new Key(TURN, 0.315f, CUP_H / 2, 0.51f, 0, 180),
             new Key(1.36f, 0.186f, CUP_H / 2, 0.452f, 0, 180),
             new Key(REVEAL, SPILL, 0, 180, true),
-            new Key(SPILL_START, 0.17f, 0.295f, 0.344f, 1, 163),
+            new Key(SPILL_START, 0.155f, 0.316f, 0.365f, 1, 172),
             new Key(1.59f, 0.382f, 0.529f, 0.32f, 9, 104),
             new Key(1.68f, 0.591f, 0.59f, 0.395f, 18, 50),
             new Key(1.765f, 0.68f, 0.494f, 0.488f, 16, 20),
@@ -248,7 +248,15 @@ final class CupThrow {
         if (KEYS[i].stop) {
             return new Vector3f();
         }
-        return new Vector3f(KEYS[i + 1].center).sub(KEYS[i - 1].center).div(KEYS[i + 1].t - KEYS[i - 1].t);
+        Vector3f before = KEYS[i - 1].center, at = KEYS[i].center, after = KEYS[i + 1].center;
+        Vector3f velocity = new Vector3f(after).sub(before).div(KEYS[i + 1].t - KEYS[i - 1].t);
+        // Reverse each axis on its actual key, without overshooting a shake
+        // or adding an extra wrist twitch between the shake and the flip.
+        for (int axis = 0; axis < 3; axis++) {
+            if ((at.get(axis) - before.get(axis)) * (after.get(axis) - at.get(axis)) <= 0)
+                velocity.setComponent(axis, 0);
+        }
+        return velocity;
     }
 
     private static float angleTangent(int i, boolean pitch) {

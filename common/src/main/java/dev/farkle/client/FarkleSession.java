@@ -81,6 +81,9 @@ public final class FarkleSession {
     final TableAudio audio = new TableAudio();
     private boolean botPicked;
     private boolean showing;
+    // Sample once when Minecraft sets up the camera. The board and its audio
+    // must use the same pose even when drawing the world takes a long frame.
+    private long frameTime;
     private long shownAt;
     private long hiddenAt = Long.MIN_VALUE / 2;
     private long throwStart = -1; // human cup throw (may lie in the future while dice are set aside)
@@ -119,7 +122,7 @@ public final class FarkleSession {
 
     void show() {
         showing = true;
-        shownAt = Util.getMillis();
+        frameTime = shownAt = Util.getMillis();
         Vec3 toTable = Vec3.atLowerCornerOf(table).add(center).subtract(Minecraft.getInstance().player.position());
         forward = Vec3.atLowerCornerOf(Direction.getNearest(toTable.x, 0, toTable.z).getNormal());
         right = new Vec3(-forward.z, 0, forward.x);
@@ -138,9 +141,13 @@ public final class FarkleSession {
         return PickingHands.smooth(t);
     }
 
+    long frameTime() {
+        return frameTime;
+    }
+
     /** Table camera blended with the vanilla one, or null when the table is not in use. */
     View view(Vec3 camPos, float camYaw, float camPitch) {
-        long now = Util.getMillis();
+        long now = frameTime = Util.getMillis();
         float open = openBlend(now);
         if (open <= 0) {
             return null;
@@ -196,7 +203,9 @@ public final class FarkleSession {
         long now = Util.getMillis();
         if (throwStart >= 0) {
             float t = (now - throwStart) / 1000f;
-            if (!released && t >= CupThrow.REVEAL) {
+            // Prepare the outcome one client tick before the rim rises. The
+            // render clock, not the next 20 Hz tick, controls the reveal.
+            if (!released && t >= CupThrow.REVEAL - 0.05f) {
                 released = true;
                 roll(true);
             }
@@ -387,8 +396,11 @@ public final class FarkleSession {
         long landing = now + (human ? PickingHands.GATHER - 160 : SET_ASIDE_MS);
         if (count > 0) {
             audio.gather(now + (human ? PickingHands.CONTACT : 0), keptSlot(first), count);
-            for (int i = 0; i < count; i++) {
-                audio.placed(landing + i * 14, keptSlot(first + i), count);
+            for (Die d : dice) {
+                if (d.slot < first) continue;
+                int stagger = (d.slot - first) * 14;
+                d.moveStart += stagger;
+                audio.placed(landing + stagger, keptSlot(d.slot), count);
             }
         }
         if (!anyKept) {
@@ -420,9 +432,9 @@ public final class FarkleSession {
             d.onTable = true;
             d.slot = -1;
             d.rest = fromTable(spots[i]);
-            d.shown = d.from;
-            d.from = fromCup ? underCup.lerp(d.rest, 0.41)
+            d.from = fromCup ? underCup.lerp(d.rest, 0.64)
                     : center.add(forward.scale(1.15)).add(right.scale((random.nextDouble() - 0.5) * 0.15)).add(0, 0.45, 0);
+            d.shown = d.from;
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
             d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now) + delay;
@@ -527,7 +539,9 @@ public final class FarkleSession {
     }
 
     boolean isVisible(int die, long now) {
-        return dice[die].onTable && now >= dice[die].rollStart;
+        Die d = dice[die];
+        return d.onTable && (now >= d.rollStart || d.fromCup && throwStart >= 0
+                && now >= throwStart + Math.round(CupThrow.REVEAL * 1000));
     }
 
     private float gatherProgress(Die d, long now) {
@@ -551,7 +565,7 @@ public final class FarkleSession {
         float t = (now - d.rollStart) / (float) d.duration;
         if (t < 1) {
             t = Math.max(t, 0);
-            double e = 1 - Math.pow(1 - t, 3);
+            double e = rollProgress(t);
             double y = d.rest.y + (d.from.y - d.rest.y) * (1 - t) * (1 - t) * Math.abs(Math.cos(1.5 * Math.PI * t));
             // The rotated corners touch the board at each impact. Three successively
             // shorter ballistic arcs lose height with every bounce.
@@ -559,6 +573,18 @@ public final class FarkleSession {
             float contact = DIE * (0.5f * (up.x + up.y + up.z)
                     - TableMeshes.CUT * up.get(up.minComponent()));
             if (d.fromCup) {
+                if (now < d.rollStart) {
+                    // Fan out from inside the rising rim before the first hop.
+                    long reveal = throwStart + Math.round(CupThrow.REVEAL * 1000);
+                    // Keep the corners inside the narrow mouth until the rim
+                    // is above the die's centre, then let the pile expand.
+                    long opening = reveal + 36;
+                    float u = (now - opening) / (float)(d.rollStart - opening);
+                    Vec3 origin = fromTable(CupThrow.SPILL);
+                    Vec3 p = origin.lerp(d.from, PickingHands.smooth(u));
+                    d.lastFrame = now;
+                    return d.shown = new Vec3(p.x, center.y + contact, p.z);
+                }
                 double u = t < FIRST_BOUNCE ? t / FIRST_BOUNCE : t < SECOND_BOUNCE
                         ? (t - FIRST_BOUNCE) / (SECOND_BOUNCE - FIRST_BOUNCE)
                         : (t - SECOND_BOUNCE) / (1 - SECOND_BOUNCE);
@@ -575,10 +601,15 @@ public final class FarkleSession {
         d.slide = Mth.lerp(slideTime, d.slideFrom, d.slideTo);
         double lift = game.current == FarkleGame.BOT && game.selected[die] ? 0.032
                 : hovered == die && humanChoosing() ? 0.009 : 0;
-        double height = Mth.lerp(1 - Math.exp(-(now - d.lastFrame) / 65.0), d.shown.y, d.rest.y + lift);
+        double height = d.lastFrame < d.rollStart + d.duration ? d.rest.y
+                : Mth.lerp(1 - Math.exp(-(now - d.lastFrame) / 65.0), d.shown.y, d.rest.y + lift);
         d.shown = d.rest.subtract(forward.scale(d.slide)).add(0, height - d.rest.y, 0);
         d.lastFrame = now;
         return d.shown;
+    }
+
+    static double rollProgress(float t) {
+        return 1 - Math.pow(1 - t, 3);
     }
 
     Quaternionf rotation(int die, long now) {

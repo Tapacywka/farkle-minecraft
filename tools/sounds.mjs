@@ -62,7 +62,7 @@ const events = {};
 for (const [name, clips] of Object.entries(effects)) {
   const sounds = clips.map((clip,i) => {
     const path = 'table/'+name+(i+1);
-    const timed = ['slam','down','rattle','single','clack','spill'].includes(name);
+    const timed = ['slam','down','rattle','single','clack','spill','slide','gather'].includes(name);
     const pcm = (timed ? align(clip) : clip).map(x=>x*0.81);
     execFileSync('ffmpeg',['-v','error','-y','-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
       '-c:a','libvorbis','-q:a','6',assets+'/sounds/'+path+'.ogg'],{input:Buffer.from(pcm.buffer),windowsHide:true});

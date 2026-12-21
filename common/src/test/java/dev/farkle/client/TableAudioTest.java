@@ -24,12 +24,22 @@ class TableAudioTest {
         for (int i = 0; i < beats.length; i++) {
             var cue = cues.get(i + 1);
             assertEquals(700 + Math.round(1000 * beats[i]), cue.time());
-            var p = CupThrow.cup(beats[i]).getTranslation(new org.joml.Vector3f());
+            var p = cue.sound().equals("spill") ? CupThrow.SPILL
+                    : CupThrow.cup(beats[i]).getTranslation(new org.joml.Vector3f());
             assertEquals(new Vec3(p.x, p.y, p.z), cue.point());
         }
         assertTrue(cues.get(1).point().y > cues.get(2).point().y);
         assertTrue(cues.get(2).point().y < cues.get(3).point().y);
-        assertTrue(cues.get(8).point().y > FarkleSession.DIE + CupThrow.CUP_H / 2);
+        assertTrue(CupThrow.cup(CupThrow.SPILL_START).m31() > FarkleSession.DIE + CupThrow.CUP_H / 2);
+    }
+
+    @Test void simultaneousImpactsUseTheEnergyWeightedLocation() {
+        var a = new TableAudio.Cue(110, "clack", Vec3.ZERO, 0.3f);
+        var b = new TableAudio.Cue(115, "clack", new Vec3(1,0,0), 0.4f);
+        var merged = TableAudio.mergeImpacts(a, b);
+        assertEquals(0.5f, merged.volume(), 1e-6);
+        assertEquals(0.64, merged.point().x, 1e-6);
+        assertEquals(115, merged.time());
     }
 
     @Test void sixDiceShareOneRecordedTumbleAfterSeparateImpacts() {
@@ -63,6 +73,7 @@ class TableAudioTest {
             while ((cue = audio.poll(time)) != null) {
                 assertNotEquals("rattle", cue.sound());
                 assertNotEquals("spill", cue.sound());
+                assertNotEquals("clack", cue.sound(), "A lone die only clicks on actual landings");
                 if (cue.sound().equals("slam")) slam = cue.time() == 910;
                 if (cue.sound().equals("down")) down = cue.time() == 2060;
                 if (cue.sound().equals("single")) single = true;
@@ -80,6 +91,7 @@ class TableAudioTest {
         assertNull(audio.poll(419));
         var b = audio.poll(420);
         var c = audio.poll(500);
+        assertTrue(a.point().x < b.point().x && b.point().x < 1);
         assertEquals(end, c.point());
         assertTrue(a.volume() > b.volume() && b.volume() > c.volume());
         assertNull(audio.poll(501));

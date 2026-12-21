@@ -16,6 +16,15 @@ class CupThrowTest {
     private static final float TAN = (float) Math.tan(Math.toRadians(35)); // half of the 70 degree FOV
     private static final float ASPECT = 16 / 9f;
 
+    @Test void shakeSoundsAreKeyedToActualDirectionChanges() {
+        for (float time : new float[]{CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK, CupThrow.FLIP}) {
+            float y = CupThrow.cup(time).m31();
+            float before = CupThrow.cup(time - .005f).m31();
+            float after = CupThrow.cup(time + .005f).m31();
+            assertTrue((y - before) * (after - y) < 0, "No reversal at " + time);
+        }
+    }
+
     // Camera basis: position, forward, up (right is always +x in table space).
     private static final Vector3f SEAT = new Vector3f(CupThrow.SEAT);
     private static final float PITCH = (float) Math.toRadians(CupThrow.SEAT_PITCH);

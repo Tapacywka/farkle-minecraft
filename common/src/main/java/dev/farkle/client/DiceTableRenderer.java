@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.PlayerSkin;
@@ -42,7 +41,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         int topLight = LevelRenderer.getLightColor(table.getLevel(), table.getBlockPos().above());
         // The level renderer puts the view rotation in the model-view matrix; the pose only holds the block offset.
         Matrix4f toClip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
-        long now = Util.getMillis();
+        long now = session.frameTime();
         for (int i = 0; i < 6; i++) {
             FarkleSession.Die die = session.dice[i];
             if (!session.isVisible(i, now)) {
