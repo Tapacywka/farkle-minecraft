@@ -26,7 +26,7 @@ final class CupThrow {
     static final Vector3f SPILL = new Vector3f(0.14f, CUP_H / 2, 0.375f);
 
     static final float SET_DOWN = 1.96f;
-    private static final float RELEASE = 2.38f;
+    static final float RELEASE = 2.38f;
     // The player's own arm model (12 px long, 4 px square), slimmed to 3/4 and stretched 1.5 times along its length.
     static final float ARM_WIDTH = 0.75f;
     static final float ARM_STRETCH = 1.5f;

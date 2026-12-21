@@ -1,0 +1,74 @@
+{
+  "table.slam": {
+    "sounds": [
+      "farkle:table/slam1",
+      "farkle:table/slam2",
+      "farkle:table/slam3",
+      "farkle:table/slam4"
+    ]
+  },
+  "table.down": {
+    "sounds": [
+      "farkle:table/down1",
+      "farkle:table/down2",
+      "farkle:table/down3",
+      "farkle:table/down4"
+    ]
+  },
+  "table.leather": {
+    "sounds": [
+      "farkle:table/leather1",
+      "farkle:table/leather2",
+      "farkle:table/leather3",
+      "farkle:table/leather4"
+    ]
+  },
+  "table.rattle": {
+    "sounds": [
+      "farkle:table/rattle1",
+      "farkle:table/rattle2",
+      "farkle:table/rattle3",
+      "farkle:table/rattle4"
+    ]
+  },
+  "table.single": {
+    "sounds": [
+      "farkle:table/single1",
+      "farkle:table/single2",
+      "farkle:table/single3",
+      "farkle:table/single4"
+    ]
+  },
+  "table.clack": {
+    "sounds": [
+      "farkle:table/clack1",
+      "farkle:table/clack2",
+      "farkle:table/clack3",
+      "farkle:table/clack4"
+    ]
+  },
+  "table.roll": {
+    "sounds": [
+      "farkle:table/roll1",
+      "farkle:table/roll2",
+      "farkle:table/roll3",
+      "farkle:table/roll4"
+    ]
+  },
+  "table.slide": {
+    "sounds": [
+      "farkle:table/slide1",
+      "farkle:table/slide2",
+      "farkle:table/slide3",
+      "farkle:table/slide4"
+    ]
+  },
+  "table.gather": {
+    "sounds": [
+      "farkle:table/gather1",
+      "farkle:table/gather2",
+      "farkle:table/gather3",
+      "farkle:table/gather4"
+    ]
+  }
+}

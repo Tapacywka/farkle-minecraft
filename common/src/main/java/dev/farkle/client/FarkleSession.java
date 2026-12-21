@@ -6,8 +6,6 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -78,15 +76,13 @@ public final class FarkleSession {
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
     private Vec3 right = new Vec3(-1, 0, 0);
     private int wait;
-    private int clackIn;
+    final TableAudio audio = new TableAudio();
     private boolean botPicked;
     private boolean showing;
     private long shownAt;
     private long hiddenAt = Long.MIN_VALUE / 2;
     private long throwStart = -1; // human cup throw (may lie in the future while dice are set aside)
     private boolean released;
-    private boolean putDown;
-    private boolean slammed;
     private long setAsideUntil;   // stay leaned in until the picked dice reach their row
     private int nextSlot;
     private boolean leaning;
@@ -94,7 +90,6 @@ public final class FarkleSession {
     private float leanFrom;
     private PickingHands hands;
     private long withdrawAt = Long.MIN_VALUE / 2;
-    private long tapSound = Long.MAX_VALUE;
 
     FarkleSession(BlockPos table) {
         this.table = table;
@@ -109,10 +104,9 @@ public final class FarkleSession {
         wait = 15; // let the camera settle before the first throw
         throwStart = -1;
         setAsideUntil = 0;
-        clackIn = 0;
+        audio.clear();
         hands = new PickingHands();
         withdrawAt = leanStart = Long.MIN_VALUE / 2;
-        tapSound = Long.MAX_VALUE;
         leaning = false;
         leanFrom = 0;
         botPicked = false;
@@ -130,6 +124,7 @@ public final class FarkleSession {
     }
 
     void hide() {
+        audio.clear();
         showing = false;
         hiddenAt = Util.getMillis();
         FarkleClient.KEYS.leaving(hiddenAt);
@@ -197,26 +192,11 @@ public final class FarkleSession {
 
     void tick() {
         long now = Util.getMillis();
-        if (now >= tapSound) {
-            tapSound = Long.MAX_VALUE;
-            Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.24f, 1.95f, false);
-        }
-        if (clackIn > 0 && --clackIn == 0) {
-            Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.7f, 1.6f, false);
-        }
         if (throwStart >= 0) {
             float t = (now - throwStart) / 1000f;
-            if (!slammed && t >= CupThrow.SLAM) {
-                slammed = true; // the upturned cup knocks on the table
-                Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 1.0f, 0.8f, false);
-            }
             if (!released && t >= CupThrow.REVEAL) {
                 released = true;
                 roll(true);
-            }
-            if (!putDown && t >= CupThrow.SET_DOWN) {
-                putDown = true;
-                Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.45f, 1.15f, false);
             }
             // Let the player see the uncovered dice before the overhead cut.
             if (t >= CupThrow.DURATION + 0.75f) {
@@ -256,12 +236,16 @@ public final class FarkleSession {
     private void botStep(long now) {
         if (!botPicked) {
             game.botChoose(); // show the pick for a moment before acting on it
+            for (int i = 0; i < dice.length; i++) {
+                if (game.selected[i]) audio.touch(now + i * 19, dice[i].rest, false);
+            }
             botPicked = true;
             wait = 22;
             return;
         }
         botPicked = false;
         if (game.botWantsToBank()) {
+            audio.gather(now, center.add(forward.scale(0.52)), 3);
             game.bank();
             clearTable();
             wait = 25;
@@ -314,13 +298,13 @@ public final class FarkleSession {
         }
         throwStart = now + delay;
         released = false;
-        slammed = false;
-        putDown = false;
+        audio.throwCup(throwStart, Integer.bitCount(game.freeMask()), this::fromTable);
     }
 
     void humanBank() {
         if (canHumanBank()) {
             withdrawAt = Util.getMillis();
+            audio.gather(withdrawAt, center.subtract(forward.scale(0.45)), 3);
             game.bank();
             clearTable();
             wait = 20;
@@ -335,7 +319,7 @@ public final class FarkleSession {
             d.slideFrom = d.slide;
             d.slideTo = game.selected[die] ? slideLimit(die) : 0;
             d.contactAt = now + PickingHands.CONTACT;
-            tapSound = d.contactAt;
+            audio.touch(d.contactAt, d.shown, game.selected[die]);
             hands.touch(local(d.shown), d.slideTo - d.slide, now);
         }
     }
@@ -397,7 +381,16 @@ public final class FarkleSession {
                 hands.gather(from, local(keptSlot(d.slot)), batch.length == 1 ? from.x < 0 : i == 0, now);
             }
         }
+        int count = nextSlot - first;
+        long landing = now + (human ? PickingHands.GATHER - 160 : SET_ASIDE_MS);
+        if (count > 0) {
+            audio.gather(now + (human ? PickingHands.CONTACT : 0), keptSlot(first), count);
+            for (int i = 0; i < count; i++) {
+                audio.placed(landing + i * 14, keptSlot(first + i), count);
+            }
+        }
         if (!anyKept) {
+            audio.gather(now, center, 6);
             nextSlot = 0;
         }
     }
@@ -429,12 +422,12 @@ public final class FarkleSession {
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
             d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.REVEAL * 1000) : now) + delay;
+            audio.land(d.rollStart, d.duration, d.from, d.rest, fromCup, Integer.bitCount(game.freeMask()));
             d.yaw = random.nextFloat() * Mth.TWO_PI;
             d.axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
             // tumbling out from under the cup is gentler than flying in
             d.spin = (fromCup ? 0.30f + random.nextFloat() * 0.54f : 4 + random.nextFloat() * 4) * Mth.PI;
         }
-        clackIn = fromCup ? 2 : 6;
         wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
     }
 

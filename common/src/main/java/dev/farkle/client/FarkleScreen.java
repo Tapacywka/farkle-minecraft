@@ -189,6 +189,7 @@ public class FarkleScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        session.audio.playDue(Util.getMillis(), session.table);
         hints = hints();
         layout();
         if (rulesPage == 0) {
