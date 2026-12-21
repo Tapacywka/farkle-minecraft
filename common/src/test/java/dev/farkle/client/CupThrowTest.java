@@ -3,7 +3,6 @@ package dev.farkle.client;
 import static dev.farkle.client.TableMeshes.CUP_SIDES;
 
 import dev.farkle.game.FarkleGame;
-import java.util.Random;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -136,34 +135,6 @@ class CupThrowTest {
             float edge = -Float.MAX_VALUE;
             for (Vector3f p : a) edge = Math.max(edge, p.x);
             for (Vector3f p : b) assertTrue(p.x > edge, "sleeves overlap at " + t);
-        }
-    }
-
-    @Test
-    void diceHaveRoomEvenWhenRandomPointsKeepColliding() {
-        Random repeated = new Random() {
-            @Override protected int next(int bits) { return 0; }
-        };
-        for (Random rng : new Random[]{new Random(321), repeated}) {
-            for (boolean human : new boolean[]{true, false}) {
-                for (int n = 1; n <= 6300; n++) {
-                    int mask = (n - 1) % 63 + 1;
-                    Vector3f[] spots = FarkleSession.landingSpots(rng, mask, human);
-                    for (int i = 0; i < 6; i++) {
-                        Vector3f p = spots[i];
-                        assertTrue((p != null) == ((mask & (1 << i)) != 0));
-                        if (p == null) continue;
-                        assertTrue(!human || p.z >= FarkleSession.DIE / 2);
-                        assertTrue(p.distance(CupThrow.REST) >= 0.3f);
-                        double corner = FarkleSession.DIE / Math.sqrt(2);
-                        assertTrue(Math.abs(p.x) + corner < FarkleSession.FIELD_EDGE);
-                        assertTrue(Math.abs(p.z) + corner < FarkleSession.KEPT_ROW - FarkleSession.DIE / 2);
-                        for (int j = 0; j < i; j++) {
-                            assertTrue(spots[j] == null || p.distance(spots[j]) >= FarkleSession.DIE * 1.5f);
-                        }
-                    }
-                }
-            }
         }
     }
 

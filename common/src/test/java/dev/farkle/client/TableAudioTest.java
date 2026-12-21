@@ -42,29 +42,6 @@ class TableAudioTest {
         assertEquals(115, merged.time());
     }
 
-    @Test void sixDiceShareOneRecordedTumbleAfterSeparateImpacts() {
-        audio.tumble(0, 900, Vec3.ZERO, 6);
-        for (int i = 0; i < 6; i++)
-            audio.land(i * 20, 900, Vec3.ZERO, Vec3.ZERO, false, 6);
-        for (int i = 0; i < 6; i++)
-            assertEquals("clack", audio.poll(300 + i * 20).sound());
-        assertNull(audio.poll(575));
-        assertEquals("roll", audio.poll(576).sound());
-        assertNull(audio.poll(700));
-    }
-
-    @Test void moreDiceReduceIndividualPeaksAndHarderThrowsSoundLouder() {
-        audio.land(0, 300, Vec3.ZERO, Vec3.ZERO, true, 6);
-        float crowded = audio.poll(144).volume();
-        audio.clear();
-        audio.land(0, 300, Vec3.ZERO, Vec3.ZERO, true, 1);
-        float fast = audio.poll(144).volume();
-        audio.clear();
-        audio.land(0, 400, Vec3.ZERO, Vec3.ZERO, true, 1);
-        float slow = audio.poll(192).volume();
-        assertTrue(fast > slow && fast > crowded);
-    }
-
     @Test void singleDieDoesNotRattleAgainstOtherDice() {
         audio.throwCup(100, 1, p -> new Vec3(p.x, p.y, p.z));
         boolean slam = false, down = false, single = false;
@@ -80,21 +57,6 @@ class TableAudioTest {
             }
         }
         assertTrue(slam && down && single);
-    }
-
-    @Test void impactsFollowTheThreeHopsAndLoseEnergy() {
-        Vec3 end = new Vec3(1,0,0);
-        audio.land(100, 400, Vec3.ZERO, end, true, 6);
-        assertNull(audio.poll(291));
-        var a = audio.poll(292);
-        assertTrue(a.point().x > .8 && a.point().x < 1);
-        assertNull(audio.poll(419));
-        var b = audio.poll(420);
-        var c = audio.poll(500);
-        assertTrue(a.point().x < b.point().x && b.point().x < 1);
-        assertEquals(end, c.point());
-        assertTrue(a.volume() > b.volume() && b.volume() > c.volume());
-        assertNull(audio.poll(501));
     }
 
     @Test void fastClicksAreIndependentAndOldSoundsDoNotLeak() {

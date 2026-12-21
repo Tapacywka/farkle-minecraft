@@ -52,24 +52,24 @@ final class TableAudio {
         add(start + Math.round(t * 1000), sound, toBoard.apply(center), volume);
     }
 
-    void land(long start, int duration, Vec3 from, Vec3 rest, boolean cup, int count) {
-        // The cup's small hops meet the wood at 48%, 80% and 100%.
-        // A toss from across the board strikes at 1/3 and tumbles to rest.
-        float hit = cup ? FarkleSession.FIRST_BOUNCE : 1f / 3;
-        float force = cup ? 0.40f * 350 / duration : 0.56f;
-        float volume = force / (float)Math.sqrt(1 + 0.30f * (count - 1));
-        Vec3 first = from.lerp(rest, FarkleSession.rollProgress(hit));
-        add(start + Math.round(duration * hit), "clack", first, volume);
-        if (cup) {
-            Vec3 second = from.lerp(rest, FarkleSession.rollProgress(FarkleSession.SECOND_BOUNCE));
-            add(start + Math.round(duration * FarkleSession.SECOND_BOUNCE), "clack", second, volume * 0.32f);
-            add(start + duration, "clack", rest, volume * 0.095f);
+    void impacts(long start, DiceMotion motion, int count, Function<Vector3f, Vec3> toBoard) {
+        float load = 1f / (float)Math.sqrt(1 + .30f * (count - 1));
+        boolean rolling = false;
+        for (var hit : motion.impacts) {
+            float gain = switch (hit.kind()) {
+                case BOARD -> .42f;
+                case DIE -> .27f;
+                case RAIL -> .32f;
+            };
+            float volume = Math.min(.54f, gain * hit.speed()) * load;
+            Vec3 point = toBoard.apply(new Vector3f(hit.x(), FarkleSession.DIE / 2, hit.z()));
+            // Only one rolling tail, triggered by the first softer rebound.
+            if (!motion.fromCup && !rolling && hit.kind() == DiceMotion.Contact.BOARD && hit.speed() < 1.6f) {
+                add(start + hit.ms(), "roll", point, .12f + count * .018f);
+                rolling = true;
+            }
+            add(start + hit.ms(), "clack", point, volume);
         }
-    }
-
-    // Each recording already contains a complete series of bounces.
-    void tumble(long start, int duration, Vec3 point, int count) {
-        add(start + Math.round(duration * 0.64f), "roll", point, 0.24f + count * 0.035f);
     }
 
     void touch(long time, Vec3 point, boolean selecting) {

@@ -164,11 +164,11 @@ public class FarkleScreen extends Screen {
     // Reserve room beside the near edge of the dice field in the tilted view.
     private void layout() {
         int gs = guiScale();
-        // The widest scatter is the bot's (x = +/-0.65, z <= 0.5). Include the die corners.
+        // Reserve the whole playable field, including rebounds near the rails.
         float pitch = FarkleSession.PICK_PITCH * (float)(Math.PI / 180);
         float depth = (FarkleSession.PICK_EYE.y - FarkleSession.DIE) * (float)Math.sin(pitch)
-                + (FarkleSession.PICK_EYE.z - 0.575f) * (float)Math.cos(pitch);
-        float diceLeft = width / 2f - 0.725f * height / (2 * TAN * depth);
+                + (FarkleSession.PICK_EYE.z - (float)FarkleSession.FIELD_EDGE) * (float)Math.cos(pitch);
+        float diceLeft = width / 2f - (float)FarkleSession.FIELD_EDGE * height / (2 * TAN * depth);
         float diceRight = width - diceLeft;
         int scoreW = scoreWidth(font, playerName(), NAME_MAX);
         int hintsW = 0;

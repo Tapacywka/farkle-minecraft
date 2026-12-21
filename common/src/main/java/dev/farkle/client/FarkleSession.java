@@ -20,9 +20,6 @@ public final class FarkleSession {
     // Inside the 28-unit board, each rail takes 1.5 model units.
     static final double FIELD_EDGE = (14 - 1.5) / 16.0;
     static final double KEPT_ROW = FIELD_EDGE - 0.07;
-    private static final long ROLL_MS = 900;
-    static final float FIRST_BOUNCE = 0.48f;
-    static final float SECOND_BOUNCE = 0.80f;
     /** Picked dice hop to their row in this time when a new throw is asked for. */
     private static final long SET_ASIDE_MS = 500;
     static final int LEAN_MS = 580;
@@ -52,8 +49,7 @@ public final class FarkleSession {
         int duration;
         boolean fromCup;
         float yaw;
-        float spin;
-        Vector3f axis = new Vector3f(0, 1, 0);
+        DiceMotion.Track track;
         // Set aside: a fixed place in its player's row, reached with a short hop.
         int slot = -1;
         long moveStart;
@@ -74,6 +70,7 @@ public final class FarkleSession {
     int hovered = -1;
 
     private final Random random = new Random();
+    private final Random motionRandom = new Random();
     private final Vec3 center = new Vec3(1.0, 1.0, 1.0); // top centre of the 2x2 table, relative to its origin block
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
     private Vec3 right = new Vec3(-1, 0, 0);
@@ -416,86 +413,29 @@ public final class FarkleSession {
     private void roll(boolean fromCup) {
         game.roll();
         long now = Util.getMillis();
-        int count = Integer.bitCount(game.freeMask());
-        Vector3f[] spots = landingSpots(random, game.freeMask(), fromCup);
-        if (!fromCup && count > 0) audio.tumble(now, (int) ROLL_MS, center, count);
-        Vec3 underCup = fromTable(new Vector3f(CupThrow.SPILL.x, DIE / 2 + 0.02f, CupThrow.SPILL.z));
-        for (int i = 0; i < 6; i++) {
-            if (game.kept[i]) {
-                continue;
-            }
+        int mask = game.freeMask();
+        var obstacles = new java.util.ArrayList<Vector3f>();
+        for (Die d : dice) if (d.slot >= 0) obstacles.add(local(keptSlot(d.slot)));
+        DiceMotion motion = new DiceMotion(motionRandom, mask, fromCup, obstacles);
+        long start = fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now;
+        audio.impacts(start, motion, Integer.bitCount(mask), this::fromTable);
+        for (int i = 0; i < dice.length; i++) {
+            if (motion.tracks[i] == null) continue;
             Die d = dice[i];
-            long delay = fromCup ? random.nextInt(35) : random.nextInt(120);
+            d.track = motion.tracks[i];
             d.fromCup = fromCup;
-            d.duration = fromCup ? 235 + random.nextInt(195) : (int) ROLL_MS;
-
+            d.duration = motion.duration;
+            d.rollStart = start;
             d.onTable = true;
             d.slot = -1;
-            d.rest = fromTable(spots[i]);
-            d.from = fromCup ? underCup.lerp(d.rest, 0.64)
-                    : center.add(forward.scale(1.15)).add(right.scale((random.nextDouble() - 0.5) * 0.15)).add(0, 0.45, 0);
+            d.rest = fromTable(d.track.position(d.duration).add(0, DIE / 2, 0));
+            d.from = fromTable(d.track.position(0));
             d.shown = d.from;
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
-            d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now) + delay;
-            audio.land(d.rollStart, d.duration, d.from, d.rest, fromCup, count);
-            d.yaw = random.nextFloat() * Mth.TWO_PI;
-            d.axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
-            // tumbling out from under the cup is gentler than flying in
-            d.spin = (fromCup ? 0.30f + random.nextFloat() * 0.54f : 4 + random.nextFloat() * 4) * Mth.PI;
+            d.yaw = motionRandom.nextFloat() * Mth.TWO_PI;
         }
         wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
-    }
-
-    // Plan the entire roll before moving any die. All positions are in table coordinates.
-    static Vector3f[] landingSpots(Random random, int freeMask, boolean fromCup) {
-        Vector3f[] spots = new Vector3f[6];
-        for (int i = 0; i < spots.length; i++) {
-            if ((freeMask & (1 << i)) == 0) {
-                continue;
-            }
-            for (int attempt = 0; attempt < 80; attempt++) {
-                Vector3f spot;
-                if (fromCup) {
-                    double a = random.nextDouble() * Mth.TWO_PI;
-                    double r = Math.sqrt(random.nextDouble()) * 0.235;
-                    spot = new Vector3f(CupThrow.SPILL.x + (float) (Math.sin(a) * r), DIE / 2,
-                            CupThrow.SPILL.z + (float) (Math.cos(a) * r));
-                    if (spot.z < DIE / 2 || spot.z > KEPT_ROW - 1.3 * DIE) {
-                        continue;
-                    }
-                } else {
-                    spot = new Vector3f((random.nextFloat() - 0.5f) * 1.3f, DIE / 2, random.nextFloat() - 0.5f);
-                }
-                boolean clear = spot.distance(CupThrow.REST) >= 0.3f;
-                for (int j = 0; j < i; j++) {
-                    if (spots[j] != null && spots[j].distance(spot) < DIE * 1.5f) {
-                        clear = false;
-                        break;
-                    }
-                }
-                if (clear) {
-                    spots[i] = spot;
-                    break;
-                }
-            }
-            if (spots[i] == null) {
-                // A crowded random layout can leave no space. Place one die inside a loose pentagon.
-                double angle = random.nextDouble() * Mth.TWO_PI;
-                for (int j = 0; j < spots.length; j++) {
-                    if ((freeMask & (1 << j)) != 0) {
-                        double a = angle + j * Mth.TWO_PI / 5 + random.nextDouble() * 0.08;
-                        float r = j == 5 ? 0.006f : 0.170f + random.nextFloat() * 0.025f;
-                        spots[j] = new Vector3f((float) Math.cos(a) * r, DIE / 2, (float) Math.sin(a) * r);
-                        if (fromCup) {
-                            spots[j].add(CupThrow.SPILL.x, 0, CupThrow.SPILL.z);
-                        }
-                    }
-                }
-                break;
-            }
-        }
-        return spots;
     }
 
     private Vector3f local(Vec3 p) {
@@ -562,38 +502,19 @@ public final class FarkleSession {
             d.lastFrame = now;
             return d.shown;
         }
-        float t = (now - d.rollStart) / (float) d.duration;
-        if (t < 1) {
-            t = Math.max(t, 0);
-            double e = rollProgress(t);
-            double y = d.rest.y + (d.from.y - d.rest.y) * (1 - t) * (1 - t) * Math.abs(Math.cos(1.5 * Math.PI * t));
-            // The rotated corners touch the board at each impact. Three successively
-            // shorter ballistic arcs lose height with every bounce.
+        if (now < d.rollStart + d.duration) {
             Vector3f up = rotation(die, now).transformInverse(new Vector3f(0, 1, 0)).absolute();
             float contact = DIE * (0.5f * (up.x + up.y + up.z)
                     - TableMeshes.CUT * up.get(up.minComponent()));
-            if (d.fromCup) {
-                if (now < d.rollStart) {
-                    // Fan out from inside the rising rim before the first hop.
-                    long reveal = throwStart + Math.round(CupThrow.REVEAL * 1000);
-                    // Keep the corners inside the narrow mouth until the rim
-                    // is above the die's centre, then let the pile expand.
-                    long opening = reveal + 36;
-                    float u = (now - opening) / (float)(d.rollStart - opening);
-                    Vec3 origin = fromTable(CupThrow.SPILL);
-                    Vec3 p = origin.lerp(d.from, PickingHands.smooth(u));
-                    d.lastFrame = now;
-                    return d.shown = new Vec3(p.x, center.y + contact, p.z);
-                }
-                double u = t < FIRST_BOUNCE ? t / FIRST_BOUNCE : t < SECOND_BOUNCE
-                        ? (t - FIRST_BOUNCE) / (SECOND_BOUNCE - FIRST_BOUNCE)
-                        : (t - SECOND_BOUNCE) / (1 - SECOND_BOUNCE);
-                double height = t < FIRST_BOUNCE ? 0.031 : t < SECOND_BOUNCE ? 0.011 : 0.003;
-                y = center.y + contact + 4 * height * u * (1 - u);
+            if (now < d.rollStart) {
+                // Begin expanding only once the lifted rim clears the corners.
+                long opening = throwStart + Math.round(CupThrow.REVEAL * 1000) + 36;
+                float u = (now - opening) / (float)(d.rollStart - opening);
+                Vec3 p = fromTable(CupThrow.SPILL).lerp(d.from, PickingHands.smooth(u));
+                d.shown = new Vec3(p.x, center.y + contact, p.z);
             } else {
-                y += contact - DIE / 2;
+                d.shown = fromTable(d.track.position(now - d.rollStart).add(0, contact, 0));
             }
-            d.shown = new Vec3(Mth.lerp(e, d.from.x, d.rest.x), y, Mth.lerp(e, d.from.z, d.rest.z));
             d.lastFrame = now;
             return d.shown;
         }
@@ -608,10 +529,6 @@ public final class FarkleSession {
         return d.shown;
     }
 
-    static double rollProgress(float t) {
-        return 1 - Math.pow(1 - t, 3);
-    }
-
     Quaternionf rotation(int die, long now) {
         Die d = dice[die];
         float yaw = d.yaw;
@@ -624,8 +541,8 @@ public final class FarkleSession {
         }
         Quaternionf q = new Quaternionf().rotationY(yaw);
         if (rolling) {
-            float t = Mth.clamp((now - d.rollStart) / (float) d.duration, 0, 1);
-            q.rotateAxis(d.spin * (1 - t) * (1 - t), d.axis);
+            Quaternionf board = tableRotation();
+            q = board.mul(d.track.rotation(now - d.rollStart)).mul(tableRotation().conjugate()).mul(q);
         }
         return q.mul(FACE_UP[game.dice[die] - 1]);
     }
