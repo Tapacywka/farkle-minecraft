@@ -52,6 +52,13 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             Vec3 p = session.position(i, now);
             pose.pushPose();
             shadow(pose, buffers, p, FarkleSession.DIE, topLight);
+            if (session.game.selected[i]) {
+                Vector4f rest = toClip.transform(pose.last().pose().transform(new Vector4f(
+                        (float)die.rest.x, (float)die.rest.y, (float)die.rest.z, 1)));
+                Window window = Minecraft.getInstance().getWindow();
+                die.restX = (rest.x / rest.w + 1) * 0.5f * window.getGuiScaledWidth();
+                die.restY = (1 - rest.y / rest.w) * 0.5f * window.getGuiScaledHeight();
+            }
             pose.translate(p.x, p.y, p.z);
             project(toClip, pose, die);
             pose.mulPose(session.rotation(i, now));
@@ -59,19 +66,22 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)), topLight, overlay);
             pose.popPose();
         }
-        if (session.showProps(now)) {
-            renderCupAndArm(session, now, pose, buffers, topLight);
+        boolean throwing = session.showProps(now);
+        float t = session.throwTime(now);
+        Matrix4f left = throwing ? CupThrow.leftArm(t) : session.pickingArm(true, now);
+        Matrix4f right = throwing ? CupThrow.arm(t) : session.pickingArm(false, now);
+        if (throwing || left != null || right != null) {
+            renderHands(session, throwing ? CupThrow.cup(t) : null, left, right, pose, buffers, topLight);
         }
     }
 
     // Cup and forearm are posed in table space (see CupThrow): origin at the middle of the table top.
-    private static void renderCupAndArm(FarkleSession session, long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void renderHands(FarkleSession session, Matrix4f cup, Matrix4f left, Matrix4f arm,
+                                    PoseStack pose, MultiBufferSource buffers, int light) {
         Minecraft mc = Minecraft.getInstance();
-        float t = session.throwTime(now);
-        Matrix4f cup = CupThrow.cup(t);
-        Vector3f center = cup.getTranslation(new Vector3f());
-        if (center.z < 0.9f) {
-            shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light);
+        if (cup != null) {
+            Vector3f center = cup.getTranslation(new Vector3f());
+            if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light);
         }
         Vec3 top = session.fromTable(new Vector3f());
         pose.pushPose();
@@ -79,14 +89,12 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         pose.mulPose(session.tableRotation());
 
         boolean slim = mc.player.getSkin().model() == PlayerSkin.Model.SLIM;
-        Matrix4f left = CupThrow.leftArm(t);
         if (left != null) {
             pose.pushPose();
             pose.mulPose(slim ? CupThrow.fitSlim(left, true) : left);
             ((PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).renderLeftHand(pose, buffers, light, mc.player);
             pose.popPose();
         }
-        Matrix4f arm = session.showsHand() ? CupThrow.reach(session.handPos(now)) : CupThrow.arm(t);
         if (arm != null) {
             pose.pushPose();
             pose.mulPose(slim ? CupThrow.fitSlim(arm, false) : arm);
@@ -94,11 +102,13 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             pose.popPose();
         }
 
-        pose.pushPose();
-        pose.mulPose(cup);
-        pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-        TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
-        pose.popPose();
+        if (cup != null) {
+            pose.pushPose();
+            pose.mulPose(cup);
+            pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
+            TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+        }
         pose.popPose();
     }
 

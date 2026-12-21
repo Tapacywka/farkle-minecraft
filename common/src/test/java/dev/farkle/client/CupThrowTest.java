@@ -19,19 +19,18 @@ class CupThrowTest {
     // Camera basis: position, forward, up (right is always +x in table space).
     private static final Vector3f SEAT = new Vector3f(CupThrow.SEAT);
     private static final float PITCH = (float) Math.toRadians(CupThrow.SEAT_PITCH);
-    private static final Vector3f TOP = new Vector3f(0, 1.5f, 0);
-    private static final Vector3f TOP_F = new Vector3f(0, -1, 0);
-    private static final Vector3f TOP_U = new Vector3f(0, 0, -1);
+    private static final float PICK = (float)Math.toRadians(FarkleSession.PICK_PITCH);
+    private static final Vector3f TOP_F = new Vector3f(0,0,-1).rotateX(-PICK);
+    private static final Vector3f TOP_U = new Vector3f(0,1,0).rotateX(-PICK);
 
     @Test
     void cupBelongsOnlyToTheSeatedHumanThrow() {
         for (var phase : FarkleGame.Phase.values()) {
-            assertTrue(!FarkleSession.showThrowProps(true, false, false, phase, 1, true));
-            assertTrue(!FarkleSession.showThrowProps(true, true, true, phase, 1, true));
-            assertTrue(!FarkleSession.showThrowProps(false, false, true, phase, 1, true));
-            assertTrue(!FarkleSession.showThrowProps(true, false, true, phase, -1, false));
-            assertTrue(FarkleSession.showThrowProps(true, false, true, phase, 1, true)
-                    == (phase != FarkleGame.Phase.OVER));
+            assertTrue(!FarkleSession.showThrowProps(true, false, phase, 1));
+            assertTrue(!FarkleSession.showThrowProps(false, true, phase, 1));
+            assertTrue(!FarkleSession.showThrowProps(true, true, phase, -1));
+            assertTrue(!FarkleSession.showThrowProps(true, true, phase, CupThrow.DURATION));
+            assertTrue(FarkleSession.showThrowProps(true, true, phase, 1) == (phase != FarkleGame.Phase.OVER));
         }
     }
 
@@ -84,26 +83,51 @@ class CupThrowTest {
     }
 
     @Test
-    void followHandShoulderStaysOutOfFrameWhereverTheMouseIs() {
-        for (float nx = -1; nx <= 1.001f; nx += 0.05f) {
-            for (float ny = -1; ny <= 1.001f; ny += 0.05f) {
-                Vector3f hand = FarkleSession.handTarget(nx, ny, ASPECT, 0);
-                assertTrue(hand.z >= 0, "the hand leaves the near half of the board: " + hand);
-                Matrix4f reach = CupThrow.reach(hand);
-                Vector3f palm = reach.transformDirection(new Vector3f(1, 0, 0)).normalize();
-                assertTrue(palm.distance(0, -1, 0) < 1e-5f);
-                assertTrue(reach.transformDirection(new Vector3f(0, 1, 0)).normalize().distance(0, 0, -1) < 1e-5f);
-                check(reach, TOP, TOP_F, TOP_U, "mouse " + nx + ", " + ny);
+    void pickingShouldersStayOutOfFrame() {
+        for (float x = 0; x <= .65f; x += .04f) {
+            for (float z = .053f; z <= .56f; z += .05f) {
+                PickingHands hands = new PickingHands();
+                hands.touch(new Vector3f(x, 0, z), .055f, 0);
+                for (int t = 0; t <= 450; t += 15) {
+                    Matrix4f arm = hands.pose(false, null, 1, t);
+                    check(arm, FarkleSession.PICK_EYE, TOP_F, TOP_U, x + " " + z + " " + t);
+                }
             }
         }
     }
 
     @Test
-    void idleHandWithdrawsSmoothlyAndStopsAtTheEdge() {
-        assertTrue(FarkleSession.idleRetreat(900) == 0);
-        assertTrue(FarkleSession.idleRetreat(1060) == 0.5f);
-        assertTrue(FarkleSession.idleRetreat(1220) == 1);
-        assertTrue(FarkleSession.idleRetreat(10000) == 1);
+    void overlappingClicksUseIndependentHandsAndReturnToRest() {
+        PickingHands hands = new PickingHands();
+        hands.touch(new Vector3f(.21f, 0, .3f), .04f, 0);
+        hands.touch(new Vector3f(-.19f, 0, .38f), .05f, 70);
+        for (boolean left : new boolean[]{true, false}) {
+            float x = left ? .375f : -.375f;
+            Vector3f end = new Vector3f(x, .75f, 0);
+            long hit = PickingHands.CONTACT + (left ? 70 : 0);
+            Vector3f p = hands.pose(left, null, 1, hit).transformPosition(new Vector3f(end));
+            assertTrue(Math.abs(p.x - (left ? -.309f : .329f)) < .001);
+            Vector3f q = hands.pose(left, null, 1, hit + PickingHands.SLIDE).transformPosition(new Vector3f(end));
+            assertTrue(Math.abs(q.z - p.z - (left ? .05f : .04f)) < .001);
+            assertTrue(Math.abs(hands.pose(left, null, 1, 600).transformPosition(end).z
+                    - (left ? .864f : .836f)) < .001f);
+        }
+    }
+
+    @Test
+    void centralClicksKeepTheSleevesApart() {
+        PickingHands hands = new PickingHands();
+        hands.touch(new Vector3f(-.03f,0,.2f), .04f, 0);
+        hands.touch(new Vector3f(-.08f,0,.4f), .03f, 60);
+        for (int t = 0; t <= 520; t += 5) {
+            Matrix4f left = hands.pose(true, null, 1, t);
+            Matrix4f right = hands.pose(false, null, 1, t);
+            Vector3f[] a = corners(left, 4 / 16f, 8 / 16f, 0, 12 / 16f, -2 / 16f, 2 / 16f);
+            Vector3f[] b = corners(right, -8 / 16f, -4 / 16f, 0, 12 / 16f, -2 / 16f, 2 / 16f);
+            float edge = -Float.MAX_VALUE;
+            for (Vector3f p : a) edge = Math.max(edge, p.x);
+            for (Vector3f p : b) assertTrue(p.x > edge, "sleeves overlap at " + t);
+        }
     }
 
     @Test

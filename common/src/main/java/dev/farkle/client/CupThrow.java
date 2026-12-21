@@ -73,7 +73,13 @@ final class CupThrow {
     private CupThrow() {}
 
     static Matrix4f cup(float t) {
-        if (t < 0 || t >= SET_DOWN) return new Matrix4f().translate(REST);
+        if (t < 0) return new Matrix4f().translate(REST);
+        if (t >= SET_DOWN) {
+            // Carry the cup over the rail and below the frame before leaning in.
+            float lift = smooth(t, RELEASE, RELEASE + 0.16f);
+            float back = smooth(t, RELEASE + 0.09f, DURATION);
+            return new Matrix4f().translate(REST).translate(0.08f * back, 0.12f * lift, back);
+        }
         // The wrist traces a small arc while the inverted rim stays on the wood.
         float twist = -0.32f * smooth(t, 0.77f, 1.16f) + 0.48f * smooth(t, 1.16f, 1.47f)
                 - 0.16f * smooth(t, 1.47f, SET_DOWN);
@@ -86,13 +92,10 @@ final class CupThrow {
         Vector3f center = cup.getTranslation(new Vector3f());
         float press = smooth(t, 0.48f, 0.83f) - smooth(t, 1.4f, 1.77f);
         float sweep = smooth(t, 0.88f, 1.34f) - smooth(t, 1.44f, 1.72f);
-        float release = smooth(t, RELEASE, DURATION);
         // The elbow trails the cup, then drops as the player relaxes the grip.
-        Vector3f dir = new Vector3f(center).sub(ANCHOR)
-                .add(0.67f * (1 - press) - 0.25f * sweep, 0.18f * press + 0.35f * release, -0.2f * sweep).normalize();
+        Vector3f dir = new Vector3f(t > RELEASE ? REST : center).sub(ANCHOR)
+                .add(0.67f * (1 - press) - 0.25f * sweep, 0.18f * press, -0.2f * sweep).normalize();
         Vector3f fist = grip(cup, dir, gripRay(t));
-        fist.add(0.12f * Mth.sin(Mth.PI * release) + 0.13f * release,
-                0.055f * Mth.sin(Mth.PI * release) + 0.065f * release, 0.9f * release * release);
         return armTo(fist, dir);
     }
 
@@ -183,9 +186,9 @@ final class CupThrow {
         return arm.translate(side * 6 / 16f, 0, 0).scale(4 / 3f, 1, 1).translate(-side * 5.5f / 16f, 0, 0);
     }
 
-    /** The forearm reaching for a point on the table in the top-down view (the hand that follows the mouse). */
-    static Matrix4f reach(Vector3f hand) {
-        return armTo(hand, new Vector3f(0, 0, -1));
+    static Matrix4f reach(Vector3f hand, Vector3f direction, boolean left) {
+        Matrix4f arm = armTo(hand, direction);
+        return left ? arm.translate(-6 / 16f, 0, 0).rotateY(Mth.PI).translate(-6 / 16f, 0, 0) : arm;
     }
 
     // renderRightHand draws the arm from (-6, 0, 0) px down +y to the fist at (-6, 12, 0) px: point that along

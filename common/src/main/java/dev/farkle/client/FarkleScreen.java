@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * HUD over the table, laid out like the reference: score sheet bottom-left, the actions with their keys bottom-right,
- * a status line on top, markers on dice, the fade used when the view switches, and the help pages.
+ * a status line on top, markers on dice and the help pages.
  * Every block sits on a soft dark backing, is scaled by whole screen pixels so the font stays crisp, and is kept
  * clear of the places dice and the cup can be. Dice and cup are drawn in the world by {@link DiceTableRenderer}.
  */
@@ -69,7 +69,6 @@ public class FarkleScreen extends Screen {
 
     private final FarkleSession session;
     private boolean hudWasHidden;
-    private boolean cursorHidden;
     private int rulesPage; // 0 = closed
     private int holdKey = -1;
     private long holdStart;
@@ -162,26 +161,15 @@ public class FarkleScreen extends Screen {
         return Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
     }
 
-    // Screen position of a table-space point `h` above the table top, seen by the top-down camera
-    // (screen right is table +x, screen down is table +z, towards the player).
-    private float topX(float x, float h) {
-        return width / 2f * (1 + x / (TAN * width / height * (FarkleSession.TOP_HEIGHT - h)));
-    }
-
-    private float topY(float z, float h) {
-        return height / 2f * (1 + z / (TAN * (FarkleSession.TOP_HEIGHT - h)));
-    }
-
-    /**
-     * The HUD gets the largest scale, in whole screen pixels per font pixel, at which the score sheet and the actions
-     * fit beside the strip where dice can lie (|x| < 0.76 in the top-down view). The same scale is used in both views.
-     * Leaning over the table, the actions also move up above the cup standing in the near-right corner.
-     */
+    // Reserve room beside the near edge of the dice field in the tilted view.
     private void layout() {
         int gs = guiScale();
-        // dice land within |x| < 0.65 of the centre; add half a die's diagonal
-        float diceLeft = topX(-0.742f, FarkleSession.DIE);
-        float diceRight = topX(0.742f, FarkleSession.DIE);
+        // The widest scatter is the bot's (x = +/-0.65, z <= 0.5). Include the die corners.
+        float pitch = FarkleSession.PICK_PITCH * (float)(Math.PI / 180);
+        float depth = (FarkleSession.PICK_EYE.y - FarkleSession.DIE) * (float)Math.sin(pitch)
+                + (FarkleSession.PICK_EYE.z - 0.575f) * (float)Math.cos(pitch);
+        float diceLeft = width / 2f - 0.725f * height / (2 * TAN * depth);
+        float diceRight = width - diceLeft;
         int scoreW = scoreWidth(font, playerName(), NAME_MAX);
         int hintsW = 0;
         for (String h : ALL_HINTS) {
@@ -195,9 +183,6 @@ public class FarkleScreen extends Screen {
             }
         }
         hintsBottom = height - MARGIN;
-        if (FarkleSession.SHOW_PICKING_PROPS && rulesPage == 0 && session.isTopDown()) {
-            hintsBottom = Math.min(hintsBottom, topY(0.6f, CupThrow.CUP_H) - 12);
-        }
     }
 
     // --- drawing ---
@@ -222,19 +207,11 @@ public class FarkleScreen extends Screen {
             drawScore(graphics, game);
             drawStatus(graphics, game);
             drawHints(graphics);
-            // The view switches behind this, and the HUD moves with it, so it covers everything.
-            int fade = Math.round(session.fadeAlpha() * 255);
-            if (fade > 0) {
-                graphics.fill(0, 0, width, height, fade << 24);
-            }
         } else {
             navRect = RulesPages.render(graphics, font, width, height, rulesPage, playerName(), guiScale());
             drawHints(graphics);
         }
-        // Over the near half of the board the hand that follows the mouse is the pointer; elsewhere (the far half,
-        // the actions, the help) the cursor shows.
-        boolean inHand = FarkleSession.inHandArea(mouseX / (float) width * 2 - 1, 1 - mouseY / (float) height * 2, (float) width / height);
-        setCursorHidden(rulesPage == 0 && session.handIsPointing() && inHand && hintAt(mouseX, mouseY) == null);
+        if (rulesPage > 0) session.hovered = -1;
     }
 
     // White inventory corners and an emerald check, also used in the help diagram.
@@ -501,16 +478,8 @@ public class FarkleScreen extends Screen {
         mc.options.hideGui = true;
     }
 
-    private void setCursorHidden(boolean hidden) {
-        if (hidden != cursorHidden) {
-            cursorHidden = hidden;
-            GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_CURSOR, hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
-        }
-    }
-
     @Override
     public void removed() {
-        setCursorHidden(false);
         Minecraft.getInstance().options.hideGui = hudWasHidden;
         session.hide();
     }

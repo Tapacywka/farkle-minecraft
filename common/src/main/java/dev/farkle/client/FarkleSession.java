@@ -1,6 +1,6 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.platform.Window;
+import org.joml.Matrix4f;
 import dev.farkle.game.FarkleGame;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -18,8 +18,6 @@ import java.util.Random;
 /** Client-side state of one table: the rules object plus what is needed to animate it and drive the bot. */
 public final class FarkleSession {
 
-    // Temporary switch for the mouse-following hand and cup in the overhead view.
-    static final boolean SHOW_PICKING_PROPS = false;
     static final float DIE = 0.106f; // edge length in blocks
     // Inside the 28-unit board, each rail takes 1.5 model units.
     static final double FIELD_EDGE = (14 - 1.5) / 16.0;
@@ -27,13 +25,9 @@ public final class FarkleSession {
     private static final long ROLL_MS = 900;
     /** Picked dice hop to their row in this time when a new throw is asked for. */
     private static final long SET_ASIDE_MS = 500;
-    // The view switches between seated and top-down through a short fade to black.
-    private static final long FADE_OUT_MS = 150;
-    private static final long FADE_IN_MS = 200;
-    static final float TOP_HEIGHT = 1.5f;          // top-down camera above the table top
-    private static final float HAND_HEIGHT = 0.36f; // the hand that follows the mouse hovers this high
-    private static final float HAND_X = 0.95f;     // and roams |x| <= this, 0 <= z <= HAND_Z: the near half of the board
-    private static final float HAND_Z = 0.95f;
+    static final int LEAN_MS = 580;
+    static final float PICK_PITCH = 70;
+    static final Vector3f PICK_EYE = new Vector3f(0, 1.48f, 0.69f);
     /** Rotation that puts face n (index n-1) on top of a die model whose faces are +Y=1, +Z=2, +X=3, -X=4, -Z=5, -Y=6. */
     private static final Quaternionf[] FACE_UP = {
             new Quaternionf(),
@@ -65,10 +59,13 @@ public final class FarkleSession {
         long moveStart;
         Vec3 moveFrom = Vec3.ZERO;
         float yawFrom;
+        float slide, slideFrom, slideTo;
+        long contactAt;
         // Projected by the renderer each frame, used for mouse picking (GUI-scaled pixels).
         float screenX;
         float screenY;
         float screenR;
+        float restX, restY;
     }
 
     final BlockPos table;
@@ -90,15 +87,14 @@ public final class FarkleSession {
     private boolean released;
     private boolean putDown;
     private boolean slammed;
-    private long setAsideUntil;   // the top-down view stays until the picked dice reach their row
+    private long setAsideUntil;   // stay leaned in until the picked dice reach their row
     private int nextSlot;
-    private boolean topDown;      // false = seated view across the table, true = leaning over it
-    private long fadeStart = Long.MIN_VALUE / 2;
-    private Vector3f hand;        // the hand following the mouse, in table space
-    private long handFrame;
-    private long lastMotion;
-    private float lastMouseX, lastMouseY;
-    private long tapAt = Long.MIN_VALUE / 2;
+    private boolean leaning;
+    private long leanStart = Long.MIN_VALUE / 2;
+    private float leanFrom;
+    private PickingHands hands;
+    private long withdrawAt = Long.MIN_VALUE / 2;
+    private long tapSound = Long.MAX_VALUE;
 
     FarkleSession(BlockPos table) {
         this.table = table;
@@ -114,9 +110,11 @@ public final class FarkleSession {
         throwStart = -1;
         setAsideUntil = 0;
         clackIn = 0;
-        hand = null;
-        topDown = false;
-        fadeStart = Long.MIN_VALUE / 2;
+        hands = new PickingHands();
+        withdrawAt = leanStart = Long.MIN_VALUE / 2;
+        tapSound = Long.MAX_VALUE;
+        leaning = false;
+        leanFrom = 0;
         botPicked = false;
         clearTable();
     }
@@ -140,7 +138,7 @@ public final class FarkleSession {
     /** 0 = the player's own view, 1 = the table camera. Eases in on open and out on close. */
     private float openBlend(long now) {
         float t = showing ? (now - shownAt) / 600f : 1 - (now - hiddenAt) / (float) TableKeys.EXIT_MS;
-        return ease(t);
+        return PickingHands.smooth(t);
     }
 
     /** Table camera blended with the vanilla one, or null when the table is not in use. */
@@ -150,41 +148,26 @@ public final class FarkleSession {
         if (open <= 0) {
             return null;
         }
-        updateViewMode(now);
-        // Seated: behind the near edge, looking at the table. Top-down: high enough to frame the whole table.
+        float amount = leanAmount(now);
+        boolean target = leanTarget(now);
+        if (target != leaning) {
+            leanFrom = amount;
+            leanStart = now;
+            leaning = target;
+        }
+        // Move the eye and change the pitch together, keeping the dice in view.
         float lean = CupThrow.lean(throwTime(now));
         Vector3f seat = new Vector3f(CupThrow.SEAT).add(0.018f * lean, -0.024f * lean, -0.07f * lean);
-        Vec3 pos = Vec3.atLowerCornerOf(table).add(topDown ? center.add(0, TOP_HEIGHT, 0) : fromTable(seat));
-        float pitch = topDown ? 90 : CupThrow.SEAT_PITCH + 1.65f * lean;
+        Vec3 pos = Vec3.atLowerCornerOf(table).add(fromTable(seat.lerp(PICK_EYE, amount)));
+        float pitch = Mth.lerp(amount, CupThrow.SEAT_PITCH + 1.65f * lean, PICK_PITCH);
         float yaw = (float) (Mth.atan2(-forward.x, forward.z) * Mth.RAD_TO_DEG);
         return new View(camPos.lerp(pos, open), camYaw + Mth.wrapDegrees(yaw - camYaw) * open, Mth.lerp(open, camPitch, pitch));
     }
 
-    // Starts a fade when the wanted view differs; the camera switches while the screen is black.
-    private void updateViewMode(long now) {
-        boolean want = leanTarget(now);
-        long f = now - fadeStart;
-        if (want != topDown && f >= FADE_OUT_MS + FADE_IN_MS) {
-            fadeStart = now;
-            f = 0;
-        }
-        if (f >= FADE_OUT_MS && f < FADE_OUT_MS + FADE_IN_MS) {
-            topDown = want;
-        }
-    }
-
-    /** Leaning over the table (top-down camera) rather than seated. */
-    boolean isTopDown() {
-        return topDown;
-    }
-
-    /** Black overlay opacity for the view switch. */
-    float fadeAlpha() {
-        long f = Util.getMillis() - fadeStart;
-        if (f < FADE_OUT_MS) {
-            return f / (float) FADE_OUT_MS;
-        }
-        return f < FADE_OUT_MS + FADE_IN_MS ? 1 - (f - FADE_OUT_MS) / (float) FADE_IN_MS : 0;
+    float leanAmount(long now) {
+        float t = Math.clamp((now - leanStart) / (float) LEAN_MS, 0, 1);
+        float eased = t * t * t * (10 + t * (6 * t - 15));
+        return Mth.lerp(eased, leanFrom, leaning ? 1f : 0f);
     }
 
     /** A fixed field of view so the table is framed the same whatever the player's FOV setting. */
@@ -196,7 +179,7 @@ public final class FarkleSession {
     // stay there while picked dice are being set aside.
     private boolean leanTarget(long now) {
         if (now < setAsideUntil) {
-            return topDown;
+            return leaning;
         }
         boolean choosing = game.phase == FarkleGame.Phase.CHOOSING || game.phase == FarkleGame.Phase.FARKLE;
         if (!choosing || throwStart >= 0) {
@@ -214,6 +197,10 @@ public final class FarkleSession {
 
     void tick() {
         long now = Util.getMillis();
+        if (now >= tapSound) {
+            tapSound = Long.MAX_VALUE;
+            Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.24f, 1.95f, false);
+        }
         if (clackIn > 0 && --clackIn == 0) {
             Minecraft.getInstance().level.playLocalSound(table, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.7f, 1.6f, false);
         }
@@ -281,7 +268,7 @@ public final class FarkleSession {
         } else {
             game.setAside(); // the bot's picks hop to its row, then the view goes back to the seat for its throw
             setAsideOnTable(now);
-            wait = (int) ((SET_ASIDE_MS + FADE_OUT_MS + FADE_IN_MS) / 50) + 2;
+            wait = (int) ((SET_ASIDE_MS + LEAN_MS) / 50) + 2;
         }
     }
 
@@ -319,11 +306,11 @@ public final class FarkleSession {
             return;
         }
         long now = Util.getMillis();
-        long delay = topDown ? FADE_OUT_MS + FADE_IN_MS : 0; // back to the seat first
+        long delay = leaning ? LEAN_MS : 0; // back to the seat first
         if (game.setAside()) {
             // Clear the table at once: picks hop to the row, the rest goes back into the cup.
             setAsideOnTable(now);
-            delay += SET_ASIDE_MS;
+            delay += PickingHands.GATHER;
         }
         throwStart = now + delay;
         released = false;
@@ -333,6 +320,7 @@ public final class FarkleSession {
 
     void humanBank() {
         if (canHumanBank()) {
+            withdrawAt = Util.getMillis();
             game.bank();
             clearTable();
             wait = 20;
@@ -340,9 +328,15 @@ public final class FarkleSession {
     }
 
     void humanToggle(int die) {
-        if (humanCanAct()) {
+        if (humanChoosing() && pickable(die)) {
+            long now = Util.getMillis();
+            Die d = dice[die];
             game.toggle(die);
-            tapAt = Util.getMillis();
+            d.slideFrom = d.slide;
+            d.slideTo = game.selected[die] ? slideLimit(die) : 0;
+            d.contactAt = now + PickingHands.CONTACT;
+            tapSound = d.contactAt;
+            hands.touch(local(d.shown), d.slideTo - d.slide, now);
         }
     }
 
@@ -372,7 +366,9 @@ public final class FarkleSession {
 
     // After game.setAside(): newly kept dice start their hop to the row, all others leave the table.
     private void setAsideOnTable(long now) {
-        setAsideUntil = now + SET_ASIDE_MS;
+        boolean human = game.current == FarkleGame.HUMAN;
+        setAsideUntil = now + (human ? PickingHands.GATHER : SET_ASIDE_MS);
+        int first = nextSlot;
         boolean anyKept = false;
         for (int i = 0; i < 6; i++) {
             Die d = dice[i];
@@ -387,6 +383,18 @@ public final class FarkleSession {
                 d.moveStart = now;
                 d.moveFrom = d.shown;
                 d.yawFrom = d.yaw;
+            }
+        }
+        if (human && nextSlot > first) {
+            // Order the new row left to right so the two wrists don't cross.
+            Die[] batch = java.util.Arrays.stream(dice).filter(d -> d.slot >= first)
+                    .sorted(java.util.Comparator.comparingDouble(d -> local(d.moveFrom).x)).toArray(Die[]::new);
+            for (int i = 0; i < batch.length; i++) batch[i].slot = first + i;
+            for (int i = 0; i < batch.length; i++) {
+                if (i != 0 && i != batch.length - 1) continue;
+                Die d = batch[i];
+                Vector3f from = local(d.moveFrom);
+                hands.gather(from, local(keptSlot(d.slot)), batch.length == 1 ? from.x < 0 : i == 0, now);
             }
         }
         if (!anyKept) {
@@ -418,6 +426,8 @@ public final class FarkleSession {
             d.shown = d.from;
             d.from = fromCup ? underCup.lerp(d.rest, 0.69)
                     : center.add(forward.scale(1.15)).add(right.scale((random.nextDouble() - 0.5) * 0.15)).add(0, 0.45, 0);
+            d.slide = d.slideFrom = d.slideTo = 0;
+            d.contactAt = 0;
             d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.REVEAL * 1000) : now) + delay;
             d.yaw = random.nextFloat() * Mth.TWO_PI;
             d.axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
@@ -479,90 +489,65 @@ public final class FarkleSession {
         return spots;
     }
 
-    // --- the hand that follows the mouse while picking dice (top-down view) ---
-
-    boolean showsHand() {
-        return SHOW_PICKING_PROPS && showing && topDown && fadeAlpha() == 0 && humanChoosing();
+    private Vector3f local(Vec3 p) {
+        Vec3 v = p.subtract(center);
+        return tableRotation().transformInverse(new Vector3f((float)v.x, (float)v.y, (float)v.z));
     }
 
-    /** Hand position in table space: over the point under the mouse, dipping when a die is picked. */
-    Vector3f handPos(long now) {
-        Minecraft mc = Minecraft.getInstance();
-        Window w = mc.getWindow();
-        // The top-down camera looks straight down from TOP_HEIGHT with a 70 degree FOV; screen up is the far side (-z).
-        float nx = (float) (mc.mouseHandler.xpos() / w.getScreenWidth() * 2 - 1);
-        float ny = (float) (1 - mc.mouseHandler.ypos() / w.getScreenHeight() * 2);
-        if (hand == null || now - handFrame > 250 || nx != lastMouseX || ny != lastMouseY) {
-            lastMotion = now;
-            lastMouseX = nx;
-            lastMouseY = ny;
+    // Leave room for a neighbour even when its square face is rotated 45 degrees.
+    private float slideLimit(int die) {
+        Vector3f p = local(dice[die].rest);
+        float radius = 1.42f * DIE;
+        float shift = Math.min(0.055f, (float) KEPT_ROW - radius - p.z);
+        for (Die other : dice) {
+            if (!other.onTable || other.slot >= 0 || other == dice[die]) continue;
+            Vector3f q = local(other.rest);
+            float dx = q.x - p.x;
+            if (q.z > p.z && Math.abs(dx) < radius) {
+                shift = Math.min(shift, q.z - p.z - (float)Math.sqrt(radius * radius - dx * dx));
+            }
         }
-        float dip = now - tapAt < 220 ? 0.08f * Mth.sin((now - tapAt) / 220f * Mth.PI) : 0;
-        Vector3f target = handTarget(nx, ny, (float) w.getScreenWidth() / w.getScreenHeight(), dip);
-        float retreat = idleRetreat(now - Math.max(lastMotion, tapAt));
-        target.z = Mth.lerp(retreat, target.z, HAND_Z);
-        if (hand == null || now - handFrame > 250) {
-            hand = target;
-        } else {
-            hand.lerp(target, 1 - (float) Math.exp(-(now - handFrame) / 45.0)); // a slight lag, like a real hand
+        return Math.max(0, shift);
+    }
+
+    Matrix4f pickingArm(boolean left, long now) {
+        if (!showing || throwTime(now) >= 0) return null;
+        float presence = PickingHands.smooth((leanAmount(now) - 0.28f) / 0.72f);
+        if (game.current != FarkleGame.HUMAN || (game.phase != FarkleGame.Phase.CHOOSING && throwStart < 0)) {
+            presence *= 1 - PickingHands.smooth((now - withdrawAt) / 310f);
         }
-        handFrame = now;
-        if (Math.abs(hand.x - CupThrow.REST.x) < 0.22f) {
-            hand.y = HAND_HEIGHT;
-        }
-        return new Vector3f(hand);
+        if (presence <= 0) return null;
+        Vector3f hover = hovered >= 0 && humanChoosing() && pickable(hovered) ? local(dice[hovered].shown) : null;
+        return hands.pose(left, hover, presence, now);
     }
-
-    // Clear the player's view of the dice when the pointer rests.
-    static float idleRetreat(long idleMs) {
-        return ease((idleMs - 900) / 320f);
-    }
-
-    boolean handIsPointing() {
-        return showsHand() && idleRetreat(Util.getMillis() - Math.max(lastMotion, tapAt)) == 0;
-    }
-
-    /**
-     * Where the fist goes for the mouse at (nx, ny), screen units in [-1, 1]: over the point under the mouse,
-     * stopped short of it back along the arm so the pointed die stays in sight.
-     */
-    static Vector3f handTarget(float nx, float ny, float aspect, float dip) {
-        float half = (float) Math.tan(Math.toRadians(35)) * (TOP_HEIGHT - HAND_HEIGHT);
-        // The hand keeps to the near half of the board (z >= 0), where the dice come out from under the cup.
-        float x = Mth.clamp(nx * half * aspect, -HAND_X, HAND_X);
-        float z = Mth.clamp(-ny * half + 0.17f, 0.17f, HAND_Z);
-        // Keep the entire forearm above the standing cup, even when tapping nearby.
-        float clearance = ease((Math.abs(x - CupThrow.REST.x) - 0.22f) / 0.12f);
-        return new Vector3f(x, HAND_HEIGHT - dip * clearance, z);
-    }
-
-    /** The mouse is over the part of the board the hand follows it on; elsewhere the hand waits at the edge. */
-    static boolean inHandArea(float nx, float ny, float aspect) {
-        float half = (float) Math.tan(Math.toRadians(35)) * (TOP_HEIGHT - HAND_HEIGHT);
-        float x = nx * half * aspect, z = -ny * half;
-        return Math.abs(x) <= HAND_X && z >= 0 && z <= HAND_Z;
-    }
-
-    // --- drawing helpers for the renderer and the screen ---
 
     boolean showProps(long now) {
-        return showThrowProps(showing, topDown, game.current == FarkleGame.HUMAN, game.phase, throwTime(now), putDown);
+        return showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, throwTime(now));
     }
 
-    static boolean showThrowProps(boolean showing, boolean topDown, boolean human, FarkleGame.Phase phase, float t, boolean putDown) {
-        return showing && human && phase != FarkleGame.Phase.OVER && (topDown ? SHOW_PICKING_PROPS : t >= 0 || (putDown && phase != FarkleGame.Phase.START));
+    static boolean showThrowProps(boolean showing, boolean human, FarkleGame.Phase phase, float t) {
+        return showing && human && phase != FarkleGame.Phase.OVER && t >= 0 && t < CupThrow.DURATION;
     }
 
     boolean isVisible(int die) {
         return dice[die].onTable;
     }
 
+    private float gatherProgress(Die d, long now) {
+        if (game.current == FarkleGame.HUMAN) {
+            return PickingHands.smooth((now - d.moveStart - PickingHands.CONTACT)
+                    / (float)(PickingHands.GATHER - 160 - PickingHands.CONTACT));
+        }
+        return PickingHands.smooth((now - d.moveStart) / (float)SET_ASIDE_MS);
+    }
+
     Vec3 position(int die, long now) {
         Die d = dice[die];
         if (d.slot >= 0) {
             // Set aside: a short hop from where it lay to its place in the row.
-            float t = Mth.clamp((now - d.moveStart) / (float) SET_ASIDE_MS, 0, 1);
-            d.shown = d.moveFrom.lerp(keptSlot(d.slot), ease(t)).add(0, 0.12 * Mth.sin(t * Mth.PI), 0);
+            float t = gatherProgress(d, now);
+            double rise = game.current == FarkleGame.HUMAN ? 0.052 : 0.12;
+            d.shown = d.moveFrom.lerp(keptSlot(d.slot), t).add(0, rise * Mth.sin(t * Mth.PI), 0);
             d.lastFrame = now;
             return d.shown;
         }
@@ -587,9 +572,12 @@ public final class FarkleSession {
             d.lastFrame = now;
             return d.shown;
         }
-        double lift = game.selected[die] ? 0.032 : hovered == die && humanChoosing() ? 0.014 : 0;
-        Vec3 target = d.rest.add(0, lift, 0);
-        d.shown = d.shown.lerp(target, 1 - Math.exp(-(now - d.lastFrame) / 80.0));
+        float slideTime = PickingHands.smooth((now - d.contactAt) / (float)PickingHands.SLIDE);
+        d.slide = Mth.lerp(slideTime, d.slideFrom, d.slideTo);
+        double lift = game.current == FarkleGame.BOT && game.selected[die] ? 0.032
+                : hovered == die && humanChoosing() ? 0.009 : 0;
+        double height = Mth.lerp(1 - Math.exp(-(now - d.lastFrame) / 65.0), d.shown.y, d.rest.y + lift);
+        d.shown = d.rest.subtract(forward.scale(d.slide)).add(0, height - d.rest.y, 0);
         d.lastFrame = now;
         return d.shown;
     }
@@ -601,7 +589,7 @@ public final class FarkleSession {
         if (d.slot >= 0) {
             // straighten up along the table edge while hopping
             float aligned = Math.round(d.yawFrom / Mth.HALF_PI) * Mth.HALF_PI;
-            yaw = Mth.lerp(ease(Mth.clamp((now - d.moveStart) / (float) SET_ASIDE_MS, 0, 1)), d.yawFrom, aligned);
+            yaw = Mth.lerp(gatherProgress(d, now), d.yawFrom, aligned);
             rolling = false;
         }
         Quaternionf q = new Quaternionf().rotationY(yaw);
@@ -619,9 +607,9 @@ public final class FarkleSession {
         return center.add(forward.scale(side * KEPT_ROW)).add(right.scale((slot - 2) * 0.17 - 0.25)).add(0, DIE / 2, 0);
     }
 
-    // Dice are picked (and highlighted) only in the top-down view, as in the reference.
+    // Keep using the actual projection throughout the camera movement.
     boolean pickable(int die) {
-        return topDown && dice[die].onTable && dice[die].slot < 0 && dice[die].screenR > 0;
+        return leaning && dice[die].onTable && dice[die].slot < 0 && dice[die].screenR > 0;
     }
 
     int dieAt(double mouseX, double mouseY) {
@@ -629,16 +617,15 @@ public final class FarkleSession {
         double bestDistance = Double.MAX_VALUE;
         for (int i = 0; i < 6; i++) {
             double distance = Math.hypot(mouseX - dice[i].screenX, mouseY - dice[i].screenY);
+            // A second click at the original position can undo the selection after a nudge.
+            if (game.selected[i] && distance > dice[i].screenR) {
+                distance = Math.hypot(mouseX - dice[i].restX, mouseY - dice[i].restY);
+            }
             if (pickable(i) && distance <= dice[i].screenR && distance < bestDistance) {
                 best = i;
                 bestDistance = distance;
             }
         }
         return best;
-    }
-
-    private static float ease(float x) {
-        x = Mth.clamp(x, 0, 1);
-        return x * x * (3 - 2 * x);
     }
 }
