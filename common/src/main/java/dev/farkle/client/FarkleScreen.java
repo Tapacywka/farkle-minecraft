@@ -1,0 +1,522 @@
+package dev.farkle.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import dev.farkle.FarkleMod;
+import dev.farkle.game.FarkleGame;
+import dev.farkle.game.FarkleRules;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * HUD over the table, laid out like the reference: score sheet bottom-left, the actions with their keys bottom-right,
+ * a status line on top, markers on dice, the fade used when the view switches, and the help pages.
+ * Every block sits on a soft dark backing, is scaled by whole screen pixels so the font stays crisp, and is kept
+ * clear of the places dice and the cup can be. Dice and cup are drawn in the world by {@link DiceTableRenderer}.
+ */
+public class FarkleScreen extends Screen {
+
+    private static final ResourceLocation PANEL = FarkleMod.id("hud_panel");
+    private static final ResourceLocation KEYCAP = FarkleMod.id("keycap");
+    static final int GOLD = 0xE6C47A;
+    static final int TEXT = 0xEDE6D6;
+    private static final int DIM = 0x9A9284;
+    private static final int OFF = 0x6E6A64;
+    private static final int YOU = 0x6CCBFF;
+    private static final int BOT = 0xFF7A66;
+    private static final int WARN = 0xFF9478;
+    private static final int MARGIN = 10; // screen edge to the content of a block
+    private static final int ROW = 17;    // one action line: key cap, hold bar, gap
+    static final int SCORE_H = 50;
+    private static final int NAME_MAX = 56;
+    private static final float TAN = (float) Math.tan(Math.toRadians(35)); // the table camera's FOV is 70
+    /** Passing and giving up are held, not tapped, as in the reference. */
+    private static final long HOLD_MS = 600;
+    private static final String[] ALL_HINTS = {"help", "hold_die", "continue", "bank", "pass", "give_up", "new_game", "leave", "close", "next_page", "previous_page"};
+    private static boolean rulesSeen; // the help opens by itself at the first game of a run
+
+    private static String leftClickName() {
+        return Component.translatable("farkle.key.left_click").getString();
+    }
+
+    /** One action line: label, key caps, and what it does. Bounds are filled in when drawn, for clicks. */
+    private static final class Hint {
+        final Component label;
+        final String keyName;
+        final int key;
+        final boolean enabled;
+        final boolean hold;
+        final Runnable action;
+        int x0, y0, x1, y1;
+
+        Hint(String label, String keyName, int key, boolean enabled, boolean hold, Runnable action) {
+            this.label = Component.translatable("farkle.hint." + label);
+            this.keyName = keyName;
+            this.key = key;
+            this.enabled = enabled;
+            this.hold = hold;
+            this.action = action;
+        }
+    }
+
+    private final FarkleSession session;
+    private boolean hudWasHidden;
+    private boolean cursorHidden;
+    private int rulesPage; // 0 = closed
+    private int holdKey = -1;
+    private long holdStart;
+    private boolean holdDone;
+    private List<Hint> hints = List.of();
+    private int[] navRect = new int[4];
+    // Layout, worked out every frame.
+    private float hud = 1;
+    private float hintsBottom;
+
+    FarkleScreen(FarkleSession session) {
+        super(Component.translatable("farkle.title"));
+        this.session = session;
+        if (!rulesSeen) {
+            rulesSeen = true;
+            rulesPage = 1;
+        }
+    }
+
+    private List<Hint> hints() {
+        List<Hint> list = new ArrayList<>();
+        if (rulesPage > 0) {
+            list.add(new Hint("close", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, () -> rulesPage = 0));
+            if (rulesPage > 1) {
+                list.add(new Hint("previous_page", "A", GLFW.GLFW_KEY_A, true, false, () -> turnPage(-1)));
+            }
+            if (rulesPage < RulesPages.COUNT) {
+                list.add(new Hint("next_page", "D", GLFW.GLFW_KEY_D, true, false, () -> turnPage(1)));
+            }
+            return list;
+        }
+        FarkleGame game = session.game;
+        list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, () -> rulesPage = 1));
+        if (game.phase == FarkleGame.Phase.OVER) {
+            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, true, false, session::newGame));
+            list.add(new Hint("leave", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, this::onClose));
+            return list;
+        }
+        // While the opponent plays or a throw is under way only help and giving up are offered.
+        if (session.humanChoosing()) {
+            // Informational only: the click must land on the die itself.
+            list.add(new Hint("hold_die", leftClickName(), GLFW.GLFW_KEY_UNKNOWN, true, false, null));
+            list.add(new Hint("continue", "E", GLFW.GLFW_KEY_E, session.canHumanRoll(), false, session::humanRoll));
+            list.add(new Hint(game.nothingSelected() ? "pass" : "bank", "Q", GLFW.GLFW_KEY_Q, session.canHumanBank(), true, session::humanBank));
+        }
+        list.add(new Hint("give_up", "Esc", GLFW.GLFW_KEY_ESCAPE, true, true, () -> {
+            session.giveUp();
+            onClose();
+        }));
+        return list;
+    }
+
+    private void turnPage(int step) {
+        rulesPage = Math.clamp(rulesPage + step, 1, RulesPages.COUNT);
+    }
+
+    private Hint hintFor(int key) {
+        for (Hint h : hints()) {
+            if (h.action != null && h.key == key) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void tick() {
+        if (!FarkleClient.active(session) || minecraft.player == null || !minecraft.player.isAlive()
+                || minecraft.player.distanceToSqr(session.table.getX() + 1, session.table.getY() + 1,
+                        session.table.getZ() + 1) > 64) {
+            onClose();
+            return;
+        }
+        // The game waits while the help is open; a throw already in the air still lands.
+        if (rulesPage == 0 || session.isThrowing()) {
+            session.tick();
+        }
+        if (holdKey >= 0 && !holdDone && Util.getMillis() - holdStart >= HOLD_MS) {
+            holdDone = true;
+            Hint h = hintFor(holdKey);
+            if (h != null && h.enabled && h.hold) {
+                h.action.run();
+            }
+        }
+    }
+
+    // --- layout ---
+
+    private int guiScale() {
+        return Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
+    }
+
+    // Screen position of a table-space point `h` above the table top, seen by the top-down camera
+    // (screen right is table +x, screen down is table +z, towards the player).
+    private float topX(float x, float h) {
+        return width / 2f * (1 + x / (TAN * width / height * (FarkleSession.TOP_HEIGHT - h)));
+    }
+
+    private float topY(float z, float h) {
+        return height / 2f * (1 + z / (TAN * (FarkleSession.TOP_HEIGHT - h)));
+    }
+
+    /**
+     * The HUD gets the largest scale, in whole screen pixels per font pixel, at which the score sheet and the actions
+     * fit beside the strip where dice can lie (|x| < 0.76 in the top-down view). The same scale is used in both views.
+     * Leaning over the table, the actions also move up above the cup standing in the near-right corner.
+     */
+    private void layout() {
+        int gs = guiScale();
+        // dice land within |x| < 0.65 of the centre; add half a die's diagonal
+        float diceLeft = topX(-0.742f, FarkleSession.DIE);
+        float diceRight = topX(0.742f, FarkleSession.DIE);
+        int scoreW = scoreWidth(font, playerName(), NAME_MAX);
+        int hintsW = 0;
+        for (String h : ALL_HINTS) {
+            hintsW = Math.max(hintsW, font.width(Component.translatable("farkle.hint." + h)));
+        }
+        hintsW += 6 + Math.max(capWidth("Esc"), capWidth(leftClickName()));
+        for (int k = gs; k >= 1; k--) {
+            hud = k / (float) gs;
+            if (MARGIN + scoreW * hud <= diceLeft && width - MARGIN - hintsW * hud >= diceRight) {
+                break;
+            }
+        }
+        hintsBottom = height - MARGIN;
+        if (FarkleSession.SHOW_PICKING_PROPS && rulesPage == 0 && session.isTopDown()) {
+            hintsBottom = Math.min(hintsBottom, topY(0.6f, CupThrow.CUP_H) - 12);
+        }
+    }
+
+    // --- drawing ---
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        hints = hints();
+        layout();
+        if (rulesPage == 0) {
+            FarkleGame game = session.game;
+            session.hovered = session.humanChoosing() ? session.dieAt(mouseX, mouseY) : -1;
+            RenderSystem.enableBlend();
+            for (int i = 0; i < 6; i++) {
+                FarkleSession.Die die = session.dice[i];
+                boolean selected = game.selected[i];
+                if (session.pickable(i) && (selected || i == session.hovered)) {
+                    marker(graphics, Math.round(die.screenX), Math.round(die.screenY),
+                            Math.round(die.screenR * 0.79f), selected, i == session.hovered);
+                }
+            }
+            RenderSystem.disableBlend();
+            drawScore(graphics, game);
+            drawStatus(graphics, game);
+            drawHints(graphics);
+            // The view switches behind this, and the HUD moves with it, so it covers everything.
+            int fade = Math.round(session.fadeAlpha() * 255);
+            if (fade > 0) {
+                graphics.fill(0, 0, width, height, fade << 24);
+            }
+        } else {
+            navRect = RulesPages.render(graphics, font, width, height, rulesPage, playerName(), guiScale());
+            drawHints(graphics);
+        }
+        // Over the near half of the board the hand that follows the mouse is the pointer; elsewhere (the far half,
+        // the actions, the help) the cursor shows.
+        boolean inHand = FarkleSession.inHandArea(mouseX / (float) width * 2 - 1, 1 - mouseY / (float) height * 2, (float) width / height);
+        setCursorHidden(rulesPage == 0 && session.handIsPointing() && inHand && hintAt(mouseX, mouseY) == null);
+    }
+
+    // White inventory corners and an emerald check, also used in the help diagram.
+    static void marker(GuiGraphics g, int x, int y, int r, boolean selected, boolean hovered) {
+        int p = Math.max(1, Math.round(r / 9f));
+        if (hovered) {
+            for (int i = 0; i < 4; i++) {
+                int a = (i & 1) == 0 ? x - r : x + r - 4 * p;
+                int b = (i & 2) == 0 ? y - r : y + r - 4 * p;
+                int u = (i & 1) == 0 ? a : a + 3 * p;
+                int v = (i & 2) == 0 ? b : b + 3 * p;
+                g.fill(a-p, v-p, a+5*p, v+2*p, 0xBC21160E);
+                g.fill(u-p, b-p, u+2*p, b+5*p, 0xBC21160E);
+                g.fill(a, v, a+4*p, v+p, 0xFFFFF8D9);
+                g.fill(u, b, u+p, b+4*p, 0xFFFFF8D9);
+            }
+        }
+        if (selected) {
+            int a = x + r - 6*p, b = y - r - p;
+            g.fill(a, b-p, a+7*p, b+6*p, 0xFF132D23);
+            g.fill(a-p, b, a+8*p, b+5*p, 0xFF132D23);
+            g.fill(a, b, a+7*p, b+5*p, 0xFF14714D);
+            for (int i = 0; i < 5; i++) {
+                int v = b + (3 - Math.abs(i-1))*p;
+                g.fill(a+(1+i)*p, v, a+(2+i)*p, v+p, 0xFFBDFFBC);
+            }
+        }
+    }
+
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        RenderSystem.enableBlend();
+        g.blitSprite(PANEL, x - 10, y - 8, w + 20, h + 16);
+        RenderSystem.disableBlend();
+    }
+
+    private void drawScore(GuiGraphics g, FarkleGame game) {
+        boolean you = game.current == FarkleGame.HUMAN;
+        int selection = game.selectionScore();
+        String name = playerName();
+        g.pose().pushPose();
+        g.pose().translate(MARGIN, height - MARGIN - SCORE_H * hud, 0);
+        g.pose().scale(hud, hud, 1);
+        panel(g, 0, 0, scoreWidth(font, name, NAME_MAX), SCORE_H);
+        scoreTable(g, font, 0, 0, name, NAME_MAX, game.totals[FarkleGame.HUMAN], game.totals[FarkleGame.BOT],
+                you ? game.turnScore : 0, you ? 0 : game.turnScore, you ? selection : 0, you ? 0 : selection);
+        g.pose().popPose();
+    }
+
+    // One line in the middle of the top edge, quiet while a throw is played.
+    private void drawStatus(GuiGraphics g, FarkleGame game) {
+        if (session.isThrowing()) {
+            return;
+        }
+        boolean invalid = game.current == FarkleGame.HUMAN && !game.nothingSelected() && game.selectionScore() == 0;
+        Component text = invalid ? Component.translatable("farkle.invalid") : status(game);
+        int w = font.width(text) + 30;
+        g.pose().pushPose();
+        g.pose().translate(width / 2f, MARGIN - 4, 0);
+        g.pose().scale(hud, hud, 1);
+        panel(g, -w / 2, 0, w, 8);
+        g.fill(-w / 2 + 2, 4, -w / 2 + 10, 5, 0xB0000000 | GOLD);
+        g.fill(w / 2 - 10, 4, w / 2 - 2, 5, 0xB0000000 | GOLD);
+        g.drawCenteredString(font, text, 0, 0, invalid ? WARN : TEXT);
+        g.pose().popPose();
+    }
+
+    private int capWidth(String key) {
+        return Math.max(13, font.width(key) + 8);
+    }
+
+    private void drawCap(GuiGraphics g, String name, int x, int y, boolean enabled) {
+        int width = capWidth(name);
+        float tint = enabled ? 1 : 0.5f;
+        RenderSystem.enableBlend();
+        g.setColor(tint, tint, tint, 1);
+        g.blitSprite(KEYCAP, x, y, width, 13);
+        g.setColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
+        g.drawString(font, name, x + (width - font.width(name) + 1) / 2, y + 3, 0xFF2A2520, false);
+    }
+
+    // Right-aligned lines: label, key cap. A held action has a thin bar under its cap that fills while the key is held.
+    private void drawHints(GuiGraphics g) {
+        int w = 0;
+        for (Hint h : hints) {
+            w = Math.max(w, font.width(h.label) + 6 + capWidth(h.keyName));
+        }
+        int blockH = hints.size() * ROW - 2;
+        float ax = width - MARGIN, ay = hintsBottom;
+        g.pose().pushPose();
+        g.pose().translate(ax, ay, 0);
+        g.pose().scale(hud, hud, 1);
+        panel(g, -w, -blockH, w, blockH);
+        int y = -blockH;
+        for (Hint h : hints) {
+            int capW = capWidth(h.keyName);
+            int capX = -capW;
+            int labelX = capX - 6 - font.width(h.label);
+            g.drawString(font, h.label, labelX, y + 3, h.enabled ? TEXT : OFF);
+            drawCap(g, h.keyName, capX, y, h.enabled);
+            if (h.hold) {
+                g.fill(capX + 1, y + 14, capX + capW - 1, y + 15, h.enabled ? 0x50FFFFFF : 0x25FFFFFF);
+                if (h.key == holdKey && h.enabled && !holdDone) {
+                    float p = Math.min(1, (Util.getMillis() - holdStart) / (float) HOLD_MS);
+                    g.fill(capX + 1, y + 14, capX + 1 + Math.round((capW - 2) * p), y + 15, 0xFF000000 | GOLD);
+                }
+            }
+            h.x0 = Math.round(ax + (labelX - 3) * hud);
+            h.y0 = Math.round(ay + (y - 2) * hud);
+            h.x1 = Math.round(ax + 3 * hud);
+            h.y1 = Math.round(ay + (y + 15) * hud);
+            y += ROW;
+        }
+        g.pose().popPose();
+    }
+
+    private Hint hintAt(double x, double y) {
+        for (Hint h : hints) {
+            if (x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+    private String playerName() {
+        return Minecraft.getInstance().player.getName().getString();
+    }
+
+    static String shortName(Font font, String name, int max) {
+        return font.width(name) <= max ? name : font.plainSubstrByWidth(name, max - font.width("...")) + "...";
+    }
+
+    private static int[] scoreColumns(Font font, String name, int nameMax) {
+        int w1 = Math.max(font.width(Component.translatable("farkle.col.goal")),
+                Math.max(font.width(Component.translatable("farkle.row.turn")), font.width(Component.translatable("farkle.row.selected")))) + 8;
+        int w2 = Math.max(30, font.width(Component.translatable("farkle.col.bot")));
+        return new int[]{Math.max(30, font.width(shortName(font, name, nameMax))), w1, w2};
+    }
+
+    static int scoreWidth(Font font, String name, int nameMax) {
+        int[] w = scoreColumns(font, name, nameMax);
+        return w[0] + w[1] + w[2] + 10;
+    }
+
+    /**
+     * The score sheet: player | goal | opponent; rows: scored, this turn, selected. Also drawn on the help page.
+     * Returns the x of the player's column.
+     */
+    static int scoreTable(GuiGraphics g, Font font, int left, int top, String name, int nameMax,
+                          int scoredYou, int scoredBot, int turnYou, int turnBot, int selectedYou, int selectedBot) {
+        int[] w = scoreColumns(font, name, nameMax);
+        int c0 = left + w[0] / 2;
+        int s1 = left + w[0] + 5;
+        int c1 = s1 + w[1] / 2;
+        int s2 = s1 + w[1];
+        int c2 = s2 + 5 + w[2] / 2;
+        int right = s2 + 5 + w[2];
+        g.drawCenteredString(font, shortName(font, name, nameMax), c0, top, GOLD);
+        g.drawCenteredString(font, Component.translatable("farkle.col.goal"), c1, top, GOLD);
+        g.drawCenteredString(font, Component.translatable("farkle.col.bot"), c2, top, GOLD);
+        g.fill(left, top + 12, right, top + 13, 0x60000000 | GOLD);
+        g.drawCenteredString(font, String.valueOf(scoredYou), c0, top + 17, YOU);
+        g.drawCenteredString(font, String.valueOf(FarkleRules.TARGET), c1, top + 17, TEXT);
+        g.drawCenteredString(font, String.valueOf(scoredBot), c2, top + 17, BOT);
+        g.drawCenteredString(font, Component.translatable("farkle.row.turn"), c1, top + 29, DIM);
+        g.drawCenteredString(font, String.valueOf(turnYou), c0, top + 29, TEXT);
+        g.drawCenteredString(font, String.valueOf(turnBot), c2, top + 29, TEXT);
+        g.drawCenteredString(font, Component.translatable("farkle.row.selected"), c1, top + 41, DIM);
+        g.drawCenteredString(font, String.valueOf(selectedYou), c0, top + 41, TEXT);
+        g.drawCenteredString(font, String.valueOf(selectedBot), c2, top + 41, TEXT);
+        g.fill(s1 - 3, top + 15, s1 - 2, top + SCORE_H, 0x30FFFFFF);
+        g.fill(s2 + 2, top + 15, s2 + 3, top + SCORE_H, 0x30FFFFFF);
+        return c0;
+    }
+
+    private static Component status(FarkleGame game) {
+        if (game.phase == FarkleGame.Phase.OVER) {
+            return Component.translatable(game.winner == FarkleGame.HUMAN ? "farkle.win" : "farkle.lose");
+        }
+        if (game.phase == FarkleGame.Phase.FARKLE) {
+            return Component.translatable("farkle.farkle");
+        }
+        if (game.current == FarkleGame.BOT) {
+            return Component.translatable("farkle.bot_turn");
+        }
+        if (game.phase == FarkleGame.Phase.START) {
+            return Component.translatable("farkle.your_turn");
+        }
+        return Component.translatable(game.hotDice ? "farkle.hot_dice" : "farkle.choose");
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // no blur or darkening: the table must stay visible
+    }
+
+    // --- input ---
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        Hint h = hintAt(mouseX, mouseY);
+        if (h != null) {
+            if (h.enabled && h.action != null && !(rulesPage > 0 && h.key == GLFW.GLFW_KEY_ESCAPE)) {
+                h.action.run(); // a click is deliberate enough: no hold needed
+            }
+            return true;
+        }
+        if (rulesPage > 0) {
+            if (mouseX >= navRect[0] && mouseX < navRect[2] && mouseY >= navRect[1] && mouseY < navRect[3]) {
+                turnPage(mouseX < (navRect[0] + navRect[2]) / 2.0 ? -1 : 1);
+            }
+            return true;
+        }
+        int die = session.dieAt(mouseX, mouseY);
+        if (die >= 0) {
+            session.humanToggle(die);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
+            turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+            return true;
+        }
+        Hint h = hintFor(keyCode);
+        if (h == null) {
+            return keyCode == GLFW.GLFW_KEY_ESCAPE || super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        if (!h.enabled) {
+            return true;
+        }
+        if (h.hold) {
+            if (holdKey != keyCode) { // key repeat must not restart the hold
+                holdKey = keyCode;
+                holdStart = Util.getMillis();
+                holdDone = false;
+            }
+        } else {
+            h.action.run();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == holdKey) {
+            holdKey = -1;
+        }
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    // Hide hotbar, crosshair and chat while at the table, like F1; the screen itself still draws.
+    @Override
+    public void added() {
+        Minecraft mc = Minecraft.getInstance(); // the minecraft field is not set yet in added()
+        hudWasHidden = mc.options.hideGui;
+        mc.options.hideGui = true;
+    }
+
+    private void setCursorHidden(boolean hidden) {
+        if (hidden != cursorHidden) {
+            cursorHidden = hidden;
+            GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_CURSOR, hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
+        }
+    }
+
+    @Override
+    public void removed() {
+        setCursorHidden(false);
+        Minecraft.getInstance().options.hideGui = hudWasHidden;
+        session.hide();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

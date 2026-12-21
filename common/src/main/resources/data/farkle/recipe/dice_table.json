@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CCC", "PPP", "S S"],
+  "key": {
+    "C": { "item": "minecraft:green_carpet" },
+    "P": { "tag": "minecraft:planks" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": { "id": "farkle:dice_table", "count": 1 }
+}
