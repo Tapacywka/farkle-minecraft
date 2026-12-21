@@ -8,6 +8,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class TableAudioTest {
     private final TableAudio audio = new TableAudio();
 
+    @Test void sixDiceShareOneRecordedTumbleAfterSeparateImpacts() {
+        audio.tumble(0, 900, Vec3.ZERO, 6);
+        for (int i = 0; i < 6; i++)
+            audio.land(i * 20, 900, Vec3.ZERO, Vec3.ZERO, false, 6);
+        for (int i = 0; i < 6; i++)
+            assertEquals("clack", audio.poll(300 + i * 20).sound());
+        assertNull(audio.poll(575));
+        assertEquals("roll", audio.poll(576).sound());
+        assertNull(audio.poll(700));
+    }
+
     @Test void moreDiceReduceIndividualPeaksAndHarderThrowsSoundLouder() {
         audio.land(0, 300, Vec3.ZERO, Vec3.ZERO, true, 6);
         float crowded = audio.poll(144).volume();

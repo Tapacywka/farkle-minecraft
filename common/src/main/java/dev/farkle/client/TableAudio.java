@@ -30,18 +30,14 @@ final class TableAudio {
     void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard) {
         String inside = count == 1 ? "single" : "rattle";
         float load = 0.45f + 0.09f * count;
-        cup(start, 0.08f, "leather", 0.18f, toBoard);
+        cup(start, 0.05f, "leather", 0.085f, toBoard);
         cup(start, 0.23f, inside, 0.32f * load, toBoard);
         cup(start, 0.51f, inside, 0.41f * load, toBoard);
-        if (count > 2) cup(start, 0.63f, inside, 0.24f * load, toBoard);
-        cup(start, CupThrow.SLAM, "slam", 0.82f, toBoard);
-        cup(start, CupThrow.SLAM + 0.018f, inside, 0.47f * load, toBoard);
-        cup(start, 0.95f, "leather", 0.15f, toBoard);
-        cup(start, 1.10f, inside, 0.31f * load, toBoard);
-        cup(start, 1.24f, "leather", 0.14f, toBoard);
-        cup(start, CupThrow.REVEAL, "leather", 0.10f, toBoard);
-        cup(start, CupThrow.SET_DOWN, "down", 0.44f, toBoard);
-        cup(start, CupThrow.RELEASE, "leather", 0.11f, toBoard);
+        cup(start, CupThrow.SLAM, "slam", 0.54f, toBoard);
+        cup(start, CupThrow.SLAM + 0.018f, inside, 0.39f * load, toBoard);
+        cup(start, 1.16f, "single", 0.19f * load, toBoard);
+        cup(start, CupThrow.REVEAL - 0.08f, "leather", 0.065f, toBoard);
+        cup(start, CupThrow.SET_DOWN, "down", 0.29f, toBoard);
     }
 
     private void cup(long start, float t, String sound, float volume, Function<Vector3f, Vec3> toBoard) {
@@ -58,11 +54,14 @@ final class TableAudio {
         Vec3 first = from.lerp(rest, 1 - Math.pow(1 - hit, 3));
         add(start + Math.round(duration * hit), "clack", first, volume);
         if (cup) {
-            add(start + Math.round(duration * 0.8f), "clack", rest, volume * 0.45f);
-            add(start + duration, "clack", rest, volume * 0.19f);
-        } else {
-            add(start + Math.round(duration * 0.64f), "roll", rest, volume * 0.52f);
+            add(start + Math.round(duration * 0.8f), "clack", rest, volume * 0.33f);
+            add(start + duration, "clack", rest, volume * 0.11f);
         }
+    }
+
+    // Each recording already contains a complete series of bounces.
+    void tumble(long start, int duration, Vec3 point, int count) {
+        add(start + Math.round(duration * 0.64f), "roll", point, 0.24f + count * 0.035f);
     }
 
     void touch(long time, Vec3 point, boolean selecting) {

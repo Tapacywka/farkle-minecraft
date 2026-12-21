@@ -402,7 +402,9 @@ public final class FarkleSession {
     private void roll(boolean fromCup) {
         game.roll();
         long now = Util.getMillis();
+        int count = Integer.bitCount(game.freeMask());
         Vector3f[] spots = landingSpots(random, game.freeMask(), fromCup);
+        if (!fromCup && count > 0) audio.tumble(now, (int) ROLL_MS, center, count);
         Vec3 underCup = fromTable(new Vector3f(CupThrow.SPILL.x, DIE / 2 + 0.02f, CupThrow.SPILL.z));
         for (int i = 0; i < 6; i++) {
             if (game.kept[i]) {
@@ -422,7 +424,7 @@ public final class FarkleSession {
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
             d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.REVEAL * 1000) : now) + delay;
-            audio.land(d.rollStart, d.duration, d.from, d.rest, fromCup, Integer.bitCount(game.freeMask()));
+            audio.land(d.rollStart, d.duration, d.from, d.rest, fromCup, count);
             d.yaw = random.nextFloat() * Mth.TWO_PI;
             d.axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
             // tumbling out from under the cup is gentler than flying in

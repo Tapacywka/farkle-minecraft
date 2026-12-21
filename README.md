@@ -49,4 +49,6 @@
 
 Громкость эффектов регулируется ползунком «Блоки» в Minecraft. Игра выбирает одну из четырёх записей для каждого события. Координаты и время воспроизведения задаёт `TableAudio`.
 
-Готовые звуки находятся в `common/src/main/resources/assets/farkle/sounds/table`. Для повторного синтеза запустите `node tools/sounds.mjs` из корня проекта. Понадобится FFmpeg с кодировщиком libvorbis. Команда перезапишет OGG и `sounds.json`. Для обычной сборки этого делать не нужно.
+Для эффектов использованы фрагменты полевых записей с Freesound под лицензией [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Встряхивание, постановка стакана и сбор костей взяты из [Dice Cup — Breviceps](https://freesound.org/people/Breviceps/sounds/466141/), удары и перекаты из [Dice.wav — MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/), скрип кожи из [Leather — Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
+
+Готовые звуки находятся в `common/src/main/resources/assets/farkle/sounds/table`. Обычная сборка JAR использует их без доступа к Freesound. Для повторной обработки запустите `node tools/sounds.mjs` из корня проекта. Понадобятся curl и FFmpeg с кодировщиком libvorbis. Скрипт загрузит недостающие записи в `common/build/field`, проверит их SHA-256, применит эквализацию, нарежет фрагменты и перезапишет OGG и `sounds.json`.
