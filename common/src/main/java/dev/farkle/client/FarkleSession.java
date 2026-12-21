@@ -21,6 +21,8 @@ public final class FarkleSession {
     static final double FIELD_EDGE = (14 - 1.5) / 16.0;
     static final double KEPT_ROW = FIELD_EDGE - 0.07;
     private static final long ROLL_MS = 900;
+    static final float FIRST_BOUNCE = 0.48f;
+    static final float SECOND_BOUNCE = 0.80f;
     /** Picked dice hop to their row in this time when a new throw is asked for. */
     private static final long SET_ASIDE_MS = 500;
     static final int LEAN_MS = 580;
@@ -411,19 +413,19 @@ public final class FarkleSession {
                 continue;
             }
             Die d = dice[i];
-            long delay = fromCup ? random.nextInt(25) : random.nextInt(120);
+            long delay = fromCup ? random.nextInt(35) : random.nextInt(120);
             d.fromCup = fromCup;
-            d.duration = fromCup ? 295 + random.nextInt(115) : (int) ROLL_MS;
+            d.duration = fromCup ? 235 + random.nextInt(195) : (int) ROLL_MS;
 
             d.onTable = true;
             d.slot = -1;
             d.rest = fromTable(spots[i]);
             d.shown = d.from;
-            d.from = fromCup ? underCup.lerp(d.rest, 0.69)
+            d.from = fromCup ? underCup.lerp(d.rest, 0.41)
                     : center.add(forward.scale(1.15)).add(right.scale((random.nextDouble() - 0.5) * 0.15)).add(0, 0.45, 0);
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
-            d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.REVEAL * 1000) : now) + delay;
+            d.rollStart = (fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now) + delay;
             audio.land(d.rollStart, d.duration, d.from, d.rest, fromCup, count);
             d.yaw = random.nextFloat() * Mth.TWO_PI;
             d.axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
@@ -524,8 +526,8 @@ public final class FarkleSession {
         return showing && human && phase != FarkleGame.Phase.OVER && t >= 0 && t < CupThrow.DURATION;
     }
 
-    boolean isVisible(int die) {
-        return dice[die].onTable;
+    boolean isVisible(int die, long now) {
+        return dice[die].onTable && now >= dice[die].rollStart;
     }
 
     private float gatherProgress(Die d, long now) {
@@ -557,8 +559,10 @@ public final class FarkleSession {
             float contact = DIE * (0.5f * (up.x + up.y + up.z)
                     - TableMeshes.CUT * up.get(up.minComponent()));
             if (d.fromCup) {
-                double u = t < 0.48 ? t / 0.48 : t < 0.8 ? (t - 0.48) / 0.32 : (t - 0.8) / 0.2;
-                double height = t < 0.48 ? 0.031 : t < 0.8 ? 0.011 : 0.003;
+                double u = t < FIRST_BOUNCE ? t / FIRST_BOUNCE : t < SECOND_BOUNCE
+                        ? (t - FIRST_BOUNCE) / (SECOND_BOUNCE - FIRST_BOUNCE)
+                        : (t - SECOND_BOUNCE) / (1 - SECOND_BOUNCE);
+                double height = t < FIRST_BOUNCE ? 0.031 : t < SECOND_BOUNCE ? 0.011 : 0.003;
                 y = center.y + contact + 4 * height * u * (1 - u);
             } else {
                 y += contact - DIE / 2;

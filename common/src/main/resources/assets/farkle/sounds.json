@@ -15,6 +15,22 @@
       "farkle:table/down4"
     ]
   },
+  "table.rim": {
+    "sounds": [
+      "farkle:table/rim1",
+      "farkle:table/rim2",
+      "farkle:table/rim3",
+      "farkle:table/rim4"
+    ]
+  },
+  "table.spill": {
+    "sounds": [
+      "farkle:table/spill1",
+      "farkle:table/spill2",
+      "farkle:table/spill3",
+      "farkle:table/spill4"
+    ]
+  },
   "table.leather": {
     "sounds": [
       "farkle:table/leather1",

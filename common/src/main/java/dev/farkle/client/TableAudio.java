@@ -30,14 +30,18 @@ final class TableAudio {
     void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard) {
         String inside = count == 1 ? "single" : "rattle";
         float load = 0.45f + 0.09f * count;
-        cup(start, 0.05f, "leather", 0.085f, toBoard);
-        cup(start, 0.23f, inside, 0.32f * load, toBoard);
-        cup(start, 0.51f, inside, 0.41f * load, toBoard);
-        cup(start, CupThrow.SLAM, "slam", 0.54f, toBoard);
-        cup(start, CupThrow.SLAM + 0.018f, inside, 0.39f * load, toBoard);
-        cup(start, 1.16f, "single", 0.19f * load, toBoard);
-        cup(start, CupThrow.REVEAL - 0.08f, "leather", 0.065f, toBoard);
-        cup(start, CupThrow.SET_DOWN, "down", 0.29f, toBoard);
+        cup(start, CupThrow.SHAKE_UP - 0.18f, "leather", 0.065f, toBoard);
+        cup(start, CupThrow.SHAKE_UP, inside, 0.31f * load, toBoard);
+        cup(start, CupThrow.SHAKE_BACK, inside, 0.40f * load, toBoard);
+        cup(start, CupThrow.FLIP, inside, 0.24f * load, toBoard);
+        cup(start, CupThrow.SLAM, "slam", 0.60f, toBoard);
+        // The rim hits first. The load then settles under the inverted cup.
+        cup(start, CupThrow.SLAM + 0.032f, inside, 0.29f * load, toBoard);
+        cup(start, CupThrow.SWEEP, "rim", 0.075f, toBoard);
+        cup(start, CupThrow.TURN, "single", 0.14f * load, toBoard);
+        cup(start, CupThrow.SPILL_START, count == 1 ? "clack" : "spill", 0.26f * load, toBoard);
+        cup(start, CupThrow.SET_DOWN, "down", 0.23f, toBoard);
+        cup(start, CupThrow.RELEASE, "leather", 0.055f, toBoard);
     }
 
     private void cup(long start, float t, String sound, float volume, Function<Vector3f, Vec3> toBoard) {
@@ -48,13 +52,13 @@ final class TableAudio {
     void land(long start, int duration, Vec3 from, Vec3 rest, boolean cup, int count) {
         // The cup's small hops meet the wood at 48%, 80% and 100%.
         // A toss from across the board strikes at 1/3 and tumbles to rest.
-        float hit = cup ? 0.48f : 1f / 3;
+        float hit = cup ? FarkleSession.FIRST_BOUNCE : 1f / 3;
         float force = cup ? 0.40f * 350 / duration : 0.56f;
         float volume = force / (float)Math.sqrt(1 + 0.30f * (count - 1));
         Vec3 first = from.lerp(rest, 1 - Math.pow(1 - hit, 3));
         add(start + Math.round(duration * hit), "clack", first, volume);
         if (cup) {
-            add(start + Math.round(duration * 0.8f), "clack", rest, volume * 0.33f);
+            add(start + Math.round(duration * FarkleSession.SECOND_BOUNCE), "clack", rest, volume * 0.33f);
             add(start + duration, "clack", rest, volume * 0.11f);
         }
     }

@@ -45,7 +45,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         long now = Util.getMillis();
         for (int i = 0; i < 6; i++) {
             FarkleSession.Die die = session.dice[i];
-            if (!session.isVisible(i)) {
+            if (!session.isVisible(i, now)) {
                 die.screenR = 0;
                 continue;
             }

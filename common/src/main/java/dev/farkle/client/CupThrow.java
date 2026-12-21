@@ -18,10 +18,18 @@ final class CupThrow {
     static final float DURATION = 2.90f; // seconds
     static final float CUP_W = 0.232f;
     static final float CUP_H = 0.272f;
+    // Direction changes of the two-handed shake, then the one-handed flip.
+    static final float SHAKE_UP = 0.245f;
+    static final float SHAKE_BACK = 0.395f;
+    static final float FLIP = 0.63f;
     /** The upturned cup hits the table. */
     static final float SLAM = 0.81f;
+    static final float SWEEP = 0.91f;
+    static final float TURN = 1.22f;
     /** The cup starts to rise off the dice: they are let out from under it. */
     static final float REVEAL = 1.44f;
+    /** The rim has now lifted clear of the board. */
+    static final float SPILL_START = 1.505f;
     /** Where the upturned cup stands just before it is lifted (its centre): the dice lie around here. */
     static final Vector3f SPILL = new Vector3f(0.14f, CUP_H / 2, 0.375f);
 
@@ -48,21 +56,21 @@ final class CupThrow {
 
     private static final Key[] KEYS = {
             new Key(0, new Vector3f(-0.06f, 0.27f, 1.43f), 12, 21, true),
-            new Key(0.18f, -0.035f, 0.36f, 1.32f, 17, 26),
-            new Key(0.29f, -0.018f, 0.40f, 1.26f, 23, 31),
-            new Key(0.40f, 0.078f, 0.42f, 1.16f, 26, 39),
+            new Key(0.13f, -0.045f, 0.37f, 1.31f, 12, 24),
+            new Key(SHAKE_UP, 0.042f, 0.49f, 1.16f, 14, 35),
+            new Key(SHAKE_BACK, 0.006f, 0.405f, 1.213f, 23, 23),
             new Key(0.50f, 0.26f, 0.455f, 1.00f, 24, 53),
             new Key(0.59f, 0.43f, 0.515f, 0.79f, 12, 87),
-            new Key(0.65f, 0.47f, 0.505f, 0.62f, 5, 120),
+            new Key(FLIP, 0.47f, 0.516f, 0.67f, 6, 112),
             new Key(0.72f, 0.405f, 0.365f, 0.455f, 1, 154),
             new Key(0.785f, 0.32f, 0.182f, 0.36f, 0, 177),
             new Key(SLAM, new Vector3f(0.305f, CUP_H / 2, 0.35f), 0, 180, true),
-            new Key(0.91f, 0.31f, CUP_H / 2, 0.36f, 0, 180),
+            new Key(SWEEP, 0.31f, CUP_H / 2, 0.36f, 0, 180),
             new Key(1.08f, 0.35f, CUP_H / 2, 0.46f, 0, 180),
-            new Key(1.22f, 0.315f, CUP_H / 2, 0.51f, 0, 180),
+            new Key(TURN, 0.315f, CUP_H / 2, 0.51f, 0, 180),
             new Key(1.36f, 0.186f, CUP_H / 2, 0.452f, 0, 180),
             new Key(REVEAL, SPILL, 0, 180, true),
-            new Key(1.505f, 0.17f, 0.295f, 0.344f, 1, 163),
+            new Key(SPILL_START, 0.17f, 0.295f, 0.344f, 1, 163),
             new Key(1.59f, 0.382f, 0.529f, 0.32f, 9, 104),
             new Key(1.68f, 0.591f, 0.59f, 0.395f, 18, 50),
             new Key(1.765f, 0.68f, 0.494f, 0.488f, 16, 20),

@@ -8,6 +8,30 @@ import static org.junit.jupiter.api.Assertions.*;
 class TableAudioTest {
     private final TableAudio audio = new TableAudio();
 
+    @Test void throwSoundsFollowTheWristAndTheRim() {
+        audio.throwCup(700, 6, p -> new Vec3(p.x, p.y, p.z));
+        var cues = new java.util.ArrayList<TableAudio.Cue>();
+        for (int time = 700; time < 3700; time += 16) {
+            TableAudio.Cue cue;
+            while ((cue = audio.poll(time)) != null) cues.add(cue);
+        }
+        assertEquals(java.util.List.of("leather", "rattle", "rattle", "rattle", "slam",
+                "rattle", "rim", "single", "spill", "down", "leather"),
+                cues.stream().map(TableAudio.Cue::sound).toList());
+        float[] beats = {CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK, CupThrow.FLIP,
+                CupThrow.SLAM, CupThrow.SLAM + 0.032f, CupThrow.SWEEP, CupThrow.TURN,
+                CupThrow.SPILL_START, CupThrow.SET_DOWN, CupThrow.RELEASE};
+        for (int i = 0; i < beats.length; i++) {
+            var cue = cues.get(i + 1);
+            assertEquals(700 + Math.round(1000 * beats[i]), cue.time());
+            var p = CupThrow.cup(beats[i]).getTranslation(new org.joml.Vector3f());
+            assertEquals(new Vec3(p.x, p.y, p.z), cue.point());
+        }
+        assertTrue(cues.get(1).point().y > cues.get(2).point().y);
+        assertTrue(cues.get(2).point().y < cues.get(3).point().y);
+        assertTrue(cues.get(8).point().y > FarkleSession.DIE + CupThrow.CUP_H / 2);
+    }
+
     @Test void sixDiceShareOneRecordedTumbleAfterSeparateImpacts() {
         audio.tumble(0, 900, Vec3.ZERO, 6);
         for (int i = 0; i < 6; i++)
@@ -38,6 +62,7 @@ class TableAudioTest {
             TableAudio.Cue cue;
             while ((cue = audio.poll(time)) != null) {
                 assertNotEquals("rattle", cue.sound());
+                assertNotEquals("spill", cue.sound());
                 if (cue.sound().equals("slam")) slam = cue.time() == 910;
                 if (cue.sound().equals("down")) down = cue.time() == 2060;
                 if (cue.sound().equals("single")) single = true;

@@ -37,9 +37,18 @@ function cut(source, start, end, attack=1, release=25) {
   if (!peak) throw Error('Empty cut at '+start);
   return pcm.map(x => x/peak);
 }
+// Align the first strong transient across variants. Keep 4 ms for the attack,
+// even on the cup takes that had a quieter preparatory tap before the slam.
+function align(clip) {
+  const start = Math.max(0, clip.findIndex(x => Math.abs(x) >= 0.6) - 4*48);
+  return clip.slice(start).map((x,i) => x*Math.min(1,i/48));
+}
 const effects = {
   slam: [cut(cup,4922,5156),cut(cup,12012,12295),cut(cup,4880,5156),cut(cup,11980,12220)],
-  down: [cut(cup,1294,1500),cut(cup,793,971),cut(cup,6638,6810),cut(cup,7733,7910)],
+  // The cup is empty here. End before the loose dice in the source take.
+  down: [cut(cup,5165,5340),cut(cup,4934,5040),cut(cup,12033,12123),cut(cup,1294,1390)],
+  rim: [[1770,2260],[1790,2290],[1830,2300],[1750,2220]].map(([a,b])=>cut(cup,a,b,55,65)),
+  spill: [cut(cup,6830,6960),cut(cup,7057,7200),cut(cup,13700,13850),cut(cup,17930,18090)],
   leather: [[130,420],[430,741],[1430,1710],[2010,2290]].map(([a,b])=>cut(hide,a,b,24,65)),
   rattle: [cut(cup,2933,3111),cut(cup,3130,3332),cut(cup,4164,4360),cut(cup,10507,10690)],
   single: [cut(cup,157,309),cut(cup,565,702),cut(cup,2445,2588),cut(cup,5900,6035)],
@@ -53,7 +62,8 @@ const events = {};
 for (const [name, clips] of Object.entries(effects)) {
   const sounds = clips.map((clip,i) => {
     const path = 'table/'+name+(i+1);
-    const pcm = clip.map(x=>x*0.81);
+    const timed = ['slam','down','rattle','single','clack','spill'].includes(name);
+    const pcm = (timed ? align(clip) : clip).map(x=>x*0.81);
     execFileSync('ffmpeg',['-v','error','-y','-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
       '-c:a','libvorbis','-q:a','6',assets+'/sounds/'+path+'.ogg'],{input:Buffer.from(pcm.buffer),windowsHide:true});
     return 'farkle:'+path;
