@@ -30,9 +30,11 @@ final class TableAudio {
     void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard) {
         String inside = count == 1 ? "single" : "rattle";
         float load = 0.45f + 0.09f * count;
-        cup(start, CupThrow.SHAKE_UP - 0.18f, "leather", 0.065f, toBoard);
+        cup(start, 0.045f, "leather", 0.065f, toBoard);
         cup(start, CupThrow.SHAKE_UP, inside, 0.31f * load, toBoard);
         cup(start, CupThrow.SHAKE_BACK, inside, 0.40f * load, toBoard);
+        cup(start, CupThrow.SECOND_UP, inside, 0.34f * load, toBoard);
+        cup(start, CupThrow.SECOND_BACK, inside, 0.26f * load, toBoard);
         cup(start, CupThrow.FLIP, inside, 0.24f * load, toBoard);
         cup(start, CupThrow.SLAM, "slam", 0.46f + 0.13f * load, toBoard);
         // The rim hits first. The load then settles under the inverted cup.
@@ -78,6 +80,10 @@ final class TableAudio {
 
     void gather(long time, Vec3 point, int count) {
         add(time, count == 1 ? "slide" : "gather", point, 0.24f + count * 0.035f);
+    }
+
+    void load(long time, Vec3 point, int count) {
+        add(time, count == 1 ? "single" : "rattle", point, .14f + count * .025f);
     }
 
     void placed(long time, Vec3 point, int count) {

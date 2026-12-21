@@ -15,10 +15,10 @@ class TableAudioTest {
             TableAudio.Cue cue;
             while ((cue = audio.poll(time)) != null) cues.add(cue);
         }
-        assertEquals(java.util.List.of("leather", "rattle", "rattle", "rattle", "slam",
+        assertEquals(java.util.List.of("leather", "rattle", "rattle", "rattle", "rattle", "rattle", "slam",
                 "rattle", "rim", "single", "spill", "down", "leather"),
                 cues.stream().map(TableAudio.Cue::sound).toList());
-        float[] beats = {CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK, CupThrow.FLIP,
+        float[] beats = {CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK, CupThrow.SECOND_UP, CupThrow.SECOND_BACK, CupThrow.FLIP,
                 CupThrow.SLAM, CupThrow.SLAM + 0.032f, CupThrow.SWEEP, CupThrow.TURN,
                 CupThrow.SPILL_START, CupThrow.SET_DOWN, CupThrow.RELEASE};
         for (int i = 0; i < beats.length; i++) {

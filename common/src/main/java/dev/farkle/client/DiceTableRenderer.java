@@ -65,12 +65,13 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)), topLight, overlay);
             pose.popPose();
         }
-        boolean throwing = session.showProps(now);
+        Matrix4f cup = session.cup(now);
         float t = session.throwTime(now);
+        boolean throwing = cup != null && t >= 0;
         Matrix4f left = throwing ? CupThrow.leftArm(t) : session.pickingArm(true, now);
         Matrix4f right = throwing ? CupThrow.arm(t) : session.pickingArm(false, now);
         if (throwing || left != null || right != null) {
-            renderHands(session, throwing ? CupThrow.cup(t) : null, left, right, pose, buffers, topLight);
+            renderHands(session, cup, left, right, pose, buffers, topLight);
         }
     }
 
@@ -104,6 +105,19 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         if (cup != null) {
             pose.pushPose();
             pose.mulPose(cup);
+            for (int layer = 0; layer < 2; layer++) {
+                boolean upper = layer == 1;
+                var rotation = session.loadRotation(upper, session.frameTime());
+                if (rotation == null) continue;
+                float t = session.throwTime(session.frameTime());
+                pose.pushPose();
+                pose.translate(0, CupThrow.loadHeight(upper, t), 0);
+                pose.mulPose(rotation);
+                pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
+                TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)),
+                        light, OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+            }
             pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
             TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
             pose.popPose();

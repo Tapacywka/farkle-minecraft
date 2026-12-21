@@ -19,8 +19,10 @@ final class CupThrow {
     static final float CUP_W = 0.232f;
     static final float CUP_H = 0.272f;
     // Direction changes of the two-handed shake, then the one-handed flip.
-    static final float SHAKE_UP = 0.245f;
-    static final float SHAKE_BACK = 0.395f;
+    static final float SHAKE_UP = 0.17f;
+    static final float SHAKE_BACK = 0.285f;
+    static final float SECOND_UP = 0.39f;
+    static final float SECOND_BACK = 0.485f;
     static final float FLIP = 0.63f;
     /** The upturned cup hits the table. */
     static final float SLAM = 0.81f;
@@ -56,10 +58,10 @@ final class CupThrow {
 
     private static final Key[] KEYS = {
             new Key(0, new Vector3f(-0.06f, 0.27f, 1.43f), 12, 21, true),
-            new Key(0.13f, -0.045f, 0.37f, 1.31f, 12, 24),
-            new Key(SHAKE_UP, 0.042f, 0.49f, 1.16f, 14, 35),
-            new Key(SHAKE_BACK, 0.006f, 0.405f, 1.213f, 23, 23),
-            new Key(0.50f, 0.26f, 0.455f, 1.00f, 24, 53),
+            new Key(SHAKE_UP, -0.012f, 0.505f, 1.08f, 12, 28),
+            new Key(SHAKE_BACK, -0.057f, 0.369f, 1.135f, 21, 17),
+            new Key(SECOND_UP, 0.064f, 0.518f, 1.01f, 10, 34),
+            new Key(SECOND_BACK, 0.182f, 0.415f, 1.045f, 20, 43),
             new Key(0.59f, 0.43f, 0.508f, 0.79f, 12, 87),
             new Key(FLIP, 0.47f, 0.525f, 0.67f, 6, 112),
             new Key(0.72f, 0.405f, 0.365f, 0.455f, 1, 154),
@@ -80,6 +82,14 @@ final class CupThrow {
 
     private CupThrow() {}
 
+    // At each change of direction the loose load catches up with the wrist.
+    static float loadHeight(boolean upper, float t) {
+        float lift = smooth(t, .08f, SHAKE_UP) - smooth(t, SHAKE_UP, SHAKE_BACK)
+                + smooth(t, SHAKE_BACK, SECOND_UP) - smooth(t, SECOND_UP, SECOND_BACK)
+                + smooth(t, SECOND_BACK, FLIP);
+        return (upper ? .049f : -.061f) + .022f * lift;
+    }
+
     static Matrix4f cup(float t) {
         if (t < 0) return new Matrix4f().translate(REST);
         if (t >= SET_DOWN) {
@@ -96,7 +106,10 @@ final class CupThrow {
 
     static Matrix4f arm(float t) {
         if (t < 0 || t >= DURATION) return null;
-        Matrix4f cup = cup(t);
+        return holdingArm(cup(t), t);
+    }
+
+    static Matrix4f holdingArm(Matrix4f cup, float t) {
         Vector3f center = cup.getTranslation(new Vector3f());
         float press = smooth(t, 0.48f, 0.83f) - smooth(t, 1.4f, 1.77f);
         float sweep = smooth(t, 0.88f, 1.34f) - smooth(t, 1.44f, 1.72f);

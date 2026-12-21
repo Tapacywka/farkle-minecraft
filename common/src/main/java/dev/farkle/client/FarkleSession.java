@@ -93,6 +93,7 @@ public final class FarkleSession {
     private long leanStart = Long.MIN_VALUE / 2;
     private float leanFrom;
     private PickingHands hands;
+    private DiceGather gather;
     private long withdrawAt = Long.MIN_VALUE / 2;
 
     FarkleSession(BlockPos table) {
@@ -302,9 +303,8 @@ public final class FarkleSession {
         long now = Util.getMillis();
         long delay = leaning ? LEAN_MS : 0; // back to the seat first
         if (game.setAside()) {
-            // Clear the table at once: picks hop to the row, the rest goes back into the cup.
             setAsideOnTable(now);
-            delay += PickingHands.GATHER;
+            delay = gather.start + gather.duration - now;
         }
         throwStart = now + delay;
         released = false;
@@ -351,6 +351,7 @@ public final class FarkleSession {
     }
 
     private void clearTable() {
+        gather = null;
         for (Die d : dice) {
             d.onTable = false;
             d.slot = -1;
@@ -358,16 +359,21 @@ public final class FarkleSession {
         nextSlot = 0;
     }
 
-    // After game.setAside(): newly kept dice start their hop to the row, all others leave the table.
+    // The row settles before the hand collects the remaining dice.
     private void setAsideOnTable(long now) {
         boolean human = game.current == FarkleGame.HUMAN;
+        Vector3f[] sources = new Vector3f[dice.length];
         setAsideUntil = now + (human ? PickingHands.GATHER : SET_ASIDE_MS);
         int first = nextSlot;
         boolean anyKept = false;
         for (int i = 0; i < 6; i++) {
             Die d = dice[i];
             if (!game.kept[i]) {
-                d.onTable = false; // back into the cup (all six of them on hot dice)
+                if (human) {
+                    sources[i] = local(d.shown);
+                    if (d.slot >= 0) d.yaw = Math.round(d.yawFrom / Mth.HALF_PI) * Mth.HALF_PI;
+                }
+                d.onTable = human;
                 d.slot = -1;
                 continue;
             }
@@ -404,8 +410,16 @@ public final class FarkleSession {
             }
         }
         if (!anyKept) {
-            audio.gather(now, center, 6);
+            if (!human) audio.gather(now, center, 6);
             nextSlot = 0;
+        }
+        if (human) {
+            gather = new DiceGather(now + (anyKept ? PickingHands.GATHER : 180), sources);
+            setAsideUntil = gather.start + gather.withdraw;
+            int free = Integer.bitCount(game.freeMask());
+            audio.gather(gather.start + gather.contact(gather.first()), fromTable(sources[gather.first()]), free);
+            audio.load(gather.start + gather.firstLanding(), fromTable(gather.cup(gather.withdraw)
+                    .getTranslation(new Vector3f())), free);
         }
     }
 
@@ -414,6 +428,7 @@ public final class FarkleSession {
      * where it stood, as in the reference; the bot's dice come from its edge of the table.
      */
     private void roll(boolean fromCup) {
+        gather = null;
         game.roll();
         long now = Util.getMillis();
         int mask = game.freeMask();
@@ -470,6 +485,7 @@ public final class FarkleSession {
 
     Matrix4f pickingArm(boolean left, long now) {
         if (!showing || throwTime(now) >= 0) return null;
+        if (gather != null && gather.active(gather.elapsed(now))) return gather.arm(left, gather.elapsed(now));
         float presence = PickingHands.smooth((leanAmount(now) - 0.28f) / 0.72f);
         if (game.current != FarkleGame.HUMAN || (game.phase != FarkleGame.Phase.CHOOSING && throwStart < 0)) {
             presence *= 1 - PickingHands.smooth((now - withdrawAt) / 310f);
@@ -479,8 +495,22 @@ public final class FarkleSession {
         return hands.pose(left, hover, presence, now);
     }
 
-    boolean showProps(long now) {
-        return showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, throwTime(now));
+    Matrix4f cup(long now) {
+        if (showing && gather != null && gather.active(gather.elapsed(now))) return gather.cup(gather.elapsed(now));
+        float t = throwTime(now);
+        return showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, t) ? CupThrow.cup(t) : null;
+    }
+
+    // Only the two exposed layers are visible through the mouth. Keep the
+    // previous faces until the cup is inverted, before generating the roll.
+    Quaternionf loadRotation(boolean upper, long now) {
+        float t = throwTime(now);
+        if (t >= CupThrow.FLIP || (upper && Integer.bitCount(game.freeMask()) < 2)) return null;
+        if (gather == null) return new Quaternionf(FACE_UP[upper ? 3 : 1]);
+        int ms = gather.elapsed(now);
+        int i = gather.loaded(ms, upper);
+        if (i < 0) return null;
+        return new Quaternionf().rotationY(gather.yaw(i, ms, dice[i].yaw)).mul(FACE_UP[game.dice[i]-1]);
     }
 
     static boolean showThrowProps(boolean showing, boolean human, FarkleGame.Phase phase, float t) {
@@ -489,6 +519,7 @@ public final class FarkleSession {
 
     boolean isVisible(int die, long now) {
         Die d = dice[die];
+        if (gather != null && d.slot < 0) return gather.visible(die, gather.elapsed(now));
         return d.onTable && (now >= d.rollStart || d.fromCup && throwStart >= 0
                 && now >= throwStart + Math.round(CupThrow.REVEAL * 1000));
     }
@@ -503,6 +534,7 @@ public final class FarkleSession {
 
     Vec3 position(int die, long now) {
         Die d = dice[die];
+        if (gather != null && d.slot < 0) return fromTable(gather.position(die, gather.elapsed(now)));
         if (d.slot >= 0) {
             // Set aside: a short hop from where it lay to its place in the row.
             float t = gatherProgress(d, now);
@@ -544,6 +576,7 @@ public final class FarkleSession {
     Quaternionf rotation(int die, long now) {
         Die d = dice[die];
         float yaw = d.yaw;
+        if (gather != null && d.slot < 0) yaw = gather.yaw(die, gather.elapsed(now), yaw);
         boolean rolling = now - d.rollStart < d.duration;
         if (d.slot >= 0) {
             // straighten up along the table edge while hopping

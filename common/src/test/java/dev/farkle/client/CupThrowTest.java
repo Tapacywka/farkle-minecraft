@@ -16,7 +16,8 @@ class CupThrowTest {
     private static final float ASPECT = 16 / 9f;
 
     @Test void shakeSoundsAreKeyedToActualDirectionChanges() {
-        for (float time : new float[]{CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK, CupThrow.FLIP}) {
+        for (float time : new float[]{CupThrow.SHAKE_UP, CupThrow.SHAKE_BACK,
+                CupThrow.SECOND_UP, CupThrow.SECOND_BACK, CupThrow.FLIP}) {
             float y = CupThrow.cup(time).m31();
             float before = CupThrow.cup(time - .005f).m31();
             float after = CupThrow.cup(time + .005f).m31();
