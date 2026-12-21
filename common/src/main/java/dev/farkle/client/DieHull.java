@@ -11,6 +11,8 @@ final class DieHull {
     private final Vector3f[] edges = new Vector3f[9];
     private final Vector3f[] faces = new Vector3f[7];
     private final Vector3f cross = new Vector3f();
+    final Vector3f normal = new Vector3f();
+    float penetration;
     float width, height, depth;
 
     DieHull() {
@@ -49,13 +51,14 @@ final class DieHull {
         return extent(axis.dot(edges[0]), axis.dot(edges[1]), axis.dot(edges[2]));
     }
 
-    // out.x/z = horizontal contact normal. out.y = travel along it to separate
-    // the two solids. Vertical clearance is integrated independently by DiceMotion.
+    // Keep the 3D normal for momentum and a separate in-plane correction
+    // (out.x/z, distance out.y) so a pile cannot settle on the scoring faces.
     boolean contact(DieHull b, float dx, float dy, float dz, Vector3f out) {
         if (dx * dx + dy * dy + dz * dz >= DIAMETER_SQ ||
                 Math.abs(dx) >= width + b.width || Math.abs(dy) >= height + b.height ||
                 Math.abs(dz) >= depth + b.depth) return false;
         out.set(0, Float.POSITIVE_INFINITY, 0);
+        penetration = Float.POSITIVE_INFINITY;
         for (Vector3f n : faces) if (separated(n, b, dx, dy, dz, out)) return false;
         for (Vector3f n : b.faces) if (separated(n, b, dx, dy, dz, out)) return false;
         for (Vector3f aEdge : edges) for (Vector3f bEdge : b.edges) {
@@ -70,6 +73,12 @@ final class DieHull {
         float overlap = project(n) + b.project(n) - Math.abs(offset);
         if (overlap <= 0) return true;
         float horizontal = n.x * n.x + n.z * n.z;
+        float lengthSq = horizontal + n.y * n.y;
+        if (overlap * overlap < penetration * penetration * lengthSq) {
+            float inv = 1f / (float)Math.sqrt(lengthSq);
+            penetration = overlap * inv;
+            normal.set(n).mul(Math.copySign(inv, offset));
+        }
         if (horizontal > 1e-10f && overlap * overlap < out.y * out.y * horizontal) {
             float inv = 1f / (float)Math.sqrt(horizontal);
             float sign = Math.copySign(inv, offset);

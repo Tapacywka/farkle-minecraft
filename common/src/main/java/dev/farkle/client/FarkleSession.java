@@ -50,6 +50,8 @@ public final class FarkleSession {
         boolean fromCup;
         float yaw;
         DiceMotion.Track track;
+        DiceMotion.Recoil recoil;
+        long recoilStart;
         // Set aside: a fixed place in its player's row, reached with a short hop.
         int slot = -1;
         long moveStart;
@@ -372,6 +374,7 @@ public final class FarkleSession {
             anyKept = true;
             if (d.slot < 0) {
                 d.slot = nextSlot++;
+                d.recoil = null;
                 d.moveStart = now;
                 d.moveFrom = d.shown;
                 d.yawFrom = d.yaw;
@@ -419,10 +422,16 @@ public final class FarkleSession {
         DiceMotion motion = new DiceMotion(motionRandom, mask, fromCup, obstacles);
         long start = fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now;
         audio.impacts(start, motion, Integer.bitCount(mask), this::fromTable);
+        int held = 0;
+        for (Die d : dice) if (d.slot >= 0) {
+            d.recoil = motion.row[held++];
+            d.recoilStart = start;
+        }
         for (int i = 0; i < dice.length; i++) {
             if (motion.tracks[i] == null) continue;
             Die d = dice[i];
             d.track = motion.tracks[i];
+            d.recoil = null;
             d.fromCup = fromCup;
             d.duration = motion.duration;
             d.rollStart = start;
@@ -499,6 +508,10 @@ public final class FarkleSession {
             float t = gatherProgress(d, now);
             double rise = game.current == FarkleGame.HUMAN ? 0.052 : 0.12;
             d.shown = d.moveFrom.lerp(keptSlot(d.slot), t).add(0, rise * Mth.sin(t * Mth.PI), 0);
+            if (d.recoil != null && now >= d.recoilStart) {
+                Vector3f delta = tableRotation().transform(d.recoil.offset(now - d.recoilStart));
+                d.shown = d.shown.add(delta.x, 0, delta.z);
+            }
             d.lastFrame = now;
             return d.shown;
         }

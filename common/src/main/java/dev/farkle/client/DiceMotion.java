@@ -21,8 +21,39 @@ final class DiceMotion {
     record Impact(int ms, Contact kind, float x, float z, float speed) {}
     final List<Impact> impacts = new ArrayList<>();
     final Track[] tracks = new Track[6];
+    final Recoil[] row;
     final int duration;
     final boolean fromCup;
+    final float strength;
+
+    // Kept dice can give a little under a strike, but never leave their slots.
+    static final class Recoil {
+        private final float homeX, homeZ;
+        private final float[] dx, dz;
+        private float x, z, vx, vz;
+
+        Recoil(Vector3f home, int duration) {
+            x = homeX = home.x;
+            z = homeZ = home.z;
+            dx = new float[duration + 1];
+            dz = new float[duration + 1];
+        }
+
+        private void advance(int ms) {
+            vx += (-540 * (x - homeX) - 31 * vx) * DT;
+            vz += (-540 * (z - homeZ) - 31 * vz) * DT;
+            float limit = .014f * Math.min(1, (dx.length - 1 - ms) / 80f);
+            dx[ms] = Math.clamp(x - homeX + vx * DT, -limit, limit);
+            dz[ms] = Math.clamp(z - homeZ + vz * DT, -limit, limit);
+            x = homeX + dx[ms];
+            z = homeZ + dz[ms];
+        }
+
+        Vector3f offset(long ms) {
+            int i = Math.clamp(ms, 0, dx.length - 1);
+            return new Vector3f(dx[i], 0, dz[i]);
+        }
+    }
 
     static final class Track {
         private final Vector3f[] points;
@@ -30,6 +61,9 @@ final class DiceMotion {
         private final DieHull hull = new DieHull();
         private final Quaternionf pose = new Quaternionf();
         private final Quaternionf flat = new Quaternionf();
+        private final Vector3f rockAxis = new Vector3f();
+        private int settle = -1;
+        private float rockAngle, angularX, angularZ;
         private float x, z, vx, vz, h, vy, spin;
         float yaw;
 
@@ -50,12 +84,20 @@ final class DiceMotion {
         // Follow velocity in board space. Near rest, tip onto the nearest
         // face. Relabelling the whole track by a symmetry of the cube does
         // not move any vertex, and lets the game choose the upward number.
-        private void orient(int step, int settle) {
-            if (step < settle) {
-                float speed = (float)Math.hypot(vx, vz);
+        private void orient(int step, int latest) {
+            // Slow dice tip first. Reserve time for faster dice to settle too.
+            if (settle < 0 && (step >= latest || (step >= latest - 115 && h == 0
+                    && angularX * angularX + angularZ * angularZ < 1.8f))) {
+                settle = step;
+            }
+            if (settle < 0) {
+                float rate = (h > 0 ? spin : 1f) / (FarkleSession.DIE * .62f);
+                float coupling = step == 0 ? 1 : h > 0 ? .013f : .065f;
+                angularX += (vz * rate - angularX) * coupling;
+                angularZ += (-vx * rate - angularZ) * coupling;
+                float speed = (float)Math.hypot(angularX, angularZ);
                 if (step > 0 && speed > 1e-5f) {
-                    float angle = speed * DT * (h > 0 ? spin : 1f) / (FarkleSession.DIE * .62f);
-                    pose.premul(new Quaternionf().rotationAxis(angle, vz / speed, 0, -vx / speed)).normalize();
+                    pose.premul(new Quaternionf().rotationAxis(speed * DT, angularX / speed, 0, angularZ / speed)).normalize();
                 }
             } else {
                 if (step == settle) {
@@ -70,10 +112,19 @@ final class DiceMotion {
                     Vector3f front = level.transformPositiveZ(new Vector3f());
                     yaw = (float)Math.atan2(front.x, front.z);
                     flat.rotationY(yaw);
+                    rockAxis.set(normal.z, 0, -normal.x);
+                    rockAngle = (float)Math.acos(Math.clamp(normal.y, -1f, 1f));
+                    if (rockAxis.lengthSquared() > 1e-10f) rockAxis.normalize();
+                    else rockAxis.set(1, 0, 0);
                 }
-                int left = turns.length - step;
-                if (left == 1) pose.set(flat);
-                else pose.slerp(flat, 1 - (left - 1f) * (left - 1f) / (left * left)).normalize();
+                // A damped tip through level, then a smaller return. The support
+                // height follows the rotating edge all the way to a flat face.
+                float t = Math.min(1, (step - settle) / (float)(turns.length - 1 - latest));
+                float angle = rockAngle * (float)(Math.exp(-5.4 * t)
+                        * (Math.cos(8 * t) + .675 * Math.sin(8 * t)));
+                if (t > .8f) angle *= (1 - t) * 5;
+                if (t == 1) pose.set(flat);
+                else pose.rotationAxis(angle, rockAxis).mul(flat);
             }
             hull.set(pose);
             turns[step] = new Quaternionf(pose);
@@ -82,7 +133,8 @@ final class DiceMotion {
 
     DiceMotion(Random rng, int mask, boolean cup, List<Vector3f> obstacles) {
         fromCup = cup;
-        duration = cup ? 450 : 900;
+        duration = cup ? 540 : 980;
+        row = obstacles.stream().map(p -> new Recoil(p, duration)).toArray(Recoil[]::new);
         int steps = duration;
         int count = Integer.bitCount(mask);
         float angle = rng.nextFloat() * (float)(2 * Math.PI);
@@ -103,7 +155,7 @@ final class DiceMotion {
             d.z = (cup ? CupThrow.SPILL.z : -.35f) + r * (float)Math.sin(a);
             if (cup) {
                 d.vx = rng.nextFloat() * 1.48f - .83f;
-                d.vz = rng.nextFloat() * 1.22f - .75f;
+                d.vz = rng.nextFloat() * 1.48f - .75f;
                 d.vy = .54f + .46f * rng.nextFloat();
             } else {
                 d.h = .32f + .15f * rng.nextFloat();
@@ -114,13 +166,21 @@ final class DiceMotion {
         }
         for (Track d : tracks) if (d != null) d.spin = .72f + rng.nextFloat() * .30f;
         for (Track d : tracks) if (d != null) d.pose.rotationY(rng.nextFloat() * (float)(2 * Math.PI));
+        strength = .84f + .32f * rng.nextFloat();
+        for (Track d : tracks) if (d != null) {
+            d.vx *= strength;
+            d.vz *= strength;
+            d.vy *= strength;
+            d.h *= strength;
+        }
         for (int step = 0; step <= steps; step++) {
             int ms = step;
             for (Track d : tracks) {
                 if (d == null) continue;
                 if (step > 0) advance(d, ms, cup);
-                d.orient(step, steps - (cup ? 150 : 210));
+                d.orient(step, steps - (cup ? 202 : 236));
             }
+            for (Recoil r : row) r.advance(ms);
             // Resolve chains (including a die squeezed between a neighbour and a rail).
             for (int pass = 0; pass < 64; pass++) {
                 boolean moved = false;
@@ -130,11 +190,10 @@ final class DiceMotion {
                     for (int j = 0; j < i; j++) {
                         Track other = tracks[j];
                         if (other != null)
-                            moved |= collide(d, other, other.x, other.z, ms);
+                            moved |= collide(d, other, null, ms);
                     }
                     if (cup) moved |= avoidCup(d, ms);
-                    for (Vector3f p : obstacles)
-                        moved |= collide(d, null, p.x, p.z, ms);
+                    for (Recoil r : row) moved |= collide(d, null, r, ms);
                 }
                 // Clamp after all pairs, including neighbours moved by later dice.
                 for (Track d : tracks) if (d != null) moved |= rails(d, ms);
@@ -156,7 +215,8 @@ final class DiceMotion {
                 d.h = 0;
                 impact(ms, Contact.BOARD, d.x, d.z, -d.vy);
                 d.vy *= -.38f;
-                if (d.vy < .14f) d.vy = 0;
+                // Skip a rebound if it cannot complete before the track ends.
+                if (d.vy < .14f || 2 * d.vy > GRAVITY * (duration - ms - 30) * DT) d.vy = 0;
                 d.vx *= .61f;
                 d.vz *= .61f;
             }
@@ -190,41 +250,72 @@ final class DiceMotion {
         float dx = d.x - CupThrow.REST.x, dz = d.z - CupThrow.REST.z;
         float distance = (float)Math.hypot(dx, dz);
         if (distance >= .225f) return false;
-        return resolve(d, null, distance == 0 ? 1 : dx / distance,
-                distance == 0 ? 0 : dz / distance, .225f - distance, ms);
+        contact.set(distance == 0 ? 1 : dx / distance, .225f - distance,
+                distance == 0 ? 0 : dz / distance);
+        return resolve(d, null, null, contact.x, 0, contact.z, ms);
     }
 
-    private boolean collide(Track a, Track b, float x, float z, int ms) {
+    private boolean collide(Track a, Track b, Recoil r, int ms) {
         DieHull other = b == null ? held : b.hull;
+        float x = b == null ? r.x : b.x, z = b == null ? r.z : b.z;
         float dy = a.h + a.hull.height - (b == null ? 0 : b.h) - other.height;
         if (!a.hull.contact(other, a.x - x, dy, a.z - z, contact)) return false;
-        return resolve(a, b, contact.x, contact.z, contact.y, ms);
+        Vector3f n = a.hull.normal;
+        return resolve(a, b, r, n.x, n.y, n.z, ms);
     }
 
-    // Equal masses exchange normal momentum. A fixed obstacle takes no displacement.
-    private boolean resolve(Track a, Track b, float nx, float nz, float overlap, int ms) {
-        float share = b == null ? 1 : .5f;
-        float push = (overlap + .00005f) * share;
-        a.x += nx * push;
-        a.z += nz * push;
-        float speed = a.vx * nx + a.vz * nz;
+    private boolean resolve(Track a, Track b, Recoil r, float nx, float ny, float nz, int ms) {
+        // A grazing hit from above should lift the upper die rather than
+        // ejecting both sideways. Keep a planar escape route during settling.
+        boolean airborne = b != null && Math.abs(ny) > .35f && ms < duration * .55f
+                && (ny > 0 ? a.h : b.h) > .01f;
+        float push = ((airborne ? a.hull.penetration : contact.y) + .00005f) * (b == null ? 1 : .5f);
+        float px = (airborne ? nx : contact.x) * push;
+        float pz = (airborne ? nz : contact.z) * push;
+        a.x += px;
+        a.z += pz;
+        float speed = a.vx * nx + a.vy * ny + a.vz * nz;
         if (b != null) {
-            b.x -= nx * push;
-            b.z -= nz * push;
-            speed -= b.vx * nx + b.vz * nz;
+            b.x -= px;
+            b.z -= pz;
+            if (airborne) {
+                Track upper = ny > 0 ? a : b, lower = ny > 0 ? b : a;
+                float lift = Math.abs(ny) * push;
+                float drop = Math.min(lift, Math.max(0, lower.h - .00001f));
+                lower.h -= drop;
+                upper.h += 2 * lift - drop;
+            }
+            speed -= b.vx * nx + b.vy * ny + b.vz * nz;
+        } else if (r != null) {
+            speed -= r.vx * nx + r.vz * nz;
         }
         if (speed < 0) {
-            float impulse = -1.48f * speed * share;
+            float inverseMass = b != null ? 1 : r != null ? .65f : 0;
+            float impulse = -1.48f * speed / (1 + inverseMass);
             a.vx += nx * impulse;
             a.vz += nz * impulse;
+            verticalImpulse(a, ny * impulse, ms);
             if (b != null) {
                 b.vx -= nx * impulse;
                 b.vz -= nz * impulse;
+                verticalImpulse(b, -ny * impulse, ms);
+            } else if (r != null) {
+                r.vx -= nx * impulse * inverseMass;
+                r.vz -= nz * impulse * inverseMass;
             }
             float reach = Math.abs(nx) * a.hull.width + Math.abs(nz) * a.hull.depth;
             impact(ms, Contact.DIE, a.x - nx * reach, a.z - nz * reach, -speed);
         }
         return true;
+    }
+
+    private void verticalImpulse(Track d, float kick, int ms) {
+        // A board-supported die cannot be driven below the surface. Limit
+        // late upward kicks so there is time for the rebound and settling.
+        float remaining = Math.max(0, duration - ms - 80) * DT;
+        float ceiling = remaining > 0 ? .5f * GRAVITY * remaining - d.h / remaining : 0;
+        float vy = Math.min(d.vy + kick, Math.max(d.vy, ceiling));
+        d.vy = d.h == 0 && vy < .12f ? 0 : vy;
     }
 
     private void impact(int ms, Contact kind, float x, float z, float speed) {

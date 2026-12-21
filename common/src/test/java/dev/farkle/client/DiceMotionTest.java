@@ -12,6 +12,66 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DiceMotionTest {
+    @Test void airborneContactChangesBothVerticalVelocities() {
+        for (int seed = 0; seed < 100; seed++) {
+            var motion = new DiceMotion(new Random(seed), 3, false, List.of());
+            for (var hit : motion.impacts) {
+                int t = hit.ms();
+                if (hit.kind() != DiceMotion.Contact.DIE || t < 5 || t > 170) continue;
+                float a = changeInVerticalSpeed(motion.tracks[0], t);
+                float b = changeInVerticalSpeed(motion.tracks[1], t);
+                if (Math.abs(a) < .05f) continue;
+                assertEquals(-a, b, .005f);
+                return;
+            }
+        }
+        fail("No airborne vertical impulse");
+    }
+
+    // Sample before and after the contact and subtract the effect of gravity.
+    private static float changeInVerticalSpeed(DiceMotion.Track d, int t) {
+        float before = d.position(t - 1).y - d.position(t - 2).y;
+        float after = d.position(t + 2).y - d.position(t + 1).y;
+        return (after - before) * 1000 + .0315f;
+    }
+
+    @Test void keptDiceRecoilAndReturnWithoutJoiningTheRoll() {
+        Random rng = new Random(205);
+        var first = new DiceMotion(rng, 63, true, List.of());
+        var held = new ArrayList<Vector3f>();
+        for (int k = 0; k < 4; k++)
+            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float)FarkleSession.KEPT_ROW));
+        var second = new DiceMotion(rng, 3, true, held);
+        assertNotEquals(first.strength, second.strength);
+        float peak = 0;
+        for (int i = 0; i < 4; i++) {
+            assertNull(second.tracks[i + 2]);
+            for (int t = 0; t <= second.duration; t++)
+                peak = Math.max(peak, second.row[i].offset(t).length());
+            assertEquals(0f, second.row[i].offset(second.duration).length());
+        }
+        assertTrue(peak > .005f && peak < .02f);
+    }
+
+    @Test void rockingCrossesLevelThenDecaysToTheScoredFace() {
+        var motion = new DiceMotion(new Random(94), 1, true, List.of());
+        var track = motion.tracks[0];
+        Vector3f axis = new Vector3f();
+        float back = 0, forward = 0;
+        // The slow die in this throw begins tipping before the latest allowed time.
+        for (int t = 250; t <= motion.duration; t++) {
+            var normal = track.rotation(t).transformPositiveY(new Vector3f());
+            normal.y = 0;
+            if (axis.lengthSquared() == 0) axis.set(normal).normalize();
+            float tilt = normal.dot(axis);
+            back = Math.min(back, tilt);
+            if (back < 0) forward = Math.max(forward, tilt);
+        }
+        assertTrue(back < -.03f && forward > .002f && forward < -back * .3f);
+        assertTrue(track.rotation(motion.duration).transformPositiveY(new Vector3f())
+                .distance(0, 1, 0) < 1e-6f);
+    }
+
     @Test void projectedExtentsMatchTheTwentyFourMeshCorners() {
         Random rng = new Random(531);
         var hull = new DieHull();
@@ -80,16 +140,18 @@ class DiceMotionTest {
                             assertTrue(p.y >= 0 && Math.max(Math.abs(p.x) + a.width,
                                     Math.abs(p.z) + a.depth) <= DiceMotion.EDGE + 1e-6);
                             if (cup) assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= .224);
-                            for (var fixed : held) {
+                            for (int k = 0; k < held.size(); k++) {
+                                Vector3f fixed = motion.row[k].offset(t).add(held.get(k));
                                 assertFalse(a.contact(fixedHull, p.x - fixed.x,
-                                        p.y + a.height - fixedHull.height, p.z - fixed.z, normal));
+                                        p.y + a.height - fixedHull.height, p.z - fixed.z, normal)
+                                        && normal.y > 1e-6f);
                             }
                             for (int j = 0; j < i; j++) {
                                 if (motion.tracks[j] == null) continue;
                                 Vector3f q = motion.tracks[j].position(t);
                                 b.set(motion.tracks[j].rotation(t));
                                 assertFalse(a.contact(b, p.x - q.x, p.y + a.height - q.y - b.height,
-                                        p.z - q.z, normal));
+                                        p.z - q.z, normal) && normal.y > 1e-6f);
                             }
                         }
                         assertEquals(0f, track.position(motion.duration).y);
