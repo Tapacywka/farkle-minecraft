@@ -3,7 +3,6 @@ package dev.farkle.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.FarkleGame;
-import dev.farkle.game.FarkleRules;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -68,6 +67,7 @@ public class FarkleScreen extends Screen {
     }
 
     private final FarkleSession session;
+    private final MatchMenu menu;
     private boolean hudWasHidden;
     private int rulesPage; // 0 = closed
     private int holdKey = -1;
@@ -82,10 +82,21 @@ public class FarkleScreen extends Screen {
     FarkleScreen(FarkleSession session) {
         super(Component.translatable("farkle.title"));
         this.session = session;
-        if (!rulesSeen) {
-            rulesSeen = true;
-            rulesPage = 1;
-        }
+        menu = new MatchMenu(session.game.settings);
+    }
+
+    private void startMatch() {
+        if (!session.configuring) return;
+        session.newGame(menu.settings());
+        hints = List.of();
+        if (!rulesSeen) showRules();
+    }
+
+    private void showRules() {
+        rulesSeen = true;
+        rulesPage = 1;
+        hints = List.of();
+        holdKey = -1;
     }
 
     private List<Hint> hints() {
@@ -101,9 +112,12 @@ public class FarkleScreen extends Screen {
             return list;
         }
         FarkleGame game = session.game;
-        list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, () -> rulesPage = 1));
+        list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, this::showRules));
         if (game.phase == FarkleGame.Phase.OVER) {
-            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, true, false, session::newGame));
+            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, true, false, () -> {
+                session.configuring = true;
+                holdKey = -1;
+            }));
             list.add(new Hint("leave", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, this::onClose));
             return list;
         }
@@ -190,6 +204,12 @@ public class FarkleScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         session.audio.playDue(session.frameTime(), session.table);
+        if (session.configuring && rulesPage == 0) {
+            session.hovered = -1;
+            hints = List.of();
+            menu.render(graphics, font, width, height, guiScale(), mouseX, mouseY);
+            return;
+        }
         hints = hints();
         layout();
         if (rulesPage == 0) {
@@ -209,7 +229,8 @@ public class FarkleScreen extends Screen {
             drawStatus(graphics, game);
             drawHints(graphics);
         } else {
-            navRect = RulesPages.render(graphics, font, width, height, rulesPage, playerName(), guiScale());
+            int goal = session.configuring ? menu.settings().target() : session.game.settings.target();
+            navRect = RulesPages.render(graphics, font, width, height, rulesPage, playerName(), guiScale(), goal);
             drawHints(graphics);
         }
         if (rulesPage > 0) session.hovered = -1;
@@ -256,7 +277,7 @@ public class FarkleScreen extends Screen {
         g.pose().translate(MARGIN, height - MARGIN - SCORE_H * hud, 0);
         g.pose().scale(hud, hud, 1);
         panel(g, 0, 0, scoreWidth(font, name, NAME_MAX), SCORE_H);
-        scoreTable(g, font, 0, 0, name, NAME_MAX, game.totals[FarkleGame.HUMAN], game.totals[FarkleGame.BOT],
+        scoreTable(g, font, 0, 0, name, NAME_MAX, game.settings.target(), game.totals[FarkleGame.HUMAN], game.totals[FarkleGame.BOT],
                 you ? game.turnScore : 0, you ? 0 : game.turnScore, you ? selection : 0, you ? 0 : selection);
         g.pose().popPose();
     }
@@ -347,7 +368,7 @@ public class FarkleScreen extends Screen {
     }
 
     private static int[] scoreColumns(Font font, String name, int nameMax) {
-        int w1 = Math.max(font.width(Component.translatable("farkle.col.goal")),
+        int w1 = Math.max(Math.max(font.width("10000"), font.width(Component.translatable("farkle.col.goal"))),
                 Math.max(font.width(Component.translatable("farkle.row.turn")), font.width(Component.translatable("farkle.row.selected")))) + 8;
         int w2 = Math.max(30, font.width(Component.translatable("farkle.col.bot")));
         return new int[]{Math.max(30, font.width(shortName(font, name, nameMax))), w1, w2};
@@ -362,7 +383,7 @@ public class FarkleScreen extends Screen {
      * The score sheet: player | goal | opponent; rows: scored, this turn, selected. Also drawn on the help page.
      * Returns the x of the player's column.
      */
-    static int scoreTable(GuiGraphics g, Font font, int left, int top, String name, int nameMax,
+    static int scoreTable(GuiGraphics g, Font font, int left, int top, String name, int nameMax, int goal,
                           int scoredYou, int scoredBot, int turnYou, int turnBot, int selectedYou, int selectedBot) {
         int[] w = scoreColumns(font, name, nameMax);
         int c0 = left + w[0] / 2;
@@ -376,7 +397,7 @@ public class FarkleScreen extends Screen {
         g.drawCenteredString(font, Component.translatable("farkle.col.bot"), c2, top, GOLD);
         g.fill(left, top + 12, right, top + 13, 0x60000000 | GOLD);
         g.drawCenteredString(font, String.valueOf(scoredYou), c0, top + 17, YOU);
-        g.drawCenteredString(font, String.valueOf(FarkleRules.TARGET), c1, top + 17, TEXT);
+        g.drawCenteredString(font, String.valueOf(goal), c1, top + 17, TEXT);
         g.drawCenteredString(font, String.valueOf(scoredBot), c2, top + 17, BOT);
         g.drawCenteredString(font, Component.translatable("farkle.row.turn"), c1, top + 29, DIM);
         g.drawCenteredString(font, String.valueOf(turnYou), c0, top + 29, TEXT);
@@ -417,6 +438,9 @@ public class FarkleScreen extends Screen {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
         }
+        if (session.configuring && rulesPage == 0) {
+            return menuAction(menu.click(mouseX, mouseY));
+        }
         Hint h = hintAt(mouseX, mouseY);
         if (h != null) {
             if (h.enabled && h.action != null && !(rulesPage > 0 && h.key == GLFW.GLFW_KEY_ESCAPE)) {
@@ -438,8 +462,19 @@ public class FarkleScreen extends Screen {
         return false;
     }
 
+    private boolean menuAction(MatchMenu.Action action) {
+        switch (action) {
+            case START -> startMatch();
+            case HELP -> showRules();
+            case LEAVE -> onClose();
+            case NONE -> { }
+        }
+        return true;
+    }
+
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (session.configuring && rulesPage == 0) return menuAction(menu.key(keyCode));
         if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
             turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
             return true;

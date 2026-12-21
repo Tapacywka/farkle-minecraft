@@ -24,9 +24,16 @@ public final class FarkleGame {
     public Phase phase = Phase.START;
 
     private final Random random;
+    public final MatchSettings settings;
+    private BotStrategy strategy;
 
     public FarkleGame(Random random) {
+        this(random, MatchSettings.DEFAULT);
+    }
+
+    public FarkleGame(Random random, MatchSettings settings) {
         this.random = random;
+        this.settings = settings;
     }
 
     public int selectionScore() {
@@ -97,7 +104,7 @@ public final class FarkleGame {
         keepSelection();
         totals[current] += turnScore;
         turnScore = 0;
-        if (totals[current] >= FarkleRules.TARGET) {
+        if (totals[current] >= settings.target()) {
             winner = current;
             phase = Phase.OVER;
         } else {
@@ -136,7 +143,10 @@ public final class FarkleGame {
 
     public void botChoose() {
         int free = freeMask();
-        int best = FarkleRules.bestSelection(FarkleRules.pick(dice, free));
+        int[] roll = FarkleRules.pick(dice, free);
+        int best = settings.difficulty() == MatchSettings.Difficulty.HARD
+                ? strategy().choose(roll, turnScore)
+                : FarkleRules.bestSelection(roll);
         Arrays.fill(selected, false);
         for (int i = 0, n = 0; i < 6; i++) {
             if ((free >> i & 1) != 0 && (best >> n++ & 1) != 0) {
@@ -145,14 +155,32 @@ public final class FarkleGame {
         }
     }
 
-    /** Bot policy: bank to win, otherwise bank once the turn is worth the risk of the dice left. */
+    private int remaining() {
+        return settings.target() - totals[current];
+    }
+
+    private BotStrategy strategy() {
+        if (strategy == null) strategy = new BotStrategy(remaining(), settings.style());
+        return strategy;
+    }
+
     public boolean botWantsToBank() {
         int turn = turnScore + selectionScore();
         int left = Integer.bitCount(freeMask()) - countSelected();
         if (left == 0) {
             left = 6; // hot dice
         }
-        return totals[current] + turn >= FarkleRules.TARGET || turn >= (left >= 4 ? 1000 : left == 3 ? 500 : 300);
+        if (turn >= remaining()) return true;
+        if (settings.difficulty() == MatchSettings.Difficulty.HARD) {
+            return strategy().bank(turn, left);
+        }
+        int threshold = settings.difficulty() == MatchSettings.Difficulty.EASY
+                ? 150 : left >= 4 ? 1000 : left == 3 ? 500 : 300;
+        return turn >= switch (settings.style()) {
+            case CAUTIOUS -> threshold * 2 / 3;
+            case BALANCED -> threshold;
+            case BOLD -> threshold * 3 / 2;
+        };
     }
 
     private int countSelected() {
@@ -176,6 +204,7 @@ public final class FarkleGame {
     }
 
     private void nextTurn() {
+        strategy = null;
         current ^= 1;
         turnScore = 0;
         hotDice = false;

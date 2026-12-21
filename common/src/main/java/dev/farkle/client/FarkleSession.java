@@ -2,6 +2,7 @@ package dev.farkle.client;
 
 import org.joml.Matrix4f;
 import dev.farkle.game.FarkleGame;
+import dev.farkle.game.MatchSettings;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -68,6 +69,7 @@ public final class FarkleSession {
 
     final BlockPos table;
     FarkleGame game;
+    boolean configuring = true;
     final Die[] dice = new Die[6];
     int hovered = -1;
 
@@ -102,11 +104,13 @@ public final class FarkleSession {
         for (int i = 0; i < 6; i++) {
             dice[i] = new Die();
         }
-        newGame();
+        game = new FarkleGame(random);
+        hands = new PickingHands();
     }
 
-    void newGame() {
-        game = new FarkleGame(random);
+    void newGame(MatchSettings settings) {
+        game = new FarkleGame(random, settings);
+        configuring = false;
         wait = 15; // let the camera settle before the first throw
         throwStart = -1;
         setAsideUntil = 0;
@@ -201,6 +205,7 @@ public final class FarkleSession {
     // --- turn flow, called 20 times a second by the screen ---
 
     void tick() {
+        if (configuring) return;
         long now = Util.getMillis();
         if (throwStart >= 0) {
             float t = (now - throwStart) / 1000f;
@@ -269,7 +274,7 @@ public final class FarkleSession {
     }
 
     private boolean humanCanAct() {
-        return game.current == FarkleGame.HUMAN && throwStart < 0 && wait == 0;
+        return !configuring && game.current == FarkleGame.HUMAN && throwStart < 0 && wait == 0;
     }
 
     boolean canHumanRoll() {

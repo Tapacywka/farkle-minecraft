@@ -29,7 +29,7 @@ final class RulesPages {
     }
 
     /** Draws the page over the whole screen; returns the "< 1 / 2 >" line's screen rectangle for clicks. */
-    static int[] render(GuiGraphics g, Font font, int width, int height, int page, String name, int guiScale) {
+    static int[] render(GuiGraphics g, Font font, int width, int height, int page, String name, int guiScale, int goal) {
         g.fill(0, 0, width, height, 0xE0080705); // the game stays faintly visible behind, as in the reference
         g.fillGradient(0, 0, width, height / 3, 0x60000000, 0);
         g.fillGradient(0, height * 2 / 3, width, height, 0, 0x70000000);
@@ -55,7 +55,7 @@ final class RulesPages {
 
         RenderSystem.enableBlend();
         if (page == 1) {
-            basics(g, font, x0, ty + 34, cw, name);
+            basics(g, font, x0, ty + 34, cw, name, goal);
         } else {
             combinations(g, font, x0, ty + 34, cw);
         }
@@ -76,7 +76,7 @@ final class RulesPages {
         return new int[]{Math.round((w / 2f - half) * s), Math.round((ny - 5) * s), Math.round((w / 2f + half) * s), Math.round((ny + 14) * s)};
     }
 
-    private static void basics(GuiGraphics g, Font font, int x0, int top, int cw, String name) {
+    private static void basics(GuiGraphics g, Font font, int x0, int top, int cw, String name, int goal) {
         int split = cw * 58 / 100;
         int leftW = split - 12;
         int y = para(g, font, Component.translatable("farkle.rules.intro"), x0, top, leftW, BODY);
@@ -103,7 +103,7 @@ final class RulesPages {
         int ty = cy + 64;
         int tx = x0 + 90; // with a name of up to 56 px the sheet and its backing end before the right column
         FarkleScreen.panel(g, tx, ty, FarkleScreen.scoreWidth(font, name, 56), FarkleScreen.SCORE_H);
-        int nameCenter = FarkleScreen.scoreTable(g, font, tx, ty, name, 56, 1650, 250, 100, 0, 150, 0);
+        int nameCenter = FarkleScreen.scoreTable(g, font, tx, ty, name, 56, goal, Math.min(1650, goal / 2), 250, 100, 0, 150, 0);
         rightAligned(g, font, italic("farkle.rules.scored"), tx - 12, ty + 17);
         rightAligned(g, font, italic("farkle.rules.unscored"), tx - 12, ty + 29);
         g.fill(nameCenter, ty + 52, nameCenter + 1, ty + 58, 0xFF000000 | LABEL);
@@ -150,7 +150,7 @@ final class RulesPages {
         g.drawString(font, String.valueOf(FarkleRules.score(dice)), x + dice.length * 16 + 5, y + 3, BODY);
     }
 
-    private static void die(GuiGraphics g, int x, int y, int face, int size) {
+    static void die(GuiGraphics g, int x, int y, int face, int size) {
         g.blit(DIE, x, y, size, size, (face - 1) * 16, 0, 16, 16, 96, 16);
     }
 
