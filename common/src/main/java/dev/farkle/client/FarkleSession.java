@@ -433,7 +433,7 @@ public final class FarkleSession {
             d.shown = d.from;
             d.slide = d.slideFrom = d.slideTo = 0;
             d.contactAt = 0;
-            d.yaw = motionRandom.nextFloat() * Mth.TWO_PI;
+            d.yaw = d.track.yaw;
         }
         wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
     }
@@ -504,8 +504,7 @@ public final class FarkleSession {
         }
         if (now < d.rollStart + d.duration) {
             Vector3f up = rotation(die, now).transformInverse(new Vector3f(0, 1, 0)).absolute();
-            float contact = DIE * (0.5f * (up.x + up.y + up.z)
-                    - TableMeshes.CUT * up.get(up.minComponent()));
+            float contact = DieHull.extent(up.x, up.y, up.z);
             if (now < d.rollStart) {
                 // Begin expanding only once the lifted rim clears the corners.
                 long opening = throwStart + Math.round(CupThrow.REVEAL * 1000) + 36;
@@ -539,12 +538,8 @@ public final class FarkleSession {
             yaw = Mth.lerp(gatherProgress(d, now), d.yawFrom, aligned);
             rolling = false;
         }
-        Quaternionf q = new Quaternionf().rotationY(yaw);
-        if (rolling) {
-            Quaternionf board = tableRotation();
-            q = board.mul(d.track.rotation(now - d.rollStart)).mul(tableRotation().conjugate()).mul(q);
-        }
-        return q.mul(FACE_UP[game.dice[die] - 1]);
+        Quaternionf local = rolling ? d.track.rotation(now - d.rollStart) : new Quaternionf().rotationY(yaw);
+        return tableRotation().mul(local).mul(FACE_UP[game.dice[die] - 1]);
     }
 
     // Dice set aside this turn line up along the current player's edge of the table, left of the cup.

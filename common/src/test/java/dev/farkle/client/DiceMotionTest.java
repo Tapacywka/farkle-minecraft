@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +12,51 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DiceMotionTest {
+    @Test void projectedExtentsMatchTheTwentyFourMeshCorners() {
+        Random rng = new Random(531);
+        var hull = new DieHull();
+        for (int i = 0; i < 200; i++) {
+            var rotation = new Quaternionf().rotationXYZ(rng.nextFloat() * 6, rng.nextFloat() * 6,
+                    rng.nextFloat() * 6);
+            hull.set(rotation);
+            var bounds = new Vector3f();
+            for (int axis = 0; axis < 3; axis++) {
+                for (int signs = 0; signs < 8; signs++) {
+                    var p = new Vector3f();
+                    for (int k = 0; k < 3; k++) {
+                        float radius = k == axis ? .5f - TableMeshes.CUT : .5f;
+                        p.setComponent(k, (signs & (1 << k)) == 0 ? radius : -radius);
+                    }
+                    bounds.max(p.mul(FarkleSession.DIE).rotate(rotation));
+                }
+            }
+            assertEquals(bounds.x, hull.width, 1e-6);
+            assertEquals(bounds.y, hull.height, 1e-6);
+            assertEquals(bounds.z, hull.depth, 1e-6);
+        }
+    }
+
+    @Test void contactsFollowFacesEdgesAndClippedCorners() {
+        var a = new DieHull();
+        var b = new DieHull();
+        var normal = new Vector3f();
+        float side = FarkleSession.DIE;
+        assertFalse(a.contact(b, side + .001f, 0, 0, normal));
+        assertTrue(a.contact(b, side - .001f, 0, 0, normal));
+        assertEquals(.001f, normal.y, 1e-6);
+        assertFalse(a.contact(b, .103f, .103f, .103f, normal));
+        assertTrue(a.contact(b, .100f, .100f, .100f, normal));
+        b.set(new Quaternionf().rotationY((float)Math.PI / 4));
+        assertTrue(a.contact(b, .12f, 0, 0, normal));
+        assertFalse(a.contact(b, .12f, .12f, 0, normal));
+        assertFalse(a.contact(b, .12f, 0, .12f, normal));
+    }
+
     @Test void tracksRespectNeighboursRailsCupAndKeptRow() {
+        var a = new DieHull();
+        var b = new DieHull();
+        var fixedHull = new DieHull();
+        var normal = new Vector3f();
         Random repeated = new Random() {
             @Override protected int next(int bits) { return 0; }
         };
@@ -29,21 +74,26 @@ class DiceMotionTest {
                         var track = motion.tracks[i];
                         assertEquals((mask & (1 << i)) != 0, track != null);
                         if (track == null) continue;
-                        for (int t = 0; t <= motion.duration; t += DiceMotion.STEP) {
+                        for (int t = 0; t <= motion.duration; t++) {
                             Vector3f p = track.position(t);
-                            assertTrue(p.y >= 0 && Math.max(Math.abs(p.x), Math.abs(p.z)) <= DiceMotion.LIMIT);
+                            a.set(track.rotation(t));
+                            assertTrue(p.y >= 0 && Math.max(Math.abs(p.x) + a.width,
+                                    Math.abs(p.z) + a.depth) <= DiceMotion.EDGE + 1e-6);
                             if (cup) assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= .224);
                             for (var fixed : held) {
-                                assertTrue(Math.hypot(p.x - fixed.x, p.z - fixed.z) >= .165);
+                                assertFalse(a.contact(fixedHull, p.x - fixed.x,
+                                        p.y + a.height - fixedHull.height, p.z - fixed.z, normal));
                             }
                             for (int j = 0; j < i; j++) {
                                 if (motion.tracks[j] == null) continue;
                                 Vector3f q = motion.tracks[j].position(t);
-                                assertTrue(Math.hypot(p.x - q.x, p.z - q.z) >= .178);
+                                b.set(motion.tracks[j].rotation(t));
+                                assertFalse(a.contact(b, p.x - q.x, p.y + a.height - q.y - b.height,
+                                        p.z - q.z, normal));
                             }
                         }
                         assertEquals(0f, track.position(motion.duration).y);
-                        assertEquals(1f, track.rotation(motion.duration).w);
+                        assertEquals(new Quaternionf().rotationY(track.yaw), track.rotation(motion.duration));
                         assertTrue(track.position(motion.duration).distance(track.position(motion.duration - 5)) < .001);
                     }
                 }
@@ -59,10 +109,12 @@ class DiceMotionTest {
                 var track = motion.tracks[0];
                 int t = hit.ms();
                 var p = track.position(t);
-                int axis = Math.abs(p.x) > Math.abs(p.z) ? 0 : 2;
-                assertEquals(DiceMotion.LIMIT, Math.abs(p.get(axis)), 1e-5);
-                assertTrue(Math.abs(track.position(t - 5).get(axis)) < DiceMotion.LIMIT);
-                assertTrue(Math.abs(track.position(t + 5).get(axis)) < DiceMotion.LIMIT);
+                DieHull hull = new DieHull();
+                hull.set(track.rotation(t));
+                int axis = Math.abs(p.x) + hull.width > Math.abs(p.z) + hull.depth ? 0 : 2;
+                assertEquals(DiceMotion.EDGE, Math.abs(p.get(axis)) + (axis == 0 ? hull.width : hull.depth), 1e-5);
+                assertTrue(Math.abs(track.position(t - 5).get(axis)) < Math.abs(p.get(axis)));
+                assertTrue(Math.abs(track.position(t + 5).get(axis)) < Math.abs(p.get(axis)));
                 var orientation = track.rotation(t);
                 for (int frame = 0; frame < motion.duration; frame += 17) {
                     track.position(frame);
@@ -83,7 +135,7 @@ class DiceMotionTest {
             var audio = new TableAudio();
             audio.impacts(100, motion, 6, p -> new Vec3(p.x, p.y, p.z));
             int rolls = 0, clacks = 0;
-            for (int t = 0; t <= motion.duration; t += DiceMotion.STEP) {
+            for (int t = 0; t <= motion.duration; t++) {
                 TableAudio.Cue cue;
                 while ((cue = audio.poll(100 + t)) != null) {
                     assertEquals(100 + t, cue.time());
