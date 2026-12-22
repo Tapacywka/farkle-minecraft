@@ -51,6 +51,7 @@
   "block.farkle.dice_table": "Dice Table",
   "block.farkle.dice_board": "Dice Board",
   "farkle.title": "Farkle",
+  "farkle.table.taken": "%s is already playing here",
   "farkle.col.goal": "Goal",
   "farkle.col.bot": "Opponent",
   "farkle.row.turn": "Round",

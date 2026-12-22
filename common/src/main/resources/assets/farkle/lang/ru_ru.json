@@ -51,6 +51,7 @@
   "block.farkle.dice_table": "Стол для костей",
   "block.farkle.dice_board": "Доска для костей",
   "farkle.title": "Фаркл",
+  "farkle.table.taken": "Здесь уже играет %s",
   "farkle.col.goal": "Цель",
   "farkle.col.bot": "Соперник",
   "farkle.row.turn": "раунд",

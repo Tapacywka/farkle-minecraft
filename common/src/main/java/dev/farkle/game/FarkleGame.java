@@ -48,14 +48,37 @@ public final class FarkleGame {
         this.settings = settings;
     }
 
+    /** Continues a stored match at the decision of the player. */
+    public static FarkleGame resume(Random random, MatchState state) {
+        FarkleGame game = new FarkleGame(random, state.settings(), state.kit());
+        for (int i = 0; i < 2; i++) game.totals[i] = state.totals().get(i);
+        for (int i = 0; i < 6; i++) {
+            game.dice[i] = state.dice().get(i);
+            game.kept[i] = (state.kept() >> i & 1) != 0;
+        }
+        game.turnScore = state.turnScore();
+        game.phase = Phase.CHOOSING;
+        return game;
+    }
+
     public int selectionScore() {
+        return FarkleRules.score(FarkleRules.pick(dice, selectedMask()));
+    }
+
+    public int selectedMask() {
         int mask = 0;
         for (int i = 0; i < 6; i++) {
             if (selected[i]) {
                 mask |= 1 << i;
             }
         }
-        return FarkleRules.score(FarkleRules.pick(dice, mask));
+        return mask;
+    }
+
+    public void select(int mask) {
+        for (int i = 0; i < 6; i++) {
+            selected[i] = (mask >> i & 1) != 0;
+        }
     }
 
     public boolean canRoll() {
@@ -92,6 +115,11 @@ public final class FarkleGame {
 
     /** Sets the selection aside (if any) and rolls every die that is not kept. */
     public void roll() {
+        roll(null);
+    }
+
+    /** The same with a result decided elsewhere: clients show the faces the server threw. */
+    public void roll(java.util.List<Integer> faces) {
         if (!canRoll()) {
             return;
         }
@@ -100,7 +128,7 @@ public final class FarkleGame {
         }
         for (int i = 0; i < 6; i++) {
             if (!kept[i]) {
-                dice[i] = kind(i).roll(random);
+                dice[i] = faces == null ? kind(i).roll(random) : faces.get(i);
             }
         }
         phase = FarkleRules.hasScoring(FarkleRules.pick(dice, freeMask())) ? Phase.CHOOSING : Phase.FARKLE;

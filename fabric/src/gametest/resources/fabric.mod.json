@@ -5,7 +5,8 @@
     "entrypoints": {
         "fabric-gametest": [
             "dev.farkle.gametest.PouchGameTest",
-            "dev.farkle.gametest.TableGameTest"
+            "dev.farkle.gametest.TableGameTest",
+            "dev.farkle.gametest.MatchGameTest"
         ]
     }
 }

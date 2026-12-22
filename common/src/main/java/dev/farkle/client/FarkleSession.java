@@ -3,6 +3,10 @@ package dev.farkle.client;
 import org.joml.Matrix4f;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
+import dev.farkle.game.MatchState;
+import dev.farkle.game.TurnStep;
+import dev.farkle.table.TableNet;
+import dev.farkle.table.TableNet.Request;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -12,9 +16,14 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayDeque;
+import java.util.Queue;
 import java.util.Random;
 
-/** Client-side state of one table: the rules object plus what is needed to animate it and drive the bot. */
+/**
+ * What the player sees of a match. The server throws the dice and plays the bot; this copy of the rules follows
+ * its steps at the pace of the animations.
+ */
 public final class FarkleSession {
 
     static final float DIE = 0.106f; // edge length in blocks
@@ -78,7 +87,8 @@ public final class FarkleSession {
 
     void beginKit(MatchSettings settings, PouchSelection draft) {
         selection = null;
-        reset(new FarkleGame(random, settings, draft.kit()));
+        reset(new FarkleGame(new Random(), settings, draft.kit()));
+        TableNet.toServer.accept(Request.start(table, settings, draft.kit()));
         long now = Util.getMillis();
         leaning = true;
         leanStart = now - LEAN_MS;
@@ -95,17 +105,19 @@ public final class FarkleSession {
         gather = new DiceGather(now, sources);
         setAsideUntil = now + gather.withdraw;
         throwStart = now + gather.duration;
-        released = false;
+        released = confirmed = false;
         load = new CupLoad(6, true);
         audio.gather(now + gather.contact(gather.first()), fromTable(sources[gather.first()]), 6);
         audio.load(gather, this::fromTable);
-        audio.throwCup(throwStart, 6, this::fromTable);
+        confirmThrow(now);
     }
     final Die[] dice = new Die[6];
     int hovered = -1;
 
-    private final Random random = new Random();
-    private final Random motionRandom = new Random();
+    /** Received from the server but not shown yet. */
+    private final Queue<TurnStep> steps = new ArrayDeque<>();
+    private int move;
+    private boolean confirmed; // the result of the coming throw has arrived
     private final Vec3 center;                           // middle of the playing field, relative to the origin block
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
     private Vec3 right = new Vec3(-1, 0, 0);
@@ -136,12 +148,13 @@ public final class FarkleSession {
         for (int i = 0; i < 6; i++) {
             dice[i] = new Die();
         }
-        game = new FarkleGame(random);
+        game = new FarkleGame(new Random());
         hands = new PickingHands();
     }
 
     void newGame(MatchSettings settings) {
-        reset(new FarkleGame(random, settings));
+        reset(new FarkleGame(new Random(), settings));
+        TableNet.toServer.accept(Request.start(table, settings, java.util.List.of()));
     }
 
     private void reset(FarkleGame next) {
@@ -156,7 +169,64 @@ public final class FarkleSession {
         leaning = false;
         leanFrom = 0;
         botPicked = false;
+        steps.clear();
+        move = 0;
         clearTable();
+    }
+
+    // --- server ---
+
+    void receive(TableNet.Steps update) {
+        if (configuring || update.move() != move + 1) return; // answers a match that was given up
+        move = update.move();
+        steps.addAll(update.steps());
+    }
+
+    /** Sitting down again keeps the table as it was left, unless the server knows better. */
+    void open(MatchState state) {
+        if (state == null ? !configuring && game.phase != FarkleGame.Phase.OVER && steps.isEmpty()
+                : configuring || state.move() != move) {
+            restore(state);
+        }
+    }
+
+    /** Shows the server's state at once, without animating how it came about. */
+    void restore(MatchState state) {
+        selection = null;
+        reset(state == null ? new FarkleGame(new Random(), game.settings) : FarkleGame.resume(new Random(), state));
+        configuring = state == null;
+        if (state == null) return;
+        move = state.move();
+        for (int i = 0; i < 6; i++) {
+            if (!game.kept[i]) continue;
+            Die d = dice[i];
+            d.onTable = true;
+            d.slot = nextSlot++;
+            d.recoil = null;
+            d.moveStart = Long.MIN_VALUE / 2;
+            d.moveFrom = d.shown = keptSlot(d.slot);
+            d.yawFrom = d.yaw = 0;
+        }
+        scatter(state.seed(), true, Util.getMillis() - 60_000);
+    }
+
+    private boolean throwArrived() {
+        return !steps.isEmpty() && steps.peek().isThrow();
+    }
+
+    // Cup and hands wait in place until the server has answered.
+    private void confirmThrow(long now) {
+        if (throwArrived()) {
+            confirmed = true;
+            audio.throwCup(throwStart, Integer.bitCount(game.freeMask()), this::fromTable);
+        } else {
+            throwStart = Math.max(throwStart, now + 100);
+        }
+    }
+
+    private int gatherTime(long now) {
+        int elapsed = gather.elapsed(now);
+        return throwStart > now ? Math.min(elapsed, gather.duration - 1) : elapsed;
     }
 
     // --- camera ---
@@ -175,6 +245,9 @@ public final class FarkleSession {
         showing = false;
         hiddenAt = Util.getMillis();
         FarkleClient.KEYS.leaving(hiddenAt);
+        if (Minecraft.getInstance().getConnection() != null) { // the screen also closes when the connection is lost
+            TableNet.toServer.accept(Request.of(table, Request.Kind.LEAVE, move, 0));
+        }
     }
 
     /** 0 = the player's own view, 1 = the table camera. Eases in on open and out on close. */
@@ -246,6 +319,10 @@ public final class FarkleSession {
         if (configuring) return;
         long now = Util.getMillis();
         if (throwStart >= 0) {
+            if (!confirmed) {
+                confirmThrow(now);
+                return;
+            }
             float t = (now - throwStart) / 1000f;
             // Prepare the outcome one client tick before the rim rises. The
             // render clock, not the next 20 Hz tick, controls the reveal.
@@ -272,6 +349,7 @@ public final class FarkleSession {
             }
             case START -> {
                 // As in the reference there is no roll button: every turn opens with a throw.
+                if (!throwArrived()) return;
                 if (game.current == FarkleGame.BOT) {
                     roll(false);
                 } else {
@@ -290,7 +368,8 @@ public final class FarkleSession {
 
     private void botStep(long now) {
         if (!botPicked) {
-            game.botChoose(); // show the pick for a moment before acting on it
+            if (steps.isEmpty()) return;
+            game.select(steps.peek().mask()); // show the pick for a moment before acting on it
             for (int i = 0; i < dice.length; i++) {
                 if (game.selected[i]) audio.touch(now + i * 19, dice[i].rest, false);
             }
@@ -299,7 +378,7 @@ public final class FarkleSession {
             return;
         }
         botPicked = false;
-        if (game.botWantsToBank()) {
+        if (steps.remove().bank()) {
             audio.gather(now, center.add(forward.scale(0.52)), 3);
             game.bank();
             clearTable();
@@ -329,6 +408,9 @@ public final class FarkleSession {
     }
 
     void giveUp() {
+        if (move == 0) return; // the server has not begun this match yet
+        TableNet.toServer.accept(Request.of(table, Request.Kind.GIVE_UP, move, 0));
+        steps.clear();
         game.giveUp();
         throwStart = -1;
         wait = 0;
@@ -346,19 +428,21 @@ public final class FarkleSession {
         }
         long now = Util.getMillis();
         long delay = leaning ? LEAN_MS : 0; // back to the seat first
+        int mask = game.selectedMask();
         if (game.setAside()) {
+            TableNet.toServer.accept(Request.of(table, Request.Kind.ROLL, move, mask));
             setAsideOnTable(now);
             delay = gather.start + gather.duration - now;
         }
         throwStart = now + delay;
-        released = false;
-        int count = Integer.bitCount(game.freeMask());
-        load = new CupLoad(count, gather != null);
-        audio.throwCup(throwStart, count, this::fromTable);
+        released = confirmed = false;
+        load = new CupLoad(Integer.bitCount(game.freeMask()), gather != null);
+        confirmThrow(now);
     }
 
     void humanBank() {
         if (canHumanBank()) {
+            TableNet.toServer.accept(Request.of(table, Request.Kind.BANK, move, game.selectedMask()));
             withdrawAt = Util.getMillis();
             audio.gather(withdrawAt, center.subtract(forward.scale(0.45)), 3);
             game.bank();
@@ -480,14 +564,21 @@ public final class FarkleSession {
     private void roll(boolean fromCup) {
         gather = null;
         load = null;
-        game.roll();
+        TurnStep step = steps.remove();
+        game.roll(step.faces());
         long now = Util.getMillis();
+        long start = fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now;
+        DiceMotion motion = scatter(step.seed(), fromCup, start);
+        audio.impacts(start, motion, Integer.bitCount(game.freeMask()), this::fromTable);
+        wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
+    }
+
+    /** Lays out the free dice with the tumble of this seed, beginning at the given time. */
+    private DiceMotion scatter(long seed, boolean fromCup, long start) {
         int mask = game.freeMask();
         var obstacles = new java.util.ArrayList<Vector3f>();
         for (Die d : dice) if (d.slot >= 0) obstacles.add(local(keptSlot(d.slot)));
-        DiceMotion motion = new DiceMotion(motionRandom, mask, fromCup, obstacles);
-        long start = fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now;
-        audio.impacts(start, motion, Integer.bitCount(mask), this::fromTable);
+        DiceMotion motion = new DiceMotion(new Random(seed), mask, fromCup, obstacles);
         int held = 0;
         for (Die d : dice) if (d.slot >= 0) {
             d.recoil = motion.row[held++];
@@ -510,7 +601,7 @@ public final class FarkleSession {
             d.contactAt = 0;
             d.yaw = d.track.yaw;
         }
-        wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
+        return motion;
     }
 
     private Vector3f local(Vec3 p) {
@@ -536,7 +627,7 @@ public final class FarkleSession {
 
     Matrix4f pickingArm(boolean left, long now) {
         if (!showing || throwTime(now) >= 0) return null;
-        if (gather != null && gather.active(gather.elapsed(now))) return gather.arm(left, gather.elapsed(now));
+        if (gather != null && gather.active(gatherTime(now))) return gather.arm(left, gatherTime(now));
         float presence = PickingHands.smooth((leanAmount(now) - 0.28f) / 0.72f);
         if (game.current != FarkleGame.HUMAN || (game.phase != FarkleGame.Phase.CHOOSING && throwStart < 0)) {
             presence *= 1 - PickingHands.smooth((now - withdrawAt) / 310f);
@@ -547,7 +638,7 @@ public final class FarkleSession {
     }
 
     Matrix4f cup(long now) {
-        if (showing && gather != null && gather.active(gather.elapsed(now))) return gather.cup(gather.elapsed(now));
+        if (showing && gather != null && gather.active(gatherTime(now))) return gather.cup(gatherTime(now));
         float t = throwTime(now);
         if (!showThrowProps(showing, game.current == FarkleGame.HUMAN, game.phase, t)) return null;
         return gather == null ? CupThrow.cup(t) : CupThrow.reloaded(t);
@@ -556,11 +647,11 @@ public final class FarkleSession {
     // The result is generated only after the mouth has turned away.
     Matrix4f insideCup(int index, long now) {
         if (load == null || now - throwStart >= CupLoad.HIDDEN_MS) return null;
-        if (gather != null && (index >= gather.count || gather.elapsed(now) < gather.landing(index))) return null;
+        if (gather != null && (index >= gather.count || gatherTime(now) < gather.landing(index))) return null;
         Matrix4f pose = new Matrix4f().translate(load.position(index, (int)Math.max(0, now - throwStart)));
         if (gather == null) return pose.rotate(FACE_UP[index]);
         int die = gather.die(index);
-        return pose.rotateY(gather.yaw(die, gather.elapsed(now), dice[die].yaw)).rotate(FACE_UP[game.dice[die]-1]);
+        return pose.rotateY(gather.yaw(die, gatherTime(now), dice[die].yaw)).rotate(FACE_UP[game.dice[die]-1]);
     }
 
     static boolean showThrowProps(boolean showing, boolean human, FarkleGame.Phase phase, float t) {
@@ -569,7 +660,7 @@ public final class FarkleSession {
 
     boolean isVisible(int die, long now) {
         Die d = dice[die];
-        if (gather != null && d.slot < 0) return gather.visible(die, gather.elapsed(now));
+        if (gather != null && d.slot < 0) return gather.visible(die, gatherTime(now));
         return d.onTable && (now >= d.rollStart || d.fromCup && throwStart >= 0
                 && now >= throwStart + Math.round(CupThrow.REVEAL * 1000));
     }
@@ -584,7 +675,7 @@ public final class FarkleSession {
 
     Vec3 position(int die, long now) {
         Die d = dice[die];
-        if (gather != null && d.slot < 0) return fromTable(gather.position(die, gather.elapsed(now)));
+        if (gather != null && d.slot < 0) return fromTable(gather.position(die, gatherTime(now)));
         if (d.slot >= 0) {
             // Set aside: a short hop from where it lay to its place in the row.
             float t = gatherProgress(d, now);
@@ -626,7 +717,7 @@ public final class FarkleSession {
     Quaternionf rotation(int die, long now) {
         Die d = dice[die];
         float yaw = d.yaw;
-        if (gather != null && d.slot < 0) yaw = gather.yaw(die, gather.elapsed(now), yaw);
+        if (gather != null && d.slot < 0) yaw = gather.yaw(die, gatherTime(now), yaw);
         boolean rolling = now - d.rollStart < d.duration;
         if (d.slot >= 0) {
             // straighten up along the table edge while hopping

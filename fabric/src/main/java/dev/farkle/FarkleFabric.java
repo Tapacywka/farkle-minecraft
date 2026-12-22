@@ -1,8 +1,11 @@
 package dev.farkle;
 
+import dev.farkle.table.TableNet;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -14,6 +17,12 @@ public class FarkleFabric implements ModInitializer {
         FarkleMod.registerBlocks((id, block) -> Registry.register(BuiltInRegistries.BLOCK, id, block));
         FarkleMod.registerItems((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
         FarkleMod.registerBlockEntities((id, type) -> Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, type));
+        PayloadTypeRegistry.playC2S().register(TableNet.Request.TYPE, TableNet.Request.CODEC);
+        PayloadTypeRegistry.playS2C().register(TableNet.State.TYPE, TableNet.State.CODEC);
+        PayloadTypeRegistry.playS2C().register(TableNet.Steps.TYPE, TableNet.Steps.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(TableNet.Request.TYPE,
+                (request, context) -> TableNet.receive(context.player(), request));
+        TableNet.toPlayer = ServerPlayNetworking::send;
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);
         });

@@ -1,12 +1,17 @@
 package dev.farkle;
 
+import dev.farkle.client.FarkleClient;
+import dev.farkle.table.TableNet;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 @Mod(Constants.MOD_ID)
@@ -15,7 +20,18 @@ public class FarkleNeoForge {
     public FarkleNeoForge(IEventBus modBus) {
         modBus.addListener(FarkleNeoForge::register);
         modBus.addListener(FarkleNeoForge::addToCreativeTab);
+        modBus.addListener(FarkleNeoForge::registerPayloads);
+        TableNet.toPlayer = PacketDistributor::sendToPlayer;
+        TableNet.toServer = PacketDistributor::sendToServer;
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::addDice);
+    }
+
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1")
+                .playToServer(TableNet.Request.TYPE, TableNet.Request.CODEC,
+                        (request, context) -> TableNet.receive((ServerPlayer) context.player(), request))
+                .playToClient(TableNet.State.TYPE, TableNet.State.CODEC, (state, context) -> FarkleClient.receive(state))
+                .playToClient(TableNet.Steps.TYPE, TableNet.Steps.CODEC, (steps, context) -> FarkleClient.receive(steps));
     }
 
     private static void addDice(LootTableLoadEvent event) {

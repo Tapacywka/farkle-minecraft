@@ -1,9 +1,9 @@
 package dev.farkle.block;
 
 import com.mojang.serialization.MapCodec;
-import dev.farkle.client.FarkleClient;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -163,9 +163,9 @@ public class DiceTableBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) {
-            // The game runs on the client only (no bets, bot opponent); this line never runs on a dedicated server.
-            FarkleClient.open(origin(pos, state));
+        if (player instanceof ServerPlayer server
+                && level.getBlockEntity(origin(pos, state)) instanceof DiceTableBlockEntity table) {
+            table.open(server); // the answer opens the screen
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

@@ -1,7 +1,10 @@
 package dev.farkle;
 
 import dev.farkle.client.DiceTableRenderer;
+import dev.farkle.client.FarkleClient;
+import dev.farkle.table.TableNet;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 public class FarkleFabricClient implements ClientModInitializer {
@@ -9,5 +12,8 @@ public class FarkleFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockEntityRenderers.register(FarkleMod.DICE_TABLE_ENTITY, DiceTableRenderer::new);
+        TableNet.toServer = ClientPlayNetworking::send;
+        ClientPlayNetworking.registerGlobalReceiver(TableNet.State.TYPE, (state, context) -> FarkleClient.receive(state));
+        ClientPlayNetworking.registerGlobalReceiver(TableNet.Steps.TYPE, (steps, context) -> FarkleClient.receive(steps));
     }
 }
