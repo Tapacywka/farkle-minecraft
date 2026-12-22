@@ -1,3 +1,359 @@
+<p align="right"><a href="#russian"><b>Русская версия ↓</b></a></p>
+
+<p align="center">
+  <img src="docs/images/hero-en.jpg" alt="Farkle, a dice game for Minecraft 1.21.1. Two players sit at a table by the hearth, with their cups and a handful of thrown dice between them." width="100%">
+</p>
+
+<p align="center">
+  <em>It is night outside, and dawn is a long way off. A log cracks in the hearth.<br>
+  The stranger across from you folds their hands on the table and nods at the cup.<br>
+  “Your throw.”</em>
+</p>
+
+<p align="center">
+  <a href="#table">The table</a> ·
+  <a href="#rules">Rules</a> ·
+  <a href="#rival">Opponents</a> ·
+  <a href="#pouch">The pouch</a> ·
+  <a href="#dice">Six dice</a> ·
+  <a href="#board">The travelling board</a> ·
+  <a href="#install">Installation</a> ·
+  <a href="#backstage">Backstage</a>
+</p>
+
+<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1"><b>0.2.0-beta.1</b></a></p>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="table"></a>
+<p align="center"><img src="docs/images/lantern.svg" alt="Stencil of a lit lantern" width="240"></p>
+<h2 align="center">Chapter I. A table by the fire</h2>
+
+**Farkle** is an old tavern game of luck and nerve. Six dice, one cup, and one question you will be asking yourself all evening: *once more, or enough?*
+
+This mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs.
+
+<p align="center">
+  <img src="docs/images/throw.webp" alt="A throw in first person: the player takes the cup, shakes it with both hands, turns it over, and six dice roll out across the table" width="85%">
+</p>
+
+- Play **against the bot** or **another player**, to 1,000, 2,000, 4,000 or 10,000 points.
+- Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch.
+- Six special dice hidden in the chests of the world, and a pouch to keep them in.
+- A large table for the tavern and a board you can take with you.
+- Fabric and NeoForge, in English and Russian.
+
+> **Making a table.** Three green carpets in the top row of the crafting grid, three planks of any wood in the middle, a stick in each bottom corner. The table needs a 2×2 space. Right-click it and take a seat.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="rules"></a>
+<p align="center"><img src="docs/images/cup.svg" alt="Stencil of dice flying out of a cup" width="280"></p>
+<h2 align="center">Chapter II. Once more, or enough</h2>
+
+<p align="center"><em>Luck visits everyone. Few know how to leave with it.</em></p>
+
+1. **The throw.** A turn begins with all six dice.
+2. **The choice.** Set aside at least one die that scores.
+3. **The temptation.** Throw the rest and keep building, or score your points and pass the turn.
+4. **The reckoning.** If a throw has no scoring dice at all, that is a *farkle*: everything gathered this turn is gone.
+5. **Hot dice.** All six scored? Take them up again. The points of the turn stay with you.
+
+The first to score the chosen number of points wins.
+
+| Combination | Dice | Points |
+|---|---|---:|
+| A one | <img src="docs/images/die-1.svg" alt="1" width="26"> | **100** |
+| A five | <img src="docs/images/die-5.svg" alt="5" width="26"> | **50** |
+| Three ones | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> | **1,000** |
+| Three of any other kind | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **face × 100**, here 400 |
+| Each extra die of that kind | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **doubles it**, here 800 |
+| One to five | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> | **500** |
+| Two to six | <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **750** |
+| All six in a run | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **1,500** |
+
+<details>
+<summary><b>Controls at the table</b></summary>
+
+<br>
+
+| Key | What happens |
+|---|---|
+| Left-click a die | Mark it or unmark it |
+| E | Set the marked dice aside and throw the rest |
+| Hold Q | Score your points and pass the turn. With nothing marked, only the dice set aside earlier count |
+| T | Open the rules |
+| Hold Esc | Give up and leave the table |
+| F or Esc after a match | New match or leave |
+
+The menu takes the mouse, W/S and A/D or the arrow keys, Enter and Esc. A and D turn the pages of the rules, which open by themselves the first time you play.
+
+</details>
+
+<p align="center"><img src="docs/images/duel.svg" alt="Stencil of two figures on stools at a table, one spilling dice from a cup, a lantern above, barrels and candles on either side" width="100%"></p>
+
+<a id="rival"></a>
+<h2 align="center">Chapter III. The one across the table</h2>
+
+<p align="center">
+  <img src="docs/images/tavern.jpg" alt="Two players at the table in front of the hearth: one leans over their dice, the other waits with folded hands" width="100%">
+</p>
+
+### A person
+
+Choose a person as your opponent and the table will wait. The second player right-clicks the same table, sees the invitation and the target score, and sits down opposite with dice of their own. Chance decides who throws first.
+
+Stools appear beneath the players. Each reaches for their own dice, takes them by hand, shakes their own cup. Passers-by see and hear the very same match: the same dice, the same throws, at the same moment.
+
+### The bot
+
+The bot takes its seat without a body: the cup rises, and the dice lay themselves out in a row. It can count, though.
+
+| Skill | How it plays |
+|---|---|
+| Novice | Often banks even a small gain |
+| Regular | Remembers how many dice are left |
+| Expert | Weighs combinations and their odds |
+
+It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the bot's dice are ordinary and honest.
+
+### If a match is cut short
+
+The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup. There is no time limit on that wait yet. Break the table or pick up the board, and the unfinished match is lost.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="pouch"></a>
+<p align="center"><img src="docs/images/pouch.svg" alt="Stencil of a tied leather pouch with a die beside it" width="280"></p>
+<h2 align="center">Chapter IV. The pouch on your belt</h2>
+
+<p align="center"><em>Every player carries a pouch. The way they untie it tells you who came to play and who came to win.</em></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="A player has risen and leans over the pouch opened on the table while the other watches"></td>
+    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view of an open pouch of coloured dice: a hand holds an odd die up close, and a row of six chosen dice lies below"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Your opponent chooses their dice</em></td>
+    <td align="center"><em>Your turn to choose: pick a die up and look it over</em></td>
+  </tr>
+</table>
+
+Before a match your character takes the pouch from the belt, sets it on the table, loosens the cord with both hands and spreads the leather flat. Click a die and it takes its place among your six. Once you have chosen, the pouch is tied and goes back to the belt. A match never uses up your collection, and ordinary dice fill any empty places.
+
+**Making a pouch.** Three pieces of leather and two pieces of string. The recipe appears in the book once you have found leather.
+
+| | | |
+|:---:|:---:|:---:|
+| String | — | String |
+| Leather | — | Leather |
+| — | Leather | — |
+
+<details>
+<summary><b>Using the pouch</b></summary>
+
+<br>
+
+**In your hand.** A pouch holds 18 dice.
+
+- **Right-click** opens the collection. Scroll to browse, drag to rotate, hold Shift for the odds of each face, press Esc to close.
+- **Shift + right-click** puts one die from your other hand into the pouch. If that hand is empty, it takes out the die added last.
+- Every pouch keeps its own collection. If it drops when you die, pick it up: the dice are still inside.
+
+**At the table.** The game takes the first pouch with dice in it, looking in your main hand, then the other hand, then the inventory.
+
+- **Left-click** a die to take it into your six, and again to return it.
+- **Right-click** lifts a die for a closer look. Hold the left button and drag to turn it; right-click or Esc puts it back.
+- **Shift** shows the odds, **Enter** confirms your choice, **Esc** returns to the match settings.
+
+</details>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="dice"></a>
+<p align="center"><img src="docs/images/chest.svg" alt="Stencil of a locked chest, a cross from a map and a die" width="280"></p>
+<h2 align="center">Chapter V. Six dice, six roads</h2>
+
+<p align="center"><em>Anyone can play with an honest die. The others you will have to go and find.</em></p>
+
+| | Die | What they say of it | Where to look | Chance per chest |
+|:---:|---|---|---|---:|
+| <img src="docs/images/die-even.png" alt="" width="48"> | **Even** | Fond of order and of pairs. Even numbers are four times as likely | Chest minecart in an abandoned mineshaft | 15% |
+| <img src="docs/images/die-odd.png" alt="" width="48"> | **Odd** | Argues with the first about everything. Odd numbers are four times as likely | Monster room with a spawner | 15% |
+| <img src="docs/images/die-lucky.png" alt="" width="48"> | **Lucky** | Went down with its owner but kept its luck. Ones and sixes are most likely | Treasure chest of a shipwreck | 10% |
+| <img src="docs/images/die-favourable.png" alt="" width="48"> | **Favourable** | Will never show you a two. Favours ones and fives | Buried treasure | 8% |
+| <img src="docs/images/die-pie.png" alt="" width="48"> | **Pie** | Smells of cinnamon and sand. Someone has eaten the five and the six | Desert pyramid | 2% |
+| <img src="docs/images/die-weighted.png" alt="" width="48"> | **Weighted** | There is something inside. Two rolls in three land on one | Ancient city | 0.5% |
+
+The chance is rolled once, when a chest is first filled. Chests that have already been opened will not gain a die.
+
+<details>
+<summary><b>Exact odds of every face</b></summary>
+
+<br>
+
+| Die | <img src="docs/images/die-1.svg" alt="1" width="22"> | <img src="docs/images/die-2.svg" alt="2" width="22"> | <img src="docs/images/die-3.svg" alt="3" width="22"> | <img src="docs/images/die-4.svg" alt="4" width="22"> | <img src="docs/images/die-5.svg" alt="5" width="22"> | <img src="docs/images/die-6.svg" alt="6" width="22"> |
+|---|---:|---:|---:|---:|---:|---:|
+| Ordinary | 16.7% | 16.7% | 16.7% | 16.7% | 16.7% | 16.7% |
+| Even | 6.7% | 26.7% | 6.7% | 26.7% | 6.7% | 26.7% |
+| Odd | 26.7% | 6.7% | 26.7% | 6.7% | 26.7% | 6.7% |
+| Lucky | 27.3% | 4.5% | 9.1% | 13.6% | 18.2% | 27.3% |
+| Favourable | 33.3% | — | 5.6% | 5.6% | 33.3% | 22.2% |
+| Pie | 46.2% | 7.7% | 23.1% | 23.1% | — | — |
+| Weighted | 66.7% | 6.7% | 6.7% | 6.7% | 6.7% | 6.7% |
+
+</details>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="board"></a>
+<p align="center"><img src="docs/images/board.svg" alt="Stencil of a portable board with raised edges, three dice and a cup on it" width="280"></p>
+<h2 align="center">Chapter VI. The travelling board</h2>
+
+<p align="center"><em>The tavern ends where the roof does. The game does not.</em></p>
+
+Lay the board on grass, on a floor, or on four barrels standing together. The rules, the pouch and the opponents are the same; only the view sits lower.
+
+| | | |
+|:---:|:---:|:---:|
+| Green carpet | Green carpet | Green carpet |
+| Planks | Planks | Planks |
+
+- The board covers 2×2 blocks. Each quarter needs a full, flat block beneath it: slabs, chests and gaps will not do.
+- **Shift + right-click** places the board on barrels; without Shift the barrel opens.
+- **Right-click** starts a match. **Shift + right-click** with empty hands takes the board back into your inventory.
+- Take away the support, and the board drops as an item.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="install"></a>
+<h2 align="center">Chapter VII. The road to the tavern</h2>
+
+You need Minecraft 1.21.1 and Java 21. For multiplayer, both the server and every player need the mod.
+
+| Version | What is in it | How to get it |
+|---|---|---|
+| **[0.2.0-beta.1](https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1)**, the latest | Everything on this page | Build it from the tag, as shown below |
+| **[0.1.0](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.1.0)** | Matches against the bot, the pouch, the special dice and the portable board. No matches between two players, onlookers or saved matches | Ready-made files on the release page |
+
+To build the latest version, point `JAVA_HOME` at JDK 21 and run in PowerShell:
+
+```powershell
+git clone --branch v0.2.0-beta.1 https://github.com/Tapacywka/farkle-minecraft.git
+cd farkle-minecraft
+.\gradlew.bat build
+```
+
+Then put the file for your loader in your `mods` folder.
+
+| Loader | File | Also required |
+|---|---|---|
+| **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
+| **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 or newer for 1.21.1 |
+
+In Creative mode the table, board, pouch and dice are in the Functional Blocks tab. You can also use `/give @s farkle:dice_table`, or `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
+
+**Not here yet:** stakes, a limit on waiting for an opponent who left, and a time limit for a move. The tavern in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="backstage"></a>
+<p align="center"><img src="docs/images/tools.svg" alt="Stencil of a crossed hammer and chisel" width="240"></p>
+<h2 align="center">Backstage</h2>
+
+<details>
+<summary><b>Building and testing</b></summary>
+
+<br>
+
+Point `JAVA_HOME` at JDK 21 and run in PowerShell:
+
+```powershell
+.\gradlew.bat build
+```
+
+The finished files appear in `fabric/build/libs` and `neoforge/build/libs`. Install the JAR without the `-sources` or `-javadoc` suffix.
+
+| Command | What it checks |
+|---|---|
+| `.\gradlew.bat :common:test` | Rules, movement of hands and dice, sound |
+| `.\gradlew.bat :fabric:runGametest` | Matches, the pouch, the table and the board on a Minecraft test server |
+
+Shared code is in `common`, loader-specific code in `fabric` and `neoforge`.
+
+</details>
+
+<details>
+<summary><b>How the dice fall</b></summary>
+
+<br>
+
+The server runs the match: `TableMatch` rolls the dice and checks every move. Clients receive the finished steps and the seed of the throw, so the dice fly the same way for everyone at the table.
+
+Before a throw is shown, `DiceMotion` works out the position and rotation of every die for every millisecond. `DieHull` tests rotated dice for overlap with the separating axis theorem, taking their cut corners into account. Colliding dice exchange momentum along the contact normal, vertically as well. The strength of a throw varies within 16% of its base value. An impact may nudge a die that has been set aside; it returns to its place and keeps its value.
+
+The raised edges contain the dice at any height. Towards the end of a throw new bounces are damped so that every die has time to settle on the board. As it slows, a die rocks on an edge and comes to rest on the nearest face. The faces are laid out in advance so that the rolled number ends up on top. Rendering and `TableAudio` share the same clock, so each knock lands with its impact.
+
+</details>
+
+<details>
+<summary><b>Table and board models</b></summary>
+
+<br>
+
+`common/src/main/resources/assets/farkle/models/block/` holds two independent objects. Each is centred on (8, 8) in X and Z, with its bottom at Y = 0. One block is 16 model units.
+
+| File | Size and origin |
+|---|---|
+| `tavern_table.json` | Table, 32×32, tabletop at Y = 14 |
+| `dice_board.json` | Board, 28×28, playing field 25×25 at Y = 2, top of the edges at Y = 3 |
+
+To use another support, align the bottom of the board with its top. If you shrink the board, scale the game coordinates, the dice and the cup as well.
+
+In the world, `blockstates/dice_table.json` combines two models for each quarter of the 2×2 block. The `dice_board_0…3` variants are already raised to table height. The standalone board in `blockstates/dice_board.json` uses `dice_board_ground_0…3`, which lie at Y = 0. The height of the playing field comes from `surface()` in the block class.
+
+`node tools/table.mjs`, run from the project root with Node.js 22 or newer, generates the models and textures of the table and board. A normal build does not need it.
+
+</details>
+
+<details>
+<summary><b>Sound</b></summary>
+
+<br>
+
+The Blocks slider sets the volume. For every event the game picks one of four recordings, and `TableAudio` decides where and when it plays.
+
+The sounds are cut from Freesound field recordings under [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
+
+- shaking, setting down the cup and gathering dice: [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
+- impacts and rolling: [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
+- the creak of leather: [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
+
+The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table`, and the build does not contact Freesound. To process the recordings again, run `node tools/sounds.mjs`; it needs curl and FFmpeg with the libvorbis encoder. The script downloads missing files to `common/build/field`, checks their SHA-256, cuts the fragments and overwrites the OGG files and `sounds.json`.
+
+</details>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<p align="center">
+  <em>The candle has burned halfway down. Six dice lie on the board, and every one of them scored.<br>
+  Enough, or once more?</em>
+</p>
+
+<p align="center">
+  <sub>Created by <b>Tapacywka</b>. Licensed under <a href="LICENSE">CC0 1.0</a>.<br>
+  Pictures were taken in the game, with brightness and colour adjusted. Not affiliated with Mojang or Microsoft.</sub>
+</p>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="russian"></a>
+<details>
+<summary><b>Русская версия</b></summary>
+
+<br>
+
 <p align="center">
   <img src="docs/images/hero.jpg" alt="Фаркл — игра в кости для Minecraft 1.21.1. Двое сидят за столом у очага, между ними стаканчики и брошенные кости." width="100%">
 </p>
@@ -9,19 +365,21 @@
 </p>
 
 <p align="center">
-  <a href="#table">Стол</a> ·
-  <a href="#rules">Правила</a> ·
-  <a href="#rival">Соперник</a> ·
-  <a href="#pouch">Мешочек</a> ·
-  <a href="#dice">Шесть костей</a> ·
-  <a href="#board">Доска в дорогу</a> ·
-  <a href="#install">Установка</a> ·
-  <a href="#backstage">За кулисами</a>
+  <a href="#ru-table">Стол</a> ·
+  <a href="#ru-rules">Правила</a> ·
+  <a href="#ru-rival">Соперник</a> ·
+  <a href="#ru-pouch">Мешочек</a> ·
+  <a href="#ru-dice">Шесть костей</a> ·
+  <a href="#ru-board">Доска в дорогу</a> ·
+  <a href="#ru-install">Установка</a> ·
+  <a href="#ru-backstage">За кулисами</a>
 </p>
+
+<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1"><b>0.2.0-beta.1</b></a></p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="table"></a>
+<a id="ru-table"></a>
 <p align="center"><img src="docs/images/lantern.svg" alt="Трафарет: зажжённый фонарь" width="240"></p>
 <h2 align="center">Глава I. Стол у огня</h2>
 
@@ -43,7 +401,7 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="rules"></a>
+<a id="ru-rules"></a>
 <p align="center"><img src="docs/images/cup.svg" alt="Трафарет: кости вылетают из стаканчика" width="280"></p>
 <h2 align="center">Глава II. Ещё раз или хватит</h2>
 
@@ -88,7 +446,7 @@
 
 <p align="center"><img src="docs/images/duel.svg" alt="Трафарет: двое на табуретах за столом, один бросает кости из стаканчика, над ними фонарь, по краям бочки и свечи" width="100%"></p>
 
-<a id="rival"></a>
+<a id="ru-rival"></a>
 <h2 align="center">Глава III. Тот, кто сидит напротив</h2>
 
 <p align="center">
@@ -119,7 +477,7 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="pouch"></a>
+<a id="ru-pouch"></a>
 <p align="center"><img src="docs/images/pouch.svg" alt="Трафарет: завязанный кожаный мешочек и кость рядом" width="280"></p>
 <h2 align="center">Глава IV. Мешочек на поясе</h2>
 
@@ -167,7 +525,7 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="dice"></a>
+<a id="ru-dice"></a>
 <p align="center"><img src="docs/images/chest.svg" alt="Трафарет: запертый сундук, крестик с карты и кость" width="280"></p>
 <h2 align="center">Глава V. Шесть костей и шесть дорог</h2>
 
@@ -203,7 +561,7 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="board"></a>
+<a id="ru-board"></a>
 <p align="center"><img src="docs/images/board.svg" alt="Трафарет: переносная доска с бортиками, на ней три кости и стаканчик" width="280"></p>
 <h2 align="center">Глава VI. Доска в дорогу</h2>
 
@@ -223,18 +581,30 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="install"></a>
+<a id="ru-install"></a>
 <h2 align="center">Глава VII. Дорога в таверну</h2>
 
-Понадобятся Minecraft 1.21.1 и Java 21. Скачайте со [страницы релиза 0.1.0](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.1.0) один файл для своего загрузчика и положите его в папку `mods`. Для сетевой игры мод нужен и серверу, и каждому игроку.
+Понадобятся Minecraft 1.21.1 и Java 21. Для сетевой игры мод нужен и серверу, и каждому игроку.
+
+| Версия | Что в ней есть | Как получить |
+|---|---|---|
+| **[0.2.0-beta.1](https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1)**, самая новая | Всё, что описано на этой странице | Собрать по тегу, как показано ниже |
+| **[0.1.0](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.1.0)** | Партия с ботом, мешочек, особые кости и переносная доска. Без игры вдвоём, зрителей и сохранения партии | Готовые файлы на странице релиза |
+
+Чтобы собрать самую новую версию, укажите JDK 21 в `JAVA_HOME` и выполните в PowerShell:
+
+```powershell
+git clone --branch v0.2.0-beta.1 https://github.com/Tapacywka/farkle-minecraft.git
+cd farkle-minecraft
+.\gradlew.bat build
+```
+
+Затем положите файл для своего загрузчика в папку `mods`.
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | `farkle-fabric-1.21.1-0.1.0.jar` | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
-| **NeoForge** | `farkle-neoforge-1.21.1-0.1.0.jar` | NeoForge 21.1.80 или новее для 1.21.1 |
-
-> [!IMPORTANT]
-> Релиз 0.1.0 старше этой страницы. В нём есть партия с ботом, мешочек, особые кости и переносная доска. Игра вдвоём, зрители, табуреты, раскрывающийся мешочек и партия, которая сохраняется вместе со столом, пока есть только в исходном коде. Чтобы попробовать их сейчас, [соберите мод сами](#backstage).
+| **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
+| **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 или новее для 1.21.1 |
 
 В творческом режиме стол, доска, мешочек и кости лежат во вкладке функциональных блоков. Команды для выдачи: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
@@ -242,7 +612,7 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="backstage"></a>
+<a id="ru-backstage"></a>
 <p align="center"><img src="docs/images/tools.svg" alt="Трафарет: скрещённые молоток и стамеска" width="240"></p>
 <h2 align="center">За кулисами</h2>
 
@@ -329,3 +699,5 @@
   <sub>Автор — <b>Tapacywka</b>. Лицензия — <a href="LICENSE">CC0 1.0</a>.<br>
   Кадры сняты в игре, яркость и цвет подправлены. Мод не связан с Mojang и Microsoft.</sub>
 </p>
+
+</details>
