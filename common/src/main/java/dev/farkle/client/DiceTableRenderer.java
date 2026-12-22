@@ -42,6 +42,10 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         // The level renderer puts the view rotation in the model-view matrix; the pose only holds the block offset.
         Matrix4f toClip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
         long now = session.frameTime();
+        if (session.selection != null) {
+            session.selection.render(session, now, toClip, pose, buffers, topLight);
+            return;
+        }
         for (int i = 0; i < 6; i++) {
             FarkleSession.Die die = session.dice[i];
             if (!session.isVisible(i, now)) {
@@ -62,7 +66,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             project(toClip, pose, die);
             pose.mulPose(session.rotation(i, now));
             pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-            TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)), topLight, overlay);
+            die(session.game.kind(i), pose, buffers, topLight);
             pose.popPose();
         }
         Matrix4f cup = session.cup(now);
@@ -77,9 +81,8 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
     }
 
     // Cup and forearm are posed in table space (see CupThrow): origin at the middle of the table top.
-    private static void renderHands(FarkleSession session, Matrix4f cup, Matrix4f left, Matrix4f arm,
+    static void renderHands(FarkleSession session, Matrix4f cup, Matrix4f left, Matrix4f arm,
                                     PoseStack pose, MultiBufferSource buffers, int light) {
-        Minecraft mc = Minecraft.getInstance();
         if (cup != null) {
             Vector3f center = cup.getTranslation(new Vector3f());
             if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light);
@@ -89,6 +92,55 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         pose.translate(top.x, top.y, top.z);
         pose.mulPose(session.tableRotation());
 
+        arms(left, arm, pose, buffers, light);
+        if (cup != null) {
+            pose.pushPose();
+            pose.mulPose(cup);
+            for (int i = 0; i < session.dice.length; i++) {
+                Matrix4f inside = session.insideCup(i, session.frameTime());
+                if (inside == null) break;
+                pose.pushPose();
+                pose.mulPose(inside);
+                pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
+                die(session.game.kind(session.loadedIndex(i)), pose, buffers, light);
+                pose.popPose();
+            }
+            pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
+            TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    static void bag(PoseStack pose, MultiBufferSource buffers, int light) {
+        bag(pose, buffers, light, OverlayTexture.NO_OVERLAY);
+    }
+
+    public static void bag(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        TableMeshes.BAG.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/entity/pouch_leather.png"))), light, overlay);
+    }
+
+    static void tray(PoseStack pose, MultiBufferSource buffers, int light) {
+        TableMeshes.TRAY.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/entity/dice_tray.png"))),light,OverlayTexture.NO_OVERLAY);
+    }
+
+    static ResourceLocation dieTexture(dev.farkle.game.DieKind kind) {
+        return kind == dev.farkle.game.DieKind.ORDINARY ? DIE_TEXTURE
+                : FarkleMod.id("textures/entity/" + kind.id() + ".png");
+    }
+
+    static void die(dev.farkle.game.DieKind kind, PoseStack pose, MultiBufferSource buffers, int light) {
+        die(kind, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+    }
+
+    public static void die(dev.farkle.game.DieKind kind, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(dieTexture(kind))), light, overlay);
+    }
+
+    static void arms(Matrix4f left, Matrix4f arm, PoseStack pose, MultiBufferSource buffers, int light) {
+        Minecraft mc = Minecraft.getInstance();
         boolean slim = mc.player.getSkin().model() == PlayerSkin.Model.SLIM;
         if (left != null) {
             pose.pushPose();
@@ -102,28 +154,9 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             ((PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).renderRightHand(pose, buffers, light, mc.player);
             pose.popPose();
         }
-
-        if (cup != null) {
-            pose.pushPose();
-            pose.mulPose(cup);
-            for (int i = 0; i < session.dice.length; i++) {
-                Matrix4f inside = session.insideCup(i, session.frameTime());
-                if (inside == null) break;
-                pose.pushPose();
-                pose.mulPose(inside);
-                pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-                TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(DIE_TEXTURE)),
-                        light, OverlayTexture.NO_OVERLAY);
-                pose.popPose();
-            }
-            pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-            TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        }
-        pose.popPose();
     }
 
-    private static void project(Matrix4f toClip, PoseStack pose, FarkleSession.Die die) {
+    static void project(Matrix4f toClip, PoseStack pose, FarkleSession.Die die) {
         Vector4f clip = toClip.transform(pose.last().pose().transform(new Vector4f(0, 0, 0, 1)));
         if (clip.w <= 0.01f) {
             die.screenR = 0;
@@ -136,15 +169,19 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         die.screenR = Math.max(6, FarkleSession.DIE * RenderSystem.getProjectionMatrix().m11() / clip.w * 0.5f * window.getGuiScaledHeight());
     }
 
-    private static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light) {
-        float height = Math.max(0, (float)p.y - 1 - size/2);
+    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light) {
+        shadow(pose,buffers,p,size,light,1);
+    }
+
+    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light, float floor) {
+        float height = Math.max(0, (float)p.y - floor - size/2);
         int alpha = Math.round(245 * Math.max(0, 1 - height * 2.4f));
         if (alpha == 0) return;
         float r = size * 0.96f + height * 0.12f;
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(SHADOW));
         for (int i=0; i<4; i++) {
             int u = i/2, v = (i ^ u) & 1;
-            out.addVertex(pose.last(), (float)p.x + (2*u-1)*r, 1.002f, (float)p.z + (2*v-1)*r)
+            out.addVertex(pose.last(), (float)p.x + (2*u-1)*r, floor+.002f, (float)p.z + (2*v-1)*r)
                     .setColor(255,255,255,alpha).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(light).setNormal(pose.last(),0,1,0);
         }

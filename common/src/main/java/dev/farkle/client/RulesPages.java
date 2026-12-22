@@ -151,7 +151,12 @@ final class RulesPages {
     }
 
     static void die(GuiGraphics g, int x, int y, int face, int size) {
-        g.blit(DIE, x, y, size, size, (face - 1) * 16, 0, 16, 16, 96, 16);
+        die(g, DIE, x, y, face, size);
+    }
+
+    static void die(GuiGraphics g, ResourceLocation texture, int x, int y, int face, int size) {
+        int side = 32;
+        g.blit(texture, x, y, size, size, (face - 1) * side, 0, side, side, 6 * side, side);
     }
 
     private static Component italic(String key) {

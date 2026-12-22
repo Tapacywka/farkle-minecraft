@@ -24,6 +24,10 @@ public final class FarkleClient {
     private FarkleClient() {
     }
 
+    public static void inspectPouch(net.minecraft.world.InteractionHand hand) {
+        Minecraft.getInstance().setScreen(new PouchScreen(hand));
+    }
+
     public static void open(BlockPos table) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity)) {

@@ -17,6 +17,9 @@ public final class FarkleMod {
 
     public static Block DICE_TABLE;
     public static Item DICE_TABLE_ITEM;
+    public static Item POUCH;
+    public static final java.util.Map<dev.farkle.game.DieKind, Item> DICE =
+            new java.util.EnumMap<>(dev.farkle.game.DieKind.class);
     public static BlockEntityType<DiceTableBlockEntity> DICE_TABLE_ENTITY;
 
     private FarkleMod() {
@@ -35,6 +38,14 @@ public final class FarkleMod {
     public static void registerItems(BiConsumer<ResourceLocation, Item> registry) {
         DICE_TABLE_ITEM = new BlockItem(DICE_TABLE, new Item.Properties());
         registry.accept(id("dice_table"), DICE_TABLE_ITEM);
+        POUCH = new DicePouch();
+        registry.accept(id("dice_pouch"), POUCH);
+        for (var kind : dev.farkle.game.DieKind.values()) {
+            if (kind == dev.farkle.game.DieKind.ORDINARY) continue;
+            Item die = new Item(new Item.Properties());
+            DICE.put(kind, die);
+            registry.accept(id(kind.id()), die);
+        }
     }
 
     public static void registerBlockEntities(BiConsumer<ResourceLocation, BlockEntityType<?>> registry) {

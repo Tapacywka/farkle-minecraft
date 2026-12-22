@@ -85,8 +85,18 @@ public class FarkleScreen extends Screen {
         menu = new MatchMenu(session.game.settings);
     }
 
+    private boolean pendingPouch;
+
     private void startMatch() {
         if (!session.configuring) return;
+        var collection = dev.farkle.DicePouch.atTable(minecraft.player);
+        if (!collection.isEmpty()) {
+            if (!rulesSeen) {
+                pendingPouch = true;
+                showRules();
+            } else session.selection = new PouchSelection(session, collection);
+            return;
+        }
         session.newGame(menu.settings());
         hints = List.of();
         if (!rulesSeen) showRules();
@@ -156,6 +166,16 @@ public class FarkleScreen extends Screen {
             onClose();
             return;
         }
+        if (pendingPouch && rulesPage == 0) {
+            pendingPouch = false;
+            startMatch();
+        }
+        if (session.selection != null && session.selection.done(session.frameTime())) {
+            if (session.selection.collection.equals(dev.farkle.DicePouch.atTable(minecraft.player))) {
+                session.beginKit(menu.settings(), session.selection);
+            } else session.selection = null;
+            return;
+        }
         // The game waits while the help is open; a throw already in the air still lands.
         if (rulesPage == 0 || session.isThrowing()) {
             session.tick();
@@ -204,6 +224,10 @@ public class FarkleScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         session.audio.playDue(session.frameTime(), session.table);
+        if (session.selection != null) {
+            session.selection.hud(graphics, font, width, height, mouseX, mouseY, hasShiftDown(), session.frameTime());
+            return;
+        }
         if (session.configuring && rulesPage == 0) {
             session.hovered = -1;
             hints = List.of();
@@ -435,6 +459,10 @@ public class FarkleScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (session.selection != null) {
+            session.selection.click(session, mouseX, mouseY, button);
+            return true;
+        }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
         }
@@ -462,6 +490,12 @@ public class FarkleScreen extends Screen {
         return false;
     }
 
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if (session.selection == null) return super.mouseDragged(x,y,button,dx,dy);
+        session.selection.drag(dx,dy);
+        return true;
+    }
+
     private boolean menuAction(MatchMenu.Action action) {
         switch (action) {
             case START -> startMatch();
@@ -474,6 +508,10 @@ public class FarkleScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (session.selection != null) {
+            session.selection.key(session, keyCode);
+            return true;
+        }
         if (session.configuring && rulesPage == 0) return menuAction(menu.key(keyCode));
         if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
             turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);

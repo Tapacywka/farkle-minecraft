@@ -27,7 +27,7 @@ public final class FarkleSession {
     static final float PICK_PITCH = 70;
     static final Vector3f PICK_EYE = new Vector3f(0, 1.48f, 0.69f);
     /** Rotation that puts face n (index n-1) on top of a die model whose faces are +Y=1, +Z=2, +X=3, -X=4, -Z=5, -Y=6. */
-    private static final Quaternionf[] FACE_UP = {
+    static final Quaternionf[] FACE_UP = {
             new Quaternionf(),
             new Quaternionf().rotationX(-Mth.HALF_PI),
             new Quaternionf().rotationZ(Mth.HALF_PI),
@@ -70,6 +70,37 @@ public final class FarkleSession {
     final BlockPos table;
     FarkleGame game;
     boolean configuring = true;
+    PouchSelection selection;
+
+    int loadedIndex(int slot) {
+        return gather == null ? slot : gather.die(slot);
+    }
+
+    void beginKit(MatchSettings settings, PouchSelection draft) {
+        selection = null;
+        reset(new FarkleGame(random, settings, draft.kit()));
+        long now = Util.getMillis();
+        leaning = true;
+        leanStart = now - LEAN_MS;
+        leanFrom = 1;
+        Vector3f[] sources = new Vector3f[6];
+        for (int i = 0; i < 6; i++) {
+            sources[i] = PouchSelection.row(i);
+            game.dice[i] = draft.face(i);
+            dice[i].duration = 0;
+            dice[i].rollStart = now;
+            dice[i].yaw = 0;
+            dice[i].rest = fromTable(sources[i]);
+        }
+        gather = new DiceGather(now, sources);
+        setAsideUntil = now + gather.withdraw;
+        throwStart = now + gather.duration;
+        released = false;
+        load = new CupLoad(6, true);
+        audio.gather(now + gather.contact(gather.first()), fromTable(sources[gather.first()]), 6);
+        audio.load(gather, this::fromTable);
+        audio.throwCup(throwStart, 6, this::fromTable);
+    }
     final Die[] dice = new Die[6];
     int hovered = -1;
 
@@ -109,7 +140,11 @@ public final class FarkleSession {
     }
 
     void newGame(MatchSettings settings) {
-        game = new FarkleGame(random, settings);
+        reset(new FarkleGame(random, settings));
+    }
+
+    private void reset(FarkleGame next) {
+        game = next;
         configuring = false;
         wait = 15; // let the camera settle before the first throw
         throwStart = -1;
@@ -134,6 +169,7 @@ public final class FarkleSession {
     }
 
     void hide() {
+        selection = null;
         audio.clear();
         showing = false;
         hiddenAt = Util.getMillis();
@@ -187,6 +223,7 @@ public final class FarkleSession {
     // Lean over the table once the dice have settled and there is something to choose from;
     // stay there while picked dice are being set aside.
     private boolean leanTarget(long now) {
+        if (selection != null) return true;
         if (now < setAsideUntil) {
             return leaning;
         }

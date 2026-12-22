@@ -74,6 +74,10 @@ final class TableAudio {
         }
     }
 
+    void drawstring(long time, Vec3 point) {
+        add(time, "leather", point, .19f);
+    }
+
     void touch(long time, Vec3 point, boolean selecting) {
         add(time, "slide", point, selecting ? 0.28f : 0.20f);
     }

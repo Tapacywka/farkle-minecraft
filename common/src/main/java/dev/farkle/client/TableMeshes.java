@@ -76,6 +76,105 @@ final class TableMeshes {
 
     static final TableMeshes CUP = cup();
 
+    private static final float[] BAG_RADIUS={.32f,.47f,.515f,.467f,.357f,.302f,.301f,.355f,.304f,.273f,.411f,0};
+    private static final float[] BAG_HEIGHT={-.5f,-.383f,-.18f,.035f,.154f,.208f,.255f,.417f,.417f,.205f,-.19f,-.414f};
+    private static final float[] BAG_FOLD={.003f,.009f,.009f,.02f,.029f,.006f,.006f,.025f,.021f,.004f,.008f,0};
+    static final TableMeshes BAG = bag();
+    static final TableMeshes TRAY = tray();
+
+    // The hem alternates raised pleats and recessed folds. The bag retains
+    // this shape when tipped over the tray or held for inspection.
+    private static Vector3f fold(int i, int k) {
+        float angle = (i & 15) * (float)Math.PI / 8;
+        float pleat = (i & 1)==0 ? 1 : -1;
+        float r = BAG_RADIUS[k] + pleat * BAG_FOLD[k];
+        float y = BAG_HEIGHT[k] + (k==7 || k==8 ? .009f*pleat+.018f*(float)Math.sin(angle*3)+.011f*(float)Math.cos(angle*5) : 0);
+        return new Vector3f((float)Math.cos(angle)*r,y,(float)Math.sin(angle)*r*.94f);
+    }
+
+    private static TableMeshes bag() {
+        TableMeshes mesh = new TableMeshes();
+        float[] v = {24,21,17,11,8,7,3,1,0,26,29,31};
+        for (int i=0;i<16;i++) {
+            for (int k=0;k<BAG_RADIUS.length-1;k++) {
+                Vector3f n=fold(i,k);
+                if (k>=8) n.negate();
+                if (k==7) n.set(0,1,0);
+                int color=k==5?0xff57301a : k>=8?0xff996f54 : -1;
+                mesh.quad(fold(i,k),fold(i+1,k),fold(i+1,k+1),fold(i,k+1),n,
+                        i/16f,k>=8?.76f:v[k+1]/32,(i+1)/16f,k>=8?.98f:v[k]/32,color);
+            }
+            Vector3f bottom = new Vector3f(0,-.5f,0);
+            mesh.quad(fold(i,0),fold(i+1,0),bottom,bottom,new Vector3f(0,-1,0),0,.46f,.2f,.7f,-1);
+            // Twisted cord around the neck.
+            mesh.quad(fold(i,5).mul(1.09f,1,1.09f),fold(i+1,5).mul(1.09f,1,1.09f),
+                    fold(i+1,6).mul(1.09f,1,1.09f),fold(i,6).mul(1.09f,1,1.09f),
+                    fold(i,5),0,.13f,.19f,.18f,-1);
+        }
+        // Knot, two loose tails and their dark leather tips.
+        mesh.knot(0,.224f,.34f,.116f,.098f,.12f,0xffedce91);
+        mesh.knot(0,.221f,.41f,.062f,.068f,.036f,0xffc69463);
+        for (int side : new int[]{-1,1}) {
+            mesh.knot(side*.05f,.175f,.381f,.045f,.096f,.055f,-1);
+            mesh.knot(side*.077f,.105f,.435f,.045f,.095f,.071f,-1);
+            mesh.knot(side*.09f,.036f,.49f,.043f,.088f,.061f,-1);
+            mesh.knot(side*.09f,-.044f,.53f,.04f,.092f,.04f,-1);
+            float len=side<0?.075f:.162f;
+            mesh.knot(side*.09f,-.083f-len/2,.53f,.04f,len,.04f,-1);
+            mesh.knot(side*.09f,-.105f-len,.53f,.061f,.063f,.06f,0xff885335);
+        }
+        return mesh;
+    }
+
+    private void knot(float x,float y,float z,float w,float h,float d,int tint) {
+        box(x,y,z,w,h,d,0,.13f,.09f,.18f,tint);
+    }
+
+    private void box(float x,float y,float z,float w,float h,float d,
+                     float u,float v,float u1,float v1,int tint) {
+        for(int axis=0;axis<3;axis++) for(int sign : new int[]{-1,1}) {
+            Vector3f[] c=new Vector3f[4];
+            for(int j=0;j<4;j++) c[j]=point(axis,sign,j==0||j==3?-.5f:.5f,j<2?-.5f:.5f)
+                    .mul(w,h,d).add(x,y,z);
+            quad(c[0],c[1],c[2],c[3],new Vector3f().setComponent(axis,sign),u,v,u1,v1,tint);
+        }
+    }
+
+    // A single continuous lining with a raised, bevelled rim. The top UVs
+    // use one atlas rectangle so the bindings meet exactly at the corners.
+    private static TableMeshes tray() {
+        var mesh = new TableMeshes();
+        float[] inset = {0,0,1,3,4};
+        float[] height = {.003f,.072f,.086f,.086f,TrayMotion.FLOOR};
+        for (int i=0;i<4;i++) {
+            for (int k=0;k<4;k++) {
+                var a=corner(i,inset[k],height[k]);
+                var b=corner(i+1,inset[k],height[k]);
+                var c=corner(i+1,inset[k+1],height[k+1]);
+                var d=corner(i,inset[k+1],height[k+1]);
+                if (k==0) mesh.quad(a,b,c,d,new Vector3f(a).add(b),.12f,0,.87f,.042f,0xffbc976f);
+                else mesh.trayFace(a,b,c,d);
+            }
+        }
+        mesh.trayFace(corner(0,4,TrayMotion.FLOOR),corner(1,4,TrayMotion.FLOOR),
+                corner(2,4,TrayMotion.FLOOR),corner(3,4,TrayMotion.FLOOR));
+        mesh.quad(corner(0,0,.003f),corner(1,0,.003f),corner(2,0,.003f),corner(3,0,.003f),
+                new Vector3f(0,-1,0),0,0,1,.04f,-1);
+        return mesh;
+    }
+
+    private static Vector3f corner(int i,float inset,float y) {
+        return new Vector3f(((i+1)&2)==0?-1:1,0,(i&2)==0?-1:1)
+                .mul((40-inset)/64,1,(24-inset)/64).add(0,y,0);
+    }
+
+    private void trayFace(Vector3f a,Vector3f b,Vector3f c,Vector3f d) {
+        var normal=new Vector3f(d).sub(a).cross(new Vector3f(b).sub(a)).normalize();
+        for (var p : new Vector3f[]{a,d,c,b}) {
+            vertices.add(new Vertex(p,normal,.5f+p.x*.8f,.5f+p.z*4/3,-1));
+        }
+    }
+
     private static TableMeshes cup() {
         TableMeshes mesh = new TableMeshes();
         for (int i=0;i<CUP_SIDES;i++) {

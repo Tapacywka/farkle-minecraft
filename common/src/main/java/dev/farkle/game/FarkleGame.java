@@ -24,6 +24,11 @@ public final class FarkleGame {
     public Phase phase = Phase.START;
 
     private final Random random;
+    private final DieKind[] kit = new DieKind[6];
+
+    public DieKind kind(int index) {
+        return current == HUMAN ? kit[index] : DieKind.ORDINARY;
+    }
     public final MatchSettings settings;
     private BotStrategy strategy;
 
@@ -32,6 +37,13 @@ public final class FarkleGame {
     }
 
     public FarkleGame(Random random, MatchSettings settings) {
+        this(random, settings, java.util.List.of());
+    }
+
+    public FarkleGame(Random random, MatchSettings settings, java.util.List<DieKind> selectedDice) {
+        if (selectedDice.size() > 6) throw new IllegalArgumentException("Only six dice fit");
+        java.util.Arrays.fill(kit, DieKind.ORDINARY);
+        for (int i = 0; i < selectedDice.size(); i++) kit[i] = selectedDice.get(i);
         this.random = random;
         this.settings = settings;
     }
@@ -88,7 +100,7 @@ public final class FarkleGame {
         }
         for (int i = 0; i < 6; i++) {
             if (!kept[i]) {
-                dice[i] = 1 + random.nextInt(6);
+                dice[i] = kind(i).roll(random);
             }
         }
         phase = FarkleRules.hasScoring(FarkleRules.pick(dice, freeMask())) ? Phase.CHOOSING : Phase.FARKLE;

@@ -112,7 +112,8 @@ final class MatchMenu {
         g.drawCenteredString(font, text(LEVELS[choice[1]].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 156, FarkleScreen.TEXT);
         g.drawCenteredString(font, text(STYLES[choice[2]].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 168, 0xFFD4C19E);
         button(g, font, text("help"), 2, 183, 74, 0, inside(x, y, 2, 183, 74));
-        button(g, font, text("start"), 80, 183, 140, 0xFF325A3C, inside(x, y, 80, 183, 140));
+        boolean hasDice = !dev.farkle.DicePouch.atTable(net.minecraft.client.Minecraft.getInstance().player).isEmpty();
+        button(g, font, hasDice ? Component.translatable("farkle.pouch.open") : text("start"), 80, 183, 140, 0xFF325A3C, inside(x, y, 80, 183, 140));
         button(g, font, text("leave"), 224, 183, 74, 0, inside(x, y, 224, 183, 74));
         g.drawCenteredString(font, text("controls"), 150, 210, 0xFFC1B49D);
         g.pose().popPose();

@@ -1,0 +1,6 @@
+{
+  "parent": "farkle:item/collectible_die",
+  "textures": {
+    "particle": "farkle:item/lucky_die_icon"
+  }
+}
