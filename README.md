@@ -6,8 +6,8 @@
 
 Понадобится Java 21. Положите в папку `mods` один файл для своего загрузчика.
 
-* **Fabric** — `farkle-fabric-1.21.1-1.0.0.jar`, Fabric Loader 0.16.9 или новее и Fabric API для 1.21.1.
-* **NeoForge** — `farkle-neoforge-1.21.1-1.0.0.jar` и NeoForge 21.1.80 или новее для 1.21.1.
+* **Fabric** — `farkle-fabric-1.21.1-0.1.0.jar`, Fabric Loader 0.16.9 или новее и Fabric API для 1.21.1.
+* **NeoForge** — `farkle-neoforge-1.21.1-0.1.0.jar` и NeoForge 21.1.80 или новее для 1.21.1.
 
 ## Мешочек и коллекционные кости
 
