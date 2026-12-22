@@ -36,7 +36,7 @@ public class DiceTableBlock extends BaseEntityBlock {
     public static final IntegerProperty CORNER = IntegerProperty.create("corner", 0, 3);
     private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3)};
 
-    private static VoxelShape part(int corner, double x, double y, double z, double w, double h, double d) {
+    static VoxelShape part(int corner, double x, double y, double z, double w, double h, double d) {
         if ((corner & 1) != 0) x = 16 - x - w;
         if ((corner & 2) != 0) z = 16 - z - d;
         return box(x, y, z, x + w, y + h, z + d);
@@ -68,6 +68,11 @@ public class DiceTableBlock extends BaseEntityBlock {
         return Shapes.block();
     }
 
+    /** Height of the playing field above the bottom of the block. */
+    public double surface() {
+        return 1;
+    }
+
     public DiceTableBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(CORNER, 0));
@@ -97,7 +102,8 @@ public class DiceTableBlock extends BaseEntityBlock {
         BlockPos[] parts = {pos, pos.relative(forward), pos.relative(right), pos.relative(forward).relative(right)};
         int minX = pos.getX(), minZ = pos.getZ();
         for (BlockPos part : parts) {
-            if (!context.getLevel().getBlockState(part).canBeReplaced(context) || !context.getLevel().getWorldBorder().isWithinBounds(part)) {
+            if (!context.getLevel().getBlockState(part).canBeReplaced(context) || !context.getLevel().getWorldBorder().isWithinBounds(part)
+                    || !defaultBlockState().canSurvive(context.getLevel(), part)) {
                 return null;
             }
             minX = Math.min(minX, part.getX());
@@ -138,8 +144,9 @@ public class DiceTableBlock extends BaseEntityBlock {
     // Only the origin drops the item: breaking another part in survival breaks the origin properly first.
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && !player.isCreative() && state.getValue(CORNER) != 0) {
-            level.destroyBlock(origin(pos, state), true, player);
+        if (!level.isClientSide && state.getValue(CORNER) != 0) {
+            if (player.isCreative()) level.removeBlock(origin(pos, state), false); // no drop
+            else level.destroyBlock(origin(pos, state), true, player);
         }
         return super.playerWillDestroy(level, pos, state, player);
     }

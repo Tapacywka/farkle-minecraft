@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
 import java.lang.ref.WeakReference;
 import net.minecraft.Util;
@@ -30,11 +31,12 @@ public final class FarkleClient {
 
     public static void open(BlockPos table) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity)) {
+        if (mc.level == null || !(mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity)
+                || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) {
             return;
         }
         if (owner.get() != entity) {
-            session = new FarkleSession(table.immutable());
+            session = new FarkleSession(table.immutable(), block.surface());
             owner = new WeakReference<>(entity);
         }
         mc.setScreen(new FarkleScreen(session));

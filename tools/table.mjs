@@ -137,7 +137,7 @@ function mountedOnTable(board) {
     return {...e,faces};
   });
 }
-const multipart=[], tableAll=[], boardAll=[];
+const multipart=[], variants={}, tableAll=[], boardAll=[];
 for(let i=0;i<4;i++) {
   const {table,board,ox,oz}=quarter(i);
   const offset=parts=>translate(parts,ox-8,0,oz-8);
@@ -148,8 +148,11 @@ for(let i=0;i<4;i++) {
     save(modelDir+name+'_'+i+'.json',parts,textures);
     multipart.push({when:{corner:String(i)},apply:{model:'farkle:block/'+name+'_'+i}});
   }
+  save(modelDir+"dice_board_ground_"+i+".json",board,boardTextures);
+  variants["corner="+i]={model:"farkle:block/dice_board_ground_"+i};
 }
 writeFileSync(base+'blockstates/dice_table.json',JSON.stringify({multipart},null,2)+'\n');
+writeFileSync(base+"blockstates/dice_board.json",JSON.stringify({variants},null,2)+"\n");
 assert.equal(Math.max(...tableAll.map(e=>e.to[1])),tableHeight);
 assert.equal(Math.min(...boardAll.map(e=>e.from[1])),0);
 const all=[...tableAll,...mountedOnTable(boardAll)];
@@ -162,3 +165,4 @@ for (const [i,a] of all.entries()) {
 save(modelDir+'dice_board.json',boardAll,boardTextures);
 save(modelDir+'tavern_table.json',tableAll,tableTextures);
 save(itemPath,all,{...tableTextures,field:boardTextures.field},display);
+save(base+"models/item/dice_board.json",boardAll,boardTextures,display);

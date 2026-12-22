@@ -2,6 +2,13 @@ plugins {
     id 'multiloader-loader'
     id 'fabric-loom'
 }
+sourceSets {
+    gametest {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.layered {
@@ -32,6 +39,14 @@ loom {
             setConfigName('Fabric Server')
             ideConfigGenerated(true)
             runDir('runs/server')
+        }
+        // Headless server tests: gradlew :fabric:runGametest
+        gametest {
+            server()
+            setConfigName('Fabric Game Tests')
+            source sourceSets.gametest
+            vmArg '-Dfabric-api.gametest'
+            runDir('build/gametest')
         }
     }
 }

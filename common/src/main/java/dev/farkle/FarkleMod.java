@@ -1,5 +1,6 @@
 package dev.farkle;
 
+import dev.farkle.block.DiceBoardBlock;
 import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 
 import java.util.function.BiConsumer;
 
@@ -17,6 +19,8 @@ public final class FarkleMod {
 
     public static Block DICE_TABLE;
     public static Item DICE_TABLE_ITEM;
+    public static Block DICE_BOARD;
+    public static Item DICE_BOARD_ITEM;
     public static Item POUCH;
     public static final java.util.Map<dev.farkle.game.DieKind, Item> DICE =
             new java.util.EnumMap<>(dev.farkle.game.DieKind.class);
@@ -33,11 +37,16 @@ public final class FarkleMod {
     public static void registerBlocks(BiConsumer<ResourceLocation, Block> registry) {
         DICE_TABLE = new DiceTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion());
         registry.accept(id("dice_table"), DICE_TABLE);
+        DICE_BOARD = new DiceBoardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion()
+                .strength(0.6f).pushReaction(PushReaction.DESTROY));
+        registry.accept(id("dice_board"), DICE_BOARD);
     }
 
     public static void registerItems(BiConsumer<ResourceLocation, Item> registry) {
         DICE_TABLE_ITEM = new BlockItem(DICE_TABLE, new Item.Properties());
         registry.accept(id("dice_table"), DICE_TABLE_ITEM);
+        DICE_BOARD_ITEM = new BlockItem(DICE_BOARD, new Item.Properties());
+        registry.accept(id("dice_board"), DICE_BOARD_ITEM);
         POUCH = new DicePouch();
         registry.accept(id("dice_pouch"), POUCH);
         for (var kind : dev.farkle.game.DieKind.values()) {
@@ -49,7 +58,7 @@ public final class FarkleMod {
     }
 
     public static void registerBlockEntities(BiConsumer<ResourceLocation, BlockEntityType<?>> registry) {
-        DICE_TABLE_ENTITY = BlockEntityType.Builder.of(DiceTableBlockEntity::new, DICE_TABLE).build(null);
+        DICE_TABLE_ENTITY = BlockEntityType.Builder.of(DiceTableBlockEntity::new, DICE_TABLE, DICE_BOARD).build(null);
         registry.accept(id("dice_table"), DICE_TABLE_ENTITY);
     }
 }

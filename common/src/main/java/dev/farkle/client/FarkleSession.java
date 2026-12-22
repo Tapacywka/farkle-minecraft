@@ -106,7 +106,7 @@ public final class FarkleSession {
 
     private final Random random = new Random();
     private final Random motionRandom = new Random();
-    private final Vec3 center = new Vec3(1.0, 1.0, 1.0); // top centre of the 2x2 table, relative to its origin block
+    private final Vec3 center;                           // middle of the playing field, relative to the origin block
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
     private Vec3 right = new Vec3(-1, 0, 0);
     private int wait;
@@ -130,8 +130,9 @@ public final class FarkleSession {
     private CupLoad load;
     private long withdrawAt = Long.MIN_VALUE / 2;
 
-    FarkleSession(BlockPos table) {
+    FarkleSession(BlockPos table, double surface) {
         this.table = table;
+        center = new Vec3(1, surface, 1);
         for (int i = 0; i < 6; i++) {
             dice[i] = new Die();
         }
@@ -388,6 +389,10 @@ public final class FarkleSession {
     Vec3 fromTable(Vector3f p) {
         Vector3f w = tableRotation().transform(new Vector3f(p));
         return center.add(w.x, w.y, w.z);
+    }
+
+    float surface() {
+        return (float) center.y;
     }
 
     /** Turns table space (x right, +z towards the player) into the world. */

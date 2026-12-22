@@ -38,7 +38,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             return;
         }
 
-        int topLight = LevelRenderer.getLightColor(table.getLevel(), table.getBlockPos().above());
+        int topLight = LevelRenderer.getLightColor(table.getLevel(), session.surface() < 1 ? table.getBlockPos() : table.getBlockPos().above());
         // The level renderer puts the view rotation in the model-view matrix; the pose only holds the block offset.
         Matrix4f toClip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
         long now = session.frameTime();
@@ -54,7 +54,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             }
             Vec3 p = session.position(i, now);
             pose.pushPose();
-            shadow(pose, buffers, p, FarkleSession.DIE, topLight);
+            shadow(pose, buffers, p, FarkleSession.DIE, topLight, session.surface());
             if (session.game.selected[i]) {
                 Vector4f rest = toClip.transform(pose.last().pose().transform(new Vector4f(
                         (float)die.rest.x, (float)die.rest.y, (float)die.rest.z, 1)));
@@ -85,7 +85,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
                                     PoseStack pose, MultiBufferSource buffers, int light) {
         if (cup != null) {
             Vector3f center = cup.getTranslation(new Vector3f());
-            if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light);
+            if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light, session.surface());
         }
         Vec3 top = session.fromTable(new Vector3f());
         pose.pushPose();
@@ -167,10 +167,6 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         die.screenY = (0.5f - clip.y / clip.w * 0.5f) * window.getGuiScaledHeight();
         // m11 = 1 / tan(fov / 2): converts the die size at this depth to screen height
         die.screenR = Math.max(6, FarkleSession.DIE * RenderSystem.getProjectionMatrix().m11() / clip.w * 0.5f * window.getGuiScaledHeight());
-    }
-
-    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light) {
-        shadow(pose,buffers,p,size,light,1);
     }
 
     static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light, float floor) {

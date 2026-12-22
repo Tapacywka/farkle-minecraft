@@ -64,7 +64,7 @@ class CupThrowTest {
 
     @Test
     void settledDiceShowTheScoredNumberAtEveryYaw() {
-        FarkleSession session = new FarkleSession(null);
+        FarkleSession session = new FarkleSession(null, 1);
         Vector3f[] normals = {
                 new Vector3f(0,1,0), new Vector3f(0,0,1), new Vector3f(1,0,0),
                 new Vector3f(-1,0,0), new Vector3f(0,0,-1), new Vector3f(0,-1,0)

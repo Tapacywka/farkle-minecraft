@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "farkle:block/tavern_oak",
+    "field": "farkle:block/tavern_oak",
+    "frame": "farkle:block/tavern_frame"
+  },
+  "elements": [
+    {"from":[2.5,0,2.5],"to":[16,0.5,16],"faces":{"north":{"texture":"#frame","uv":[8,1.75,14.75,2]},"west":{"texture":"#frame","uv":[1.25,1.75,8,2]},"down":{"texture":"#frame","uv":[1.25,8,8,14.75]}}},
+    {"from":[2,0.5,2],"to":[16,2,16],"faces":{"north":{"texture":"#frame","uv":[8,0.75,15,1.5]},"west":{"texture":"#frame","uv":[1,0.75,8,1.5]},"up":{"texture":"#field","uv":[0.16000000000000014,0.16000000000000014,8,8]},"down":{"texture":"#frame","uv":[1,8,8,15]}}},
+    {"from":[2,2,2],"to":[3.5,3,3.5],"faces":{"north":{"texture":"#frame","uv":[14.25,2,15,2.5]},"west":{"texture":"#frame","uv":[1,2,1.75,2.5]},"up":{"texture":"#field","uv":[0,0,1,1]}}},
+    {"from":[3.5,2,2],"to":[16,3,3.5],"faces":{"north":{"texture":"#frame","uv":[8,0,14.25,0.5]},"south":{"texture":"#frame","uv":[1.75,0,8,0.5]},"up":{"texture":"#field","uv":[1,0,8,1]}}},
+    {"from":[2,2,3.5],"to":[3.5,3,16],"faces":{"west":{"texture":"#frame","uv":[1.75,0,8,0.5]},"east":{"texture":"#frame","uv":[8,0,14.25,0.5]},"up":{"texture":"#field","uv":[0,1,1,8]}}}
+  ]
+}

@@ -288,7 +288,7 @@ final class PouchSelection {
                 DiceTableRenderer.shadow(pose,buffers,new net.minecraft.world.phys.Vec3(local.x,local.y,local.z),
                         FarkleSession.DIE,light,TrayMotion.FLOOR);
                 pose.popPose();
-            } else DiceTableRenderer.shadow(pose,buffers,pos,FarkleSession.DIE,light);
+            } else DiceTableRenderer.shadow(pose,buffers,pos,FarkleSession.DIE,light,session.surface());
             pose.pushPose();
             pose.translate(pos.x,pos.y,pos.z);
             DiceTableRenderer.project(clip,pose,hit);

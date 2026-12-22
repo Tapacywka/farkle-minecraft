@@ -31,6 +31,7 @@ public class FarkleNeoForge {
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(FarkleMod.DICE_TABLE_ITEM);
+            event.accept(FarkleMod.DICE_BOARD_ITEM);
             event.accept(FarkleMod.POUCH);
             FarkleMod.DICE.values().forEach(event::accept);
         }

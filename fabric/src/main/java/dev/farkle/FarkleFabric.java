@@ -19,6 +19,7 @@ public class FarkleFabric implements ModInitializer {
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> {
             entries.accept(FarkleMod.DICE_TABLE_ITEM);
+            entries.accept(FarkleMod.DICE_BOARD_ITEM);
             entries.accept(FarkleMod.POUCH);
             FarkleMod.DICE.values().forEach(entries::accept);
         });

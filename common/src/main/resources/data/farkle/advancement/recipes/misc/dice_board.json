@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_carpet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:green_carpet" }] }
+    },
+    "has_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "farkle:dice_board" }
+    }
+  },
+  "requirements": [["has_carpet", "has_recipe"]],
+  "rewards": { "recipes": ["farkle:dice_board"] }
+}

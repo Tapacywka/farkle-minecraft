@@ -161,7 +161,7 @@ public class FarkleScreen extends Screen {
     @Override
     public void tick() {
         if (!FarkleClient.active(session) || minecraft.player == null || !minecraft.player.isAlive()
-                || minecraft.player.distanceToSqr(session.table.getX() + 1, session.table.getY() + 1,
+                || minecraft.player.distanceToSqr(session.table.getX() + 1, session.table.getY() + session.surface(),
                         session.table.getZ() + 1) > 64) {
             onClose();
             return;
