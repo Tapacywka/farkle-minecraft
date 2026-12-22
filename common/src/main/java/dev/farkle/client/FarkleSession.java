@@ -1,12 +1,14 @@
 package dev.farkle.client;
 
 import org.joml.Matrix4f;
+import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
+import dev.farkle.table.TableNet.Rival;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -87,8 +89,9 @@ public final class FarkleSession {
 
     void beginKit(MatchSettings settings, PouchSelection draft) {
         selection = null;
+        rival = null;
         reset(new FarkleGame(new Random(), settings, draft.kit()));
-        TableNet.toServer.accept(Request.start(table, settings, draft.kit()));
+        TableNet.toServer.accept(Request.start(table, settings, draft.kit(), false));
         long now = Util.getMillis();
         leaning = true;
         leanStart = now - LEAN_MS;
@@ -117,6 +120,8 @@ public final class FarkleSession {
     /** Received from the server but not shown yet. */
     private final Queue<TurnStep> steps = new ArrayDeque<>();
     private int move;
+    /** The other person at the table; null against the bot. */
+    Rival rival;
     private boolean confirmed; // the result of the coming throw has arrived
     private final Vec3 center;                           // middle of the playing field, relative to the origin block
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
@@ -153,8 +158,35 @@ public final class FarkleSession {
     }
 
     void newGame(MatchSettings settings) {
+        rival = null;
         reset(new FarkleGame(new Random(), settings));
-        TableNet.toServer.accept(Request.start(table, settings, java.util.List.of()));
+        TableNet.toServer.accept(Request.start(table, settings, java.util.List.of(), false));
+    }
+
+    /** Offers a match to whoever sits down opposite, or accepts such an offer. The server's answer moves things on. */
+    void playPerson(MatchSettings settings, java.util.List<DieKind> kit) {
+        selection = null;
+        TableNet.toServer.accept(Request.start(table, settings, kit, true));
+    }
+
+    /** Asks for a new match, or takes back an offer. */
+    void toMenu() {
+        boolean waiting = rival != null && rival.phase() == Rival.Phase.WAITING;
+        TableNet.toServer.accept(Request.of(table, waiting ? Request.Kind.GIVE_UP : Request.Kind.OPEN, move, 0));
+    }
+
+    /** The menu is replaced by a word about the other person at the table. */
+    boolean hasNotice() {
+        return configuring && rival != null;
+    }
+
+    boolean invited() {
+        return hasNotice() && rival.phase() == Rival.Phase.INVITED;
+    }
+
+    /** The opponent is a person, who does not wait while the help is read. */
+    boolean playsPerson() {
+        return !configuring && rival != null;
     }
 
     private void reset(FarkleGame next) {
@@ -183,20 +215,36 @@ public final class FarkleSession {
     }
 
     /** Sitting down again keeps the table as it was left, unless the server knows better. */
-    void open(MatchState state) {
-        if (state == null ? !configuring && game.phase != FarkleGame.Phase.OVER && steps.isEmpty()
-                : configuring || state.move() != move) {
-            restore(state);
-        }
+    void open(TableNet.State update) {
+        MatchState state = update.match().orElse(null);
+        boolean keep = !configuring && (state == null
+                ? update.rival().isEmpty() && (game.phase == FarkleGame.Phase.OVER || !steps.isEmpty())
+                : state.move() == move && state.duel() == playsPerson());
+        if (!keep) restore(update);
     }
 
     /** Shows the server's state at once, without animating how it came about. */
-    void restore(MatchState state) {
+    void restore(TableNet.State update) {
+        MatchState state = update.match().orElse(null);
+        Rival other = update.rival().orElse(null);
+        if (other != null && other.phase() == Rival.Phase.GONE) {
+            if (!playsPerson()) return;
+            rival = other;
+            steps.clear();
+            game.end(FarkleGame.HUMAN);
+            throwStart = -1;
+            wait = 0;
+            clearTable();
+            return;
+        }
+        rival = other;
+        if (rival != null) sit();
         selection = null;
         reset(state == null ? new FarkleGame(new Random(), game.settings) : FarkleGame.resume(new Random(), state));
         configuring = state == null;
         if (state == null) return;
         move = state.move();
+        if (move == 0) return; // the opening throw follows
         for (int i = 0; i < 6; i++) {
             if (!game.kept[i]) continue;
             Die d = dice[i];
@@ -207,7 +255,7 @@ public final class FarkleSession {
             d.moveFrom = d.shown = keptSlot(d.slot);
             d.yawFrom = d.yaw = 0;
         }
-        scatter(state.seed(), true, Util.getMillis() - 60_000);
+        scatter(state.seed(), game.current == FarkleGame.HUMAN, Util.getMillis() - 60_000);
     }
 
     private boolean throwArrived() {
@@ -234,6 +282,17 @@ public final class FarkleSession {
     void show() {
         showing = true;
         frameTime = shownAt = Util.getMillis();
+        sit();
+    }
+
+    /** Two people face each other, one alone sits where they stand. */
+    private void sit() {
+        if (rival != null && rival.facing() >= 0) {
+            forward = Vec3.atLowerCornerOf(Direction.from2DDataValue(rival.facing()).getNormal());
+            right = new Vec3(-forward.z, 0, forward.x);
+            return;
+        }
+        if (rival != null) return;
         Vec3 toTable = Vec3.atLowerCornerOf(table).add(center).subtract(Minecraft.getInstance().player.position());
         forward = Vec3.atLowerCornerOf(Direction.getNearest(toTable.x, 0, toTable.z).getNormal());
         right = new Vec3(-forward.z, 0, forward.x);

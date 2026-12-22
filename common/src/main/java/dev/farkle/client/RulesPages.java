@@ -102,8 +102,8 @@ final class RulesPages {
         // The score sheet as it is drawn during the game, with what each row means.
         int ty = cy + 64;
         int tx = x0 + 90; // with a name of up to 56 px the sheet and its backing end before the right column
-        FarkleScreen.panel(g, tx, ty, FarkleScreen.scoreWidth(font, name, 56), FarkleScreen.SCORE_H);
-        int nameCenter = FarkleScreen.scoreTable(g, font, tx, ty, name, 56, goal, Math.min(1650, goal / 2), 250, 100, 0, 150, 0);
+        FarkleScreen.panel(g, tx, ty, FarkleScreen.scoreWidth(font, name, FarkleScreen.botName(), 56), FarkleScreen.SCORE_H);
+        int nameCenter = FarkleScreen.scoreTable(g, font, tx, ty, name, FarkleScreen.botName(), 56, goal, Math.min(1650, goal / 2), 250, 100, 0, 150, 0);
         rightAligned(g, font, italic("farkle.rules.scored"), tx - 12, ty + 17);
         rightAligned(g, font, italic("farkle.rules.unscored"), tx - 12, ty + 29);
         g.fill(nameCenter, ty + 52, nameCenter + 1, ty + 58, 0xFF000000 | LABEL);

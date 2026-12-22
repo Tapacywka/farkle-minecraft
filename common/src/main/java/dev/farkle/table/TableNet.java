@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
 import dev.farkle.game.TurnStep;
@@ -53,8 +54,38 @@ public final class TableNet {
             DICE_MASK.fieldOf("kept").forGetter(MatchState::kept),
             Codec.INT.fieldOf("turn_score").forGetter(MatchState::turnScore),
             Codec.LONG.fieldOf("seed").forGetter(MatchState::seed),
-            Codec.INT.fieldOf("move").forGetter(MatchState::move)
+            Codec.INT.fieldOf("move").forGetter(MatchState::move),
+            Codec.BOOL.optionalFieldOf("duel", false).forGetter(MatchState::duel),
+            KIT.optionalFieldOf("rival_kit", FarkleGame.ORDINARY).forGetter(MatchState::rivalKit),
+            Codec.intRange(0, 1).optionalFieldOf("current", 0).forGetter(MatchState::current)
     ).apply(i, MatchState::new));
+
+    /**
+     * The other person at the table.
+     *
+     * @param target the goal this person offers to play to, or 0
+     * @param facing where the addressee looks from their seat, a horizontal direction index, or -1 to choose freely
+     */
+    public record Rival(Phase phase, String name, int target, int facing) {
+        public enum Phase {
+            /** The table is taken by somebody who does not look for an opponent. */
+            BUSY,
+            /** The addressee has offered a match and nobody has joined yet. */
+            WAITING,
+            /** This person offers a match to the addressee. */
+            INVITED,
+            PLAYING,
+            /** This person has given up. */
+            GONE
+        }
+
+        static final Codec<Rival> CODEC = RecordCodecBuilder.create(i -> i.group(
+                byName(Phase.class).fieldOf("phase").forGetter(Rival::phase),
+                Codec.STRING.fieldOf("name").forGetter(Rival::name),
+                Codec.INT.fieldOf("target").forGetter(Rival::target),
+                Codec.intRange(-1, 3).fieldOf("facing").forGetter(Rival::facing)
+        ).apply(i, Rival::new));
+    }
 
     private static final Codec<TurnStep> STEP = RecordCodecBuilder.create(i -> i.group(
             FACES.optionalFieldOf("faces", List.of()).forGetter(TurnStep::faces),
@@ -64,11 +95,11 @@ public final class TableNet {
     ).apply(i, TurnStep::new));
 
     /** What the player wants. The server decides whether it happens. */
-    public record Request(BlockPos table, Kind kind, int move, int mask, MatchSettings settings, List<DieKind> kit)
+    public record Request(BlockPos table, Kind kind, int move, int mask, MatchSettings settings, List<DieKind> kit,
+                          boolean duel)
             implements CustomPacketPayload {
-        public enum Kind { START, ROLL, BANK, GIVE_UP, LEAVE }
+        public enum Kind { OPEN, START, ROLL, BANK, GIVE_UP, LEAVE }
 
-        private static final List<DieKind> NO_KIT = java.util.Collections.nCopies(6, DieKind.ORDINARY);
         public static final Type<Request> TYPE = new Type<>(FarkleMod.id("request"));
         public static final StreamCodec<ByteBuf, Request> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Request::table),
@@ -76,15 +107,16 @@ public final class TableNet {
                 Codec.INT.fieldOf("move").forGetter(Request::move),
                 DICE_MASK.fieldOf("mask").forGetter(Request::mask),
                 SETTINGS.optionalFieldOf("settings", MatchSettings.DEFAULT).forGetter(Request::settings),
-                KIT.optionalFieldOf("kit", NO_KIT).forGetter(Request::kit)
+                KIT.optionalFieldOf("kit", FarkleGame.ORDINARY).forGetter(Request::kit),
+                Codec.BOOL.optionalFieldOf("duel", false).forGetter(Request::duel)
         ).apply(i, Request::new)));
 
-        public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit) {
-            return new Request(table, Kind.START, 0, 0, settings, kit.isEmpty() ? NO_KIT : kit);
+        public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit, boolean duel) {
+            return new Request(table, Kind.START, 0, 0, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel);
         }
 
         public static Request of(BlockPos table, Kind kind, int move, int mask) {
-            return new Request(table, kind, move, mask, MatchSettings.DEFAULT, NO_KIT);
+            return new Request(table, kind, move, mask, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
         }
 
         @Override
@@ -93,13 +125,15 @@ public final class TableNet {
         }
     }
 
-    /** The whole match: when sitting down, or to put a client right after a refused request. */
-    public record State(BlockPos table, boolean open, Optional<MatchState> match) implements CustomPacketPayload {
+    /** Everything about the table that concerns the addressee. Without a match and a rival they may set up a new one. */
+    public record State(BlockPos table, boolean open, Optional<MatchState> match, Optional<Rival> rival)
+            implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(FarkleMod.id("state"));
         public static final StreamCodec<ByteBuf, State> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(State::table),
                 Codec.BOOL.fieldOf("open").forGetter(State::open),
-                MATCH.optionalFieldOf("match").forGetter(State::match)
+                MATCH.optionalFieldOf("match").forGetter(State::match),
+                Rival.CODEC.optionalFieldOf("rival").forGetter(State::rival)
         ).apply(i, State::new)));
 
         @Override

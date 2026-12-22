@@ -69,9 +69,48 @@ class TableMatchTest {
         assertTrue(wins[0] > 0 && wins[1] > 0, "both sides should win some of the matches");
     }
 
+    @Test void bothPeopleSeeTheSameDuelFromTheirOwnSide() {
+        Random random = new Random(176);
+        int[] wins = new int[2], starts = new int[2];
+        var other = List.of(DieKind.WEIGHTED, DieKind.ORDINARY, DieKind.ORDINARY, DieKind.PIE, DieKind.PIE, DieKind.LUCKY);
+        for (int n = 0; n < 60; n++) {
+            var match = TableMatch.duel(MatchSettings.DEFAULT, KIT, other, random);
+            FarkleGame[] seen = new FarkleGame[2];
+            for (int seat = 0; seat < 2; seat++) seen[seat] = FarkleGame.resume(new Random(), match.state(seat));
+            assertEquals(1, seen[0].current ^ seen[1].current);
+            starts[match.state().current()]++;
+            var steps = match.begin();
+            for (FarkleGame game : seen) follow(game, steps);
+            while (!match.over()) {
+                int seat = match.state().current();
+                for (int i = 0; i < 2; i++) {
+                    same(seen[i], match.state(i));
+                    assertEquals(i ^ seat, seen[i].current);
+                    for (int d = 0; d < 6; d++) assertEquals((seat == 0 ? KIT : other).get(d), seen[i].kind(d));
+                }
+                var actor = seen[seat];
+                int free = actor.freeMask(), best = FarkleRules.bestSelection(FarkleRules.pick(actor.dice, free)), mask = 0;
+                for (int i = 0, k = 0; i < 6; i++) if ((free >> i & 1) != 0 && (best >> k++ & 1) != 0) mask |= 1 << i;
+                boolean bank = random.nextInt(3) == 0;
+                assertNull(match.play(1 - seat, match.move(), mask, bank), "not their turn");
+                match = new TableMatch(match.state(), random); // saved and loaded
+                steps = match.play(seat, match.move(), mask, bank);
+                actor.select(mask);
+                if (bank) actor.bank();
+                else assertTrue(actor.setAside());
+                follow(actor, steps);
+                follow(seen[1 - seat], TableMatch.seenByRival(mask, bank, steps));
+            }
+            assertEquals(1, seen[0].winner ^ seen[1].winner);
+            wins[seen[0].winner]++;
+        }
+        assertTrue(wins[0] > 5 && wins[1] > 5 && starts[0] > 5 && starts[1] > 5, "neither side is favoured");
+    }
+
     @Test void refusesWhatTheRulesForbidAndChangesNothing() {
         // 1 is set aside; 5 scores, 2 does not
-        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(500, 0), List.of(1, 5, 2, 3, 4, 6), 1, 100, 7, 9);
+        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(500, 0), List.of(1, 5, 2, 3, 4, 6), 1, 100, 7, 9,
+                false, FarkleGame.ORDINARY, 0);
         var match = new TableMatch(state, new Random(1));
         assertNull(match.play(8, 2, false), "late request");
         assertNull(match.play(10, 2, false), "request from the future");
@@ -89,14 +128,16 @@ class TableMatchTest {
     }
 
     @Test void passingWithoutAPickKeepsWhatWasSetAside() {
-        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(500, 0), List.of(1, 5, 2, 3, 4, 6), 1, 100, 7, 9);
+        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(500, 0), List.of(1, 5, 2, 3, 4, 6), 1, 100, 7, 9,
+                false, FarkleGame.ORDINARY, 0);
         var match = new TableMatch(state, new Random(1));
         assertNotNull(match.play(9, 0, true));
         assertEquals(600, match.state().totals().get(0));
     }
 
     @Test void winningBankEndsTheMatchWithoutAnotherThrow() {
-        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(3950, 0), List.of(1, 5, 2, 3, 4, 6), 0, 0, 7, 9);
+        var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(3950, 0), List.of(1, 5, 2, 3, 4, 6), 0, 0, 7, 9,
+                false, FarkleGame.ORDINARY, 0);
         var match = new TableMatch(state, new Random(1));
         assertEquals(List.of(), match.play(9, 2, true));
         assertTrue(match.over());

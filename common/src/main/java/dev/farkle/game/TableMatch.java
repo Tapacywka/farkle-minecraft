@@ -6,37 +6,57 @@ import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The server's side of a match against the bot. Between calls it always rests at a decision of the player
- * or at the end of the match: the bot's turns are played at once and clients animate the returned steps.
+ * The server's side of a match. Between calls it always rests at a decision of a person or at the end of the
+ * match: throws and the bot's turns are played at once and clients animate the returned steps.
  */
 public final class TableMatch {
     private final FarkleGame game;
-    private final List<DieKind> kit;
+    private final List<List<DieKind>> kits;
+    private final boolean duel;
     private long seed;
     private int move;
 
+    /** Against the bot, whose dice are ordinary. */
     public TableMatch(MatchSettings settings, List<DieKind> kit, Random random) {
-        this.kit = List.copyOf(kit);
-        game = new FarkleGame(random, settings, kit);
+        this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HUMAN, random);
+    }
+
+    /** Between two people; the first throw belongs to a random one. */
+    public static TableMatch duel(MatchSettings settings, List<DieKind> first, List<DieKind> second, Random random) {
+        return new TableMatch(settings, first, second, true, random.nextInt(2), random);
+    }
+
+    private TableMatch(MatchSettings settings, List<DieKind> kit, List<DieKind> rivalKit, boolean duel, int starts, Random random) {
+        kits = List.of(List.copyOf(kit), List.copyOf(rivalKit));
+        this.duel = duel;
+        game = new FarkleGame(random, settings, kit, rivalKit);
+        game.current = starts;
     }
 
     public TableMatch(MatchState state, Random random) {
-        kit = state.kit();
+        kits = List.of(state.kit(), state.rivalKit());
+        duel = state.duel();
         game = FarkleGame.resume(random, state);
         seed = state.seed();
         move = state.move();
     }
 
     public MatchState state() {
-        return new MatchState(game.settings, kit, List.of(game.totals[0], game.totals[1]),
-                java.util.Arrays.stream(game.dice).boxed().toList(), ~game.freeMask() & 63, game.turnScore, seed, move);
+        return state(0);
+    }
+
+    /** The match as seen from a seat: 0 for the player who set it up, 1 for the opponent. */
+    public MatchState state(int seat) {
+        return new MatchState(game.settings, kits.get(seat), List.of(game.totals[seat], game.totals[1 - seat]),
+                java.util.Arrays.stream(game.dice).map(face -> Math.max(1, face)).boxed().toList(),
+                ~game.freeMask() & 63, game.turnScore, seed, move, duel, kits.get(1 - seat), game.current ^ seat);
     }
 
     public boolean over() {
         return game.phase == FarkleGame.Phase.OVER;
     }
 
-    /** Counts the player's decisions, so a late or repeated request is never applied to newer dice. */
+    /** Counts the decisions, so a late or repeated request is never applied to newer dice. */
     public int move() {
         return move;
     }
@@ -45,9 +65,13 @@ public final class TableMatch {
         return advance();
     }
 
-    /** Scores the picked dice and throws the rest, or banks. Returns null and changes nothing if the rules forbid it. */
     public List<TurnStep> play(int expectedMove, int mask, boolean bank) {
-        if (expectedMove != move || game.phase != FarkleGame.Phase.CHOOSING || game.current != FarkleGame.HUMAN
+        return play(0, expectedMove, mask, bank);
+    }
+
+    /** Scores the picked dice and throws the rest, or banks. Returns null and changes nothing if the rules forbid it. */
+    public List<TurnStep> play(int seat, int expectedMove, int mask, boolean bank) {
+        if (expectedMove != move || game.phase != FarkleGame.Phase.CHOOSING || game.current != seat
                 || (mask & ~game.freeMask()) != 0) {
             return null;
         }
@@ -59,6 +83,14 @@ public final class TableMatch {
         if (bank) game.bank();
         else game.setAside();
         return advance();
+    }
+
+    /** The same steps for the opponent of the one who decided, who has yet to see the decision. */
+    public static List<TurnStep> seenByRival(int mask, boolean bank, List<TurnStep> steps) {
+        List<TurnStep> all = new ArrayList<>();
+        all.add(TurnStep.picked(mask, bank));
+        all.addAll(steps);
+        return all;
     }
 
     private List<TurnStep> advance() {
@@ -73,7 +105,7 @@ public final class TableMatch {
                 }
                 case FARKLE -> game.pass();
                 case CHOOSING -> {
-                    if (game.current == FarkleGame.HUMAN) return steps;
+                    if (duel || game.current == FarkleGame.HUMAN) return steps;
                     game.botChoose();
                     boolean bank = game.botWantsToBank();
                     steps.add(TurnStep.picked(game.selectedMask(), bank));

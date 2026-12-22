@@ -31,20 +31,24 @@ public final class FarkleClient {
     }
 
     public static void receive(TableNet.State state) {
-        FarkleSession at = session(state.table());
-        if (at == null) return;
         if (!state.open()) {
-            at.restore(state.match().orElse(null));
+            if (follows(state.table())) session.restore(state);
             return;
         }
-        at.open(state.match().orElse(null));
+        FarkleSession at = session(state.table());
+        if (at == null) return;
+        at.open(state);
         Minecraft.getInstance().setScreen(new FarkleScreen(at));
         at.show();
     }
 
     public static void receive(TableNet.Steps steps) {
-        FarkleSession at = session(steps.table());
-        if (at != null) at.receive(steps);
+        if (follows(steps.table())) session.receive(steps);
+    }
+
+    // News of a table left behind must not disturb the one in use; sitting down there again brings its state.
+    private static boolean follows(BlockPos table) {
+        return active(session) && session.table.equals(table);
     }
 
     private static FarkleSession session(BlockPos table) {

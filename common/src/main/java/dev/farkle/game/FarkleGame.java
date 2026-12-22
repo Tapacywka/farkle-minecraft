@@ -3,7 +3,7 @@ package dev.farkle.game;
 import java.util.Arrays;
 import java.util.Random;
 
-/** One game of Farkle: player 0 is the human, player 1 the bot. Pure logic, no Minecraft classes. */
+/** One game of Farkle: player 0 is the human, player 1 the opponent, a bot or another person. Pure logic, no Minecraft classes. */
 public final class FarkleGame {
 
     public enum Phase { START, CHOOSING, FARKLE, OVER }
@@ -24,10 +24,11 @@ public final class FarkleGame {
     public Phase phase = Phase.START;
 
     private final Random random;
-    private final DieKind[] kit = new DieKind[6];
+    public static final java.util.List<DieKind> ORDINARY = java.util.Collections.nCopies(6, DieKind.ORDINARY);
+    private final DieKind[][] kits = new DieKind[2][6];
 
     public DieKind kind(int index) {
-        return current == HUMAN ? kit[index] : DieKind.ORDINARY;
+        return kits[current][index];
     }
     public final MatchSettings settings;
     private BotStrategy strategy;
@@ -41,23 +42,29 @@ public final class FarkleGame {
     }
 
     public FarkleGame(Random random, MatchSettings settings, java.util.List<DieKind> selectedDice) {
-        if (selectedDice.size() > 6) throw new IllegalArgumentException("Only six dice fit");
-        java.util.Arrays.fill(kit, DieKind.ORDINARY);
-        for (int i = 0; i < selectedDice.size(); i++) kit[i] = selectedDice.get(i);
+        this(random, settings, selectedDice, ORDINARY);
+    }
+
+    public FarkleGame(Random random, MatchSettings settings, java.util.List<DieKind> own, java.util.List<DieKind> rival) {
+        if (own.size() > 6 || rival.size() > 6) throw new IllegalArgumentException("Only six dice fit");
+        for (DieKind[] kit : kits) Arrays.fill(kit, DieKind.ORDINARY);
+        for (int i = 0; i < own.size(); i++) kits[HUMAN][i] = own.get(i);
+        for (int i = 0; i < rival.size(); i++) kits[BOT][i] = rival.get(i);
         this.random = random;
         this.settings = settings;
     }
 
-    /** Continues a stored match at the decision of the player. */
+    /** Continues a stored match at the decision it waits for, or at its opening throw. */
     public static FarkleGame resume(Random random, MatchState state) {
-        FarkleGame game = new FarkleGame(random, state.settings(), state.kit());
+        FarkleGame game = new FarkleGame(random, state.settings(), state.kit(), state.rivalKit());
         for (int i = 0; i < 2; i++) game.totals[i] = state.totals().get(i);
         for (int i = 0; i < 6; i++) {
             game.dice[i] = state.dice().get(i);
             game.kept[i] = (state.kept() >> i & 1) != 0;
         }
         game.turnScore = state.turnScore();
-        game.phase = Phase.CHOOSING;
+        game.current = state.current();
+        game.phase = state.move() == 0 ? Phase.START : Phase.CHOOSING;
         return game;
     }
 
@@ -154,12 +161,17 @@ public final class FarkleGame {
 
     /** The human leaves the table: the game is lost. */
     public void giveUp() {
+        end(BOT);
+    }
+
+    /** The match ends early, whatever the score. */
+    public void end(int winner) {
         if (phase == Phase.OVER) {
             return;
         }
         Arrays.fill(selected, false);
         turnScore = 0;
-        winner = BOT;
+        this.winner = winner;
         phase = Phase.OVER;
     }
 

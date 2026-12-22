@@ -24,10 +24,24 @@ class MatchMenuTest {
         assertEquals(4000, MatchSettings.DEFAULT.target());
     }
 
+    @Test void aPersonHasNeitherSkillNorStyle() {
+        var menu = new MatchMenu(MatchSettings.DEFAULT);
+        assertFalse(menu.person());
+        menu.click(38, 96);
+        assertTrue(menu.person());
+        menu.click(38, 133); // the row of styles is gone
+        menu.key(GLFW_KEY_DOWN);
+        menu.key(GLFW_KEY_RIGHT);
+        assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED), menu.settings());
+        menu.click(112, 96);
+        assertFalse(menu.person());
+        assertEquals(MatchSettings.Difficulty.EASY, menu.settings().difficulty());
+    }
+
     @Test void clicksAndKeyboardUseTheSameOptions() {
         var menu = new MatchMenu(MatchSettings.DEFAULT);
         menu.click(265, 55);
-        menu.click(55, 96);
+        menu.click(112, 96);
         menu.click(38, 133);
         assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.EASY, MatchSettings.Style.CAUTIOUS), menu.settings());
         assertEquals(HELP, menu.click(22, 190));
