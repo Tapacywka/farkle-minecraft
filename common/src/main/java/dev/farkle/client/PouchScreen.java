@@ -115,11 +115,15 @@ public final class PouchScreen extends Screen {
                 dice.isEmpty()?null:arm(grip.fist(),false),p,buffers,light);
         buffers.endBatch();
         p.popPose();
+        // The arms reach towards the camera; keep the text in front of them.
+        p.pushPose();
+        p.translate(0,0,2000);
         if (dice.isEmpty()) line(g,font,Component.translatable("farkle.pouch.empty"),width,18);
         else hint.draw(g,font,width,height,dice.get(index),"   "+(index+1)+" / "+dice.size(),
                 hasShiftDown(),false,now);
         line(g,font,Component.translatable("farkle.pouch.instructions"),width,height-34);
         line(g,font,Component.translatable("farkle.pouch.look"),width,height-17);
+        p.popPose();
     }
 
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
