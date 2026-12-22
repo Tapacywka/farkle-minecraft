@@ -28,30 +28,45 @@ final class TableAudio {
     }
 
     void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard) {
+        throwCup(start, count, toBoard, false, false);
+    }
+
+    void pickup(long lift, Vec3 point) {
+        add(lift-55, "leather", point, .095f);
+        add(lift, "rim", point, .043f);
+    }
+
+    void putAway(long down, Vec3 point) {
+        add(down, "down", point, .22f);
+        add(down+75, "leather", point, .064f);
+    }
+
+    void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard, boolean outside, boolean reloaded) {
+        Function<Float,Vec3> at = time -> toBoard.apply(CupCycle.throwPose(time, reloaded, outside)
+                .getTranslation(new Vector3f()));
         String inside = count == 1 ? "single" : "rattle";
         float load = 0.45f + 0.09f * count;
-        cup(start, 0.045f, "leather", 0.065f, toBoard);
-        cup(start, CupThrow.SHAKE_UP, inside, 0.31f * load, toBoard);
-        cup(start, CupThrow.SHAKE_BACK, inside, 0.40f * load, toBoard);
-        cup(start, CupThrow.SECOND_UP, inside, 0.34f * load, toBoard);
-        cup(start, CupThrow.SECOND_BACK, inside, 0.26f * load, toBoard);
-        cup(start, CupThrow.FLIP, inside, 0.24f * load, toBoard);
-        cup(start, CupThrow.SLAM, "slam", 0.46f + 0.13f * load, toBoard);
+        cup(start, 0.045f, "leather", 0.065f, at);
+        cup(start, CupThrow.SHAKE_UP, inside, 0.31f * load, at);
+        cup(start, CupThrow.SHAKE_BACK, inside, 0.40f * load, at);
+        cup(start, CupThrow.SECOND_UP, inside, 0.34f * load, at);
+        cup(start, CupThrow.SECOND_BACK, inside, 0.26f * load, at);
+        cup(start, CupThrow.FLIP, inside, 0.24f * load, at);
+        cup(start, CupThrow.SLAM, "slam", 0.46f + 0.13f * load, at);
         // The rim hits first. The load then settles under the inverted cup.
-        cup(start, CupThrow.SLAM + 0.032f, inside, 0.29f * load, toBoard);
-        cup(start, CupThrow.SWEEP, "rim", 0.052f, toBoard);
-        cup(start, CupThrow.TURN, "single", 0.11f * load, toBoard);
+        cup(start, CupThrow.SLAM + 0.032f, inside, 0.29f * load, at);
+        cup(start, CupThrow.SWEEP, "rim", 0.052f, at);
+        cup(start, CupThrow.TURN, "single", 0.11f * load, at);
         if (count > 1) {
             add(start + Math.round(CupThrow.SPILL_START * 1000), "spill",
                     toBoard.apply(new Vector3f(CupThrow.SPILL)), 0.24f * load);
         }
-        cup(start, CupThrow.SET_DOWN, "down", 0.20f, toBoard);
-        cup(start, CupThrow.RELEASE, "leather", 0.038f, toBoard);
+        cup(start, CupThrow.SET_DOWN, "down", 0.235f, at);
+        cup(start, CupThrow.RELEASE, "leather", 0.068f, at);
     }
 
-    private void cup(long start, float t, String sound, float volume, Function<Vector3f, Vec3> toBoard) {
-        Vector3f center = CupThrow.cup(t).getTranslation(new Vector3f());
-        add(start + Math.round(t * 1000), sound, toBoard.apply(center), volume);
+    private void cup(long start, float t, String sound, float volume, Function<Float, Vec3> at) {
+        add(start + Math.round(t * 1000), sound, at.apply(t), volume);
     }
 
     void impacts(long start, DiceMotion motion, int count, Function<Vector3f, Vec3> toBoard) {
@@ -90,7 +105,7 @@ final class TableAudio {
         for (int i = 0; i < gather.count; i++) {
             int ms = gather.landing(i);
             Vector3f p = gather.position(gather.die(i), ms);
-            add(gather.start + ms, i < 2 ? "single" : "clack", toBoard.apply(p),
+            add(gather.at(ms), i < 2 ? "single" : "clack", toBoard.apply(p),
                     i == 0 ? .24f : .155f - .009f * i);
         }
     }

@@ -80,8 +80,8 @@ public final class PouchScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
         long now = Util.getMillis();
-        float leave=closing<0 ? 0 : TrayMotion.ease(now-closing-closeFrom,-50,390);
-        float rise=TrayMotion.ease(now-opened,0,476)*(1-leave);
+        float leave=closing<0 ? 0 : PouchMotion.ease(now-closing-closeFrom,-50,390);
+        float rise=PouchMotion.ease(now-opened,0,476)*(1-leave);
         float phase=now-changed-CYCLE/2f;
         if (closing>=0) phase=Math.max(0,closeFrom-(now-closing));
         else if (phase>=0) index=next;

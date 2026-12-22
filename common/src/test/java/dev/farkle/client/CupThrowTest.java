@@ -97,7 +97,7 @@ class CupThrowTest {
             for (float z = .053f; z <= .56f; z += .05f) {
                 PickingHands hands = new PickingHands();
                 hands.touch(new Vector3f(x, 0, z), .055f, 0);
-                for (int t = 0; t <= 450; t += 15) {
+                for (int t = 0; t <= 1200; t += 15) {
                     Matrix4f arm = hands.pose(false, null, 1, t);
                     check(arm, FarkleSession.PICK_EYE, TOP_F, TOP_U, x + " " + z + " " + t);
                 }
@@ -108,17 +108,18 @@ class CupThrowTest {
     @Test
     void overlappingClicksUseIndependentHandsAndReturnToRest() {
         PickingHands hands = new PickingHands();
-        hands.touch(new Vector3f(.21f, 0, .3f), .04f, 0);
-        hands.touch(new Vector3f(-.19f, 0, .38f), .05f, 70);
+        int first = hands.touch(new Vector3f(.21f, 0, .3f), .04f, 0);
+        int second = hands.touch(new Vector3f(-.19f, 0, .38f), .05f, 70);
+        assertTrue(Math.max(first, second) < 450, "a click is answered soon: " + first + " " + second);
         for (boolean left : new boolean[]{true, false}) {
             float x = left ? .375f : -.375f;
             Vector3f end = new Vector3f(x, .75f, 0);
-            long hit = PickingHands.CONTACT + (left ? 70 : 0);
+            long hit = left ? 70 + second : first;
             Vector3f p = hands.pose(left, null, 1, hit).transformPosition(new Vector3f(end));
-            assertTrue(Math.abs(p.x - (left ? -.309f : .329f)) < .001);
-            Vector3f q = hands.pose(left, null, 1, hit + PickingHands.SLIDE).transformPosition(new Vector3f(end));
-            assertTrue(Math.abs(q.z - p.z - (left ? .05f : .04f)) < .001);
-            assertTrue(Math.abs(hands.pose(left, null, 1, 600).transformPosition(end).z
+            assertTrue(Math.abs(p.x - (left ? -.309f : .329f)) < .002);
+            Vector3f q = hands.pose(left, null, 1, hit + Math.round(QuietHands.DRAW * PickingHands.PACE)).transformPosition(new Vector3f(end));
+            assertTrue(Math.abs(q.z - p.z - (left ? .05f : .04f)) < .002);
+            assertTrue(Math.abs(hands.pose(left, null, 1, 2000).transformPosition(end).z
                     - (left ? .864f : .836f)) < .001f);
         }
     }
@@ -128,7 +129,7 @@ class CupThrowTest {
         PickingHands hands = new PickingHands();
         hands.touch(new Vector3f(-.03f,0,.2f), .04f, 0);
         hands.touch(new Vector3f(-.08f,0,.4f), .03f, 60);
-        for (int t = 0; t <= 520; t += 5) {
+        for (int t = 0; t <= 1400; t += 5) {
             Matrix4f left = hands.pose(true, null, 1, t);
             Matrix4f right = hands.pose(false, null, 1, t);
             Vector3f[] a = corners(left, 4 / 16f, 8 / 16f, 0, 12 / 16f, -2 / 16f, 2 / 16f);
@@ -221,9 +222,11 @@ class CupThrowTest {
 
     @Test void bothSleevesClearTheLeatherWhileLoadingAndClosingTheGrip() {
         var sources = new Vector3f[6];
-        for (int count = 1; count <= 6; count++) {
+        for (int n = 0; n < 12; n++) {
+            int count = n % 6 + 1;
+            if (count == 1) sources = new Vector3f[6];
             sources[count-1] = new Vector3f(-.59f + .17f * (count-1), .053f, .71f);
-            var g = new DiceGather(0, sources);
+            var g = new DiceGather(0, sources, false, n < 6 ? 1 : DiceGather.OWN);
             for (int ms = 0; ms <= g.duration; ms += 5) {
                 if (g.cup(ms) == null) continue;
                 var hull = cupHull(g.cup(ms));

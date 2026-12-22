@@ -59,6 +59,7 @@
   "farkle.rival.busy.more": "Стол пока занят. Можно подождать.",
   "farkle.rival.waiting": "Ждём соперника...",
   "farkle.rival.waiting.more": "Цель: %s. Пусть второй игрок нажмёт на стол.",
+  "farkle.rival.choosing": "%s выбирает кости",
   "farkle.rival.invited": "%s предлагает сыграть",
   "farkle.rival.invited.more": "Цель: %s",
   "farkle.rival.cancel": "Отменить  Esc",

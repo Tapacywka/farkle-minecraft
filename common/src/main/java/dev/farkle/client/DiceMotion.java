@@ -13,6 +13,8 @@ final class DiceMotion {
     // coarser tracks across an edge contact can briefly put corners inside a face.
     private static final float DT = .001f;
     static final float EDGE = (float)FarkleSession.FIELD_EDGE;
+    /** No die comes closer than this to the middle of a standing cup. */
+    static final float CUP_ROOM = .225f;
     private final DieHull held = new DieHull();
     private final Vector3f contact = new Vector3f();
     private static final float GRAVITY = 10.5f;
@@ -212,7 +214,7 @@ final class DiceMotion {
                         if (other != null)
                             moved |= collide(d, other, null, ms);
                     }
-                    if (cup) moved |= avoidCup(d, ms);
+                    moved |= avoidCup(d, ms);
                     for (Recoil r : row) moved |= collide(d, null, r, ms);
                 }
                 // Clamp after all pairs, including neighbours moved by later dice.
@@ -266,11 +268,12 @@ final class DiceMotion {
         return true;
     }
 
+    // The near player's cup always stands on the board, also when the bot throws.
     private boolean avoidCup(Track d, int ms) {
         float dx = d.x - CupThrow.REST.x, dz = d.z - CupThrow.REST.z;
         float distance = (float)Math.hypot(dx, dz);
-        if (distance >= .225f) return false;
-        contact.set(distance == 0 ? 1 : dx / distance, .225f - distance,
+        if (distance >= CUP_ROOM || d.h >= CupThrow.CUP_H) return false;
+        contact.set(distance == 0 ? 1 : dx / distance, CUP_ROOM - distance,
                 distance == 0 ? 0 : dz / distance);
         return resolve(d, null, null, contact.x, 0, contact.z, ms);
     }

@@ -59,6 +59,7 @@
   "farkle.rival.busy.more": "The table is taken. You can wait here.",
   "farkle.rival.waiting": "Waiting for an opponent...",
   "farkle.rival.waiting.more": "Goal: %s. Let the other player use the table.",
+  "farkle.rival.choosing": "%s is choosing dice",
   "farkle.rival.invited": "%s offers you a match",
   "farkle.rival.invited.more": "Goal: %s",
   "farkle.rival.cancel": "Cancel  Esc",

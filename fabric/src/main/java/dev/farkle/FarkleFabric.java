@@ -18,10 +18,15 @@ public class FarkleFabric implements ModInitializer {
         FarkleMod.registerItems((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
         FarkleMod.registerBlockEntities((id, type) -> Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, type));
         PayloadTypeRegistry.playC2S().register(TableNet.Request.TYPE, TableNet.Request.CODEC);
+        PayloadTypeRegistry.playC2S().register(TableNet.Handle.TYPE, TableNet.Handle.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.State.TYPE, TableNet.State.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.Steps.TYPE, TableNet.Steps.CODEC);
+        PayloadTypeRegistry.playS2C().register(TableNet.Pick.TYPE, TableNet.Pick.CODEC);
+        PayloadTypeRegistry.playS2C().register(TableNet.Watch.TYPE, TableNet.Watch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(TableNet.Request.TYPE,
                 (request, context) -> TableNet.receive(context.player(), request));
+        ServerPlayNetworking.registerGlobalReceiver(TableNet.Handle.TYPE,
+                (handle, context) -> TableNet.receive(context.player(), handle));
         TableNet.toPlayer = ServerPlayNetworking::send;
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);

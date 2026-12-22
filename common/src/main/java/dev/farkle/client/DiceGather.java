@@ -10,7 +10,8 @@ final class DiceGather {
     private static final Vector3f PALM = new Vector3f(.13f, .65f, .65f);
     private static final int FEED = 108;
     private static final int DROP = 206;
-    private static final int RETREAT = 180;
+    /** The other hand has taken the cup by then. */
+    final int retreat;
     private final Vector3f[] sources;
     private final int[] order = new int[6];
     private final int[] contact = new int[6];
@@ -18,8 +19,28 @@ final class DiceGather {
     final long start;
     final int pour, withdraw, duration;
 
+    final boolean stowing;
+    final int down;
+    /** How much longer everything takes when another person does it. */
+    static final float CALM = 1.4f, OWN = 1.18f;
+    private final float pace;
+    private final int round;
+
     DiceGather(long start, Vector3f[] sources) {
+        this(start,sources,false);
+    }
+
+    DiceGather(long start, Vector3f[] sources, boolean stowing) {
+        this(start,sources,stowing,1);
+    }
+
+    /** @param pace above 1 for a slower and rounder movement */
+    DiceGather(long start, Vector3f[] sources, boolean stowing, float pace) {
+        this.stowing = stowing;
         this.start = start;
+        this.pace = pace;
+        round = pace > 1 ? 88 : 42;
+        retreat = pace > 1 ? 470 : 285;
         this.sources = sources;
         // Begin at the left edge, then take the nearest remaining die.
         int n = 0, time = 0;
@@ -42,12 +63,15 @@ final class DiceGather {
             previous = sources[next];
         }
         count = n;
-        pour = time + 230 + Math.round(130 * previous.distance(PALM));
+        pour = Math.max(time + 230 + Math.round(130 * previous.distance(PALM)), pace > 1 ? retreat + 380 : 0);
         withdraw = pour + (count - 1) * FEED + DROP;
-        duration = withdraw + FarkleSession.LEAN_MS;
+        down = withdraw + FarkleSession.LEAN_MS;
+        duration = down + (stowing ? 365 : 0);
     }
 
-    int elapsed(long now) { return (int)(now - start); }
+    int elapsed(long now) { return Math.round((now - start) / pace); }
+    /** The time at which this moment of the movement is shown. */
+    long at(int ms) { return start + Math.round(ms * pace); }
     int first() { return order[0]; }
     int landing(int i) { return pour + i * FEED + DROP; }
     int die(int i) { return order[i]; }
@@ -68,12 +92,26 @@ final class DiceGather {
     }
 
     // Blend nearby samples so a sweep across the row doesn't stop at each die.
-    private Vector3f palm(int ms) {
-        int r = Math.min(42, Math.max(0, Math.min(ms, pour - ms)));
+    Vector3f palm(int ms) {
+        int r = Math.min(round, Math.max(0, Math.min(ms, pour - ms)));
         Vector3f at = reach(ms);
-        if (r > 0) at.mul(.5f).fma(.25f, reach(ms-r)).fma(.25f, reach(ms+r));
+        if (r > 0 && round < 50) at.mul(.5f).fma(.25f, reach(ms-r)).fma(.25f, reach(ms+r));
+        else if (r > 0) at.mul(.3f).fma(.23f, reach(ms-r/2)).fma(.23f, reach(ms+r/2)).fma(.12f, reach(ms-r)).fma(.12f, reach(ms+r));
         float tip = progress(ms, pour, withdraw);
         return at.add(.053f * tip, .11f * tip * (1-tip), -.028f * tip);
+    }
+
+    /** How far another person's gathering hand has left its place on the table edge, 0..1. */
+    float reaching(int ms) {
+        float out = progress(ms, 0, Math.min(295, contact[order[0]]));
+        return stowing ? out * (1 - progress(ms, withdraw, down)) : out;
+    }
+
+    /** That hand itself: it keeps to the dice, but pours them from no higher than a seated person can. */
+    Vector3f fist(int ms) {
+        Vector3f p = palm(Math.min(ms, withdraw));
+        p.y = Math.min(.56f, p.y);
+        return p;
     }
 
     private Vector3f reach(int ms) {
@@ -126,11 +164,14 @@ final class DiceGather {
     }
 
     Matrix4f cup(int ms) {
-        if (ms < RETREAT) return null;
-        float lift = progress(ms, Math.max(RETREAT, pour - 540), pour - 40);
-        float back = progress(ms, withdraw, duration);
-        Matrix4f end = CupThrow.reloaded(0);
-        Vector3f at = new Vector3f(.60f, .26f, 1.64f).lerp(LOAD, lift)
+        return cup(ms, false);
+    }
+
+    Matrix4f cup(int ms, boolean outside) {
+        float lift = progress(ms, retreat, pour - 40);
+        float back = progress(ms, withdraw, down);
+        Matrix4f end = stowing ? CupCycle.parked() : CupCycle.throwPose(0, true, outside);
+        Vector3f at = new Vector3f(CupThrow.REST).lerp(LOAD, lift)
                 .lerp(end.getTranslation(new Vector3f()), back);
         at.y += .31f * lift * (1-lift) + .38f * back * (1-back);
         return new Matrix4f().translate(at).rotate(new Quaternionf().slerp(
@@ -139,15 +180,26 @@ final class DiceGather {
 
     Matrix4f arm(boolean left, int ms) {
         if (!left) {
-            if (ms >= RETREAT) return CupThrow.holdingArm(cup(ms), 0);
+            Matrix4f grip = CupThrow.holdingArm(cup(ms), 0);
+            if (stowing && ms > down) return grip.translateLocal(0,.05f*progress(ms,down,duration),progress(ms,down,duration));
+            if (ms >= retreat) return grip;
             Vector3f p = new Vector3f(.54f, .183f, .836f);
             Vector3f dir = new Vector3f(p).sub(.78f, .55f, 1.62f).normalize();
-            return CupThrow.reach(p.add(0, 0, progress(ms, 0, RETREAT)), dir, false);
+            float take = progress(ms, 0, retreat);
+            p.lerp(grip.transformPosition(new Vector3f(-6/16f,.75f,0)),take);
+            p.y += .3f*take*(1-take);
+            dir.lerp(grip.transformDirection(new Vector3f(0,1,0)).normalize(),take).normalize();
+            CupThrow.clearRim(cup(ms),dir,p);
+            return CupThrow.reach(p,dir,false);
         }
         Vector3f p = palm(ms);
         Vector3f dir = new Vector3f(p).sub(-.78f, .55f, 1.62f).normalize();
         Matrix4f cup = cup(ms);
-        if (ms > withdraw) {
+        if (stowing && ms > withdraw) {
+            float u = progress(ms,withdraw,down);
+            p.lerp(new Vector3f(-.51f,.20f,1.58f),u);
+            dir.set(p).sub(-.78f,.55f,1.62f).normalize();
+        } else if (ms > withdraw) {
             Matrix4f end = CupThrow.supportingArm(cup, 0);
             float u = progress(ms, withdraw, withdraw + 325);
             p.lerp(end.transformPosition(new Vector3f(6/16f, .75f, 0)), u)

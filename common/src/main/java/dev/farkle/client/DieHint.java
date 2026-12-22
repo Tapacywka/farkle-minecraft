@@ -6,7 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/** Shared by the collection, the tray and the close-up in the player's hand. */
+/** Shared by the collection, the open pouch and the close-up in the player's hand. */
 final class DieHint {
     private long appeared;
     private DieKind current;

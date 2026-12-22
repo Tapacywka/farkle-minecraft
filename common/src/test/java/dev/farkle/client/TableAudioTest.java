@@ -8,6 +8,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class TableAudioTest {
     private final TableAudio audio = new TableAudio();
 
+    @Test void gripPrecedesLiftAndRattleTracksTheSpectatorCup() {
+        long lift = 1000 - CupCycle.LIFT_MS;
+        audio.pickup(lift, Vec3.ZERO);
+        assertNull(audio.poll(lift-56));
+        assertEquals("leather", audio.poll(lift-55).sound());
+        assertNull(audio.poll(lift-1));
+        assertEquals("rim", audio.poll(lift).sound());
+        audio.throwCup(1000, 6, p -> new Vec3(p.x,p.y,p.z), true, false);
+        assertEquals("leather", audio.poll(1045).sound());
+        var cue = audio.poll(1000 + Math.round(1000 * CupThrow.SHAKE_UP));
+        var peak = CupCycle.throwPose(CupThrow.SHAKE_UP, false, true);
+        assertEquals("rattle", cue.sound());
+        assertEquals(new Vec3(peak.m30(),peak.m31(),peak.m32()), cue.point());
+    }
+
     @Test void eachDieSoundsAtItsOwnLandingInsideTheCup() {
         var sources = new org.joml.Vector3f[6];
         for (int count = 1; count <= 6; count++) {

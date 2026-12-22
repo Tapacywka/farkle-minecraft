@@ -3,7 +3,7 @@ package dev.farkle.client;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static dev.farkle.client.TrayMotion.ease;
+import static dev.farkle.client.PouchMotion.ease;
 
 /** Inspection in camera coordinates. The hand, die and mouth share one clock. */
 record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist,

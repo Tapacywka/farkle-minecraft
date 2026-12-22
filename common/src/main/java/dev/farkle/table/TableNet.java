@@ -11,6 +11,7 @@ import dev.farkle.game.MatchState;
 import dev.farkle.game.TurnStep;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -30,7 +32,7 @@ public final class TableNet {
     private static final Codec<Integer> DICE_MASK = Codec.intRange(0, 63);
     private static final Codec<List<Integer>> FACES = Codec.intRange(1, 6).listOf(6, 6);
 
-    private static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
+    static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
         return Codec.STRING.comapFlatMap(name -> {
             for (E value : type.getEnumConstants()) if (value.name().equals(name)) return DataResult.success(value);
             return DataResult.error(() -> "Unknown " + type.getSimpleName() + ' ' + name);
@@ -63,10 +65,11 @@ public final class TableNet {
     /**
      * The other person at the table.
      *
+     * @param id     the opponent in a match, whose hands are shown
      * @param target the goal this person offers to play to, or 0
      * @param facing where the addressee looks from their seat, a horizontal direction index, or -1 to choose freely
      */
-    public record Rival(Phase phase, String name, int target, int facing) {
+    public record Rival(Phase phase, String name, Optional<UUID> id, int target, int facing) {
         public enum Phase {
             /** The table is taken by somebody who does not look for an opponent. */
             BUSY,
@@ -82,6 +85,7 @@ public final class TableNet {
         static final Codec<Rival> CODEC = RecordCodecBuilder.create(i -> i.group(
                 byName(Phase.class).fieldOf("phase").forGetter(Rival::phase),
                 Codec.STRING.fieldOf("name").forGetter(Rival::name),
+                UUIDUtil.CODEC.optionalFieldOf("id").forGetter(Rival::id),
                 Codec.INT.fieldOf("target").forGetter(Rival::target),
                 Codec.intRange(-1, 3).fieldOf("facing").forGetter(Rival::facing)
         ).apply(i, Rival::new));
@@ -94,11 +98,17 @@ public final class TableNet {
             Codec.BOOL.optionalFieldOf("bank", false).forGetter(TurnStep::bank)
     ).apply(i, TurnStep::new));
 
-    /** What the player wants. The server decides whether it happens. */
-    public record Request(BlockPos table, Kind kind, int move, int mask, MatchSettings settings, List<DieKind> kit,
+    private static final Codec<Integer> HOVER = Codec.intRange(-1, 5);
+
+    /**
+     * What the player wants. The server decides whether it happens.
+     *
+     * @param hover the die the player points at while choosing, or -1
+     */
+    public record Request(BlockPos table, Kind kind, int move, int mask, int hover, MatchSettings settings, List<DieKind> kit,
                           boolean duel)
             implements CustomPacketPayload {
-        public enum Kind { OPEN, START, ROLL, BANK, GIVE_UP, LEAVE }
+        public enum Kind { OPEN, START, PICK, ROLL, BANK, GIVE_UP, LEAVE }
 
         public static final Type<Request> TYPE = new Type<>(FarkleMod.id("request"));
         public static final StreamCodec<ByteBuf, Request> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
@@ -106,21 +116,54 @@ public final class TableNet {
                 byName(Kind.class).fieldOf("kind").forGetter(Request::kind),
                 Codec.INT.fieldOf("move").forGetter(Request::move),
                 DICE_MASK.fieldOf("mask").forGetter(Request::mask),
+                HOVER.optionalFieldOf("hover", -1).forGetter(Request::hover),
                 SETTINGS.optionalFieldOf("settings", MatchSettings.DEFAULT).forGetter(Request::settings),
                 KIT.optionalFieldOf("kit", FarkleGame.ORDINARY).forGetter(Request::kit),
                 Codec.BOOL.optionalFieldOf("duel", false).forGetter(Request::duel)
         ).apply(i, Request::new)));
 
         public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit, boolean duel) {
-            return new Request(table, Kind.START, 0, 0, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel);
+            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel);
         }
 
         public static Request of(BlockPos table, Kind kind, int move, int mask) {
-            return new Request(table, kind, move, mask, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
+            return new Request(table, kind, move, mask, -1, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
+        }
+
+        public static Request pick(BlockPos table, int move, int mask, int hover) {
+            return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
         }
 
         @Override
         public Type<Request> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * What the player does with their dice pouch before a match, for the others to see. It decides nothing: the dice
+     * they play with come with the request to start.
+     *
+     * @param die the die it is about, numbered as in {@link Pouch}
+     */
+    public record Handle(BlockPos table, Act act, int die, float yaw, float pitch) implements CustomPacketPayload {
+        public enum Act { OPEN, SWAP, LIFT, TURN, PUT_BACK, CANCEL, THROW, STOW }
+
+        public static final Type<Handle> TYPE = new Type<>(FarkleMod.id("handle"));
+        public static final StreamCodec<ByteBuf, Handle> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("table").forGetter(Handle::table),
+                byName(Act.class).fieldOf("act").forGetter(Handle::act),
+                Codec.INT.optionalFieldOf("die", -1).forGetter(Handle::die),
+                Codec.FLOAT.optionalFieldOf("yaw", 0f).forGetter(Handle::yaw),
+                Codec.FLOAT.optionalFieldOf("pitch", 0f).forGetter(Handle::pitch)
+        ).apply(i, Handle::new)));
+
+        public static Handle of(BlockPos table, Act act, int die) {
+            return new Handle(table, act, die, 0, 0);
+        }
+
+        @Override
+        public Type<Handle> type() {
             return TYPE;
         }
     }
@@ -157,14 +200,68 @@ public final class TableNet {
         }
     }
 
+    /** The dice a person has picked so far, and the one they point at or -1, for those who watch them choose. */
+    public record Pick(BlockPos table, int move, int mask, int hover) implements CustomPacketPayload {
+        public static final Type<Pick> TYPE = new Type<>(FarkleMod.id("pick"));
+        public static final StreamCodec<ByteBuf, Pick> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("table").forGetter(Pick::table),
+                Codec.INT.fieldOf("move").forGetter(Pick::move),
+                DICE_MASK.fieldOf("mask").forGetter(Pick::mask),
+                HOVER.optionalFieldOf("hover", -1).forGetter(Pick::hover)
+        ).apply(i, Pick::new)));
+
+        @Override
+        public Type<Pick> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * A match for the people around the table, as its first player sees it.
+     *
+     * @param guest the second person, absent against the bot
+     * @param facing where the first player looks
+     */
+    public record Shown(MatchState match, UUID host, Optional<UUID> guest, int facing) {
+        static final Codec<Shown> CODEC = RecordCodecBuilder.create(i -> i.group(
+                MATCH.fieldOf("match").forGetter(Shown::match),
+                UUIDUtil.CODEC.fieldOf("host").forGetter(Shown::host),
+                UUIDUtil.CODEC.optionalFieldOf("guest").forGetter(Shown::guest),
+                Codec.intRange(0, 3).fieldOf("facing").forGetter(Shown::facing)
+        ).apply(i, Shown::new));
+    }
+
+    /** What onlookers see on this table from now on; steps follow as for the players. */
+    public record Watch(BlockPos table, Optional<Shown> shown) implements CustomPacketPayload {
+        public static final Type<Watch> TYPE = new Type<>(FarkleMod.id("watch"));
+        public static final StreamCodec<ByteBuf, Watch> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("table").forGetter(Watch::table),
+                Shown.CODEC.optionalFieldOf("shown").forGetter(Watch::shown)
+        ).apply(i, Watch::new)));
+
+        @Override
+        public Type<Watch> type() {
+            return TYPE;
+        }
+    }
+
     private TableNet() {
     }
 
     /** Runs on the server thread. The position comes from the client, so nothing about it is trusted. */
     public static void receive(ServerPlayer player, Request request) {
-        if (player.level().isLoaded(request.table())
-                && player.level().getBlockEntity(request.table()) instanceof dev.farkle.block.DiceTableBlockEntity table) {
-            table.receive(player, request);
-        }
+        var table = table(player, request.table());
+        if (table != null) table.receive(player, request);
+    }
+
+    /** Runs on the server thread. */
+    public static void receive(ServerPlayer player, Handle handle) {
+        var table = table(player, handle.table());
+        if (table != null) table.handle(player, handle);
+    }
+
+    private static dev.farkle.block.DiceTableBlockEntity table(ServerPlayer player, BlockPos pos) {
+        return player.level().isLoaded(pos)
+                && player.level().getBlockEntity(pos) instanceof dev.farkle.block.DiceTableBlockEntity table ? table : null;
     }
 }

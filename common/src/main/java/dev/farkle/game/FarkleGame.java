@@ -28,7 +28,11 @@ public final class FarkleGame {
     private final DieKind[][] kits = new DieKind[2][6];
 
     public DieKind kind(int index) {
-        return kits[current][index];
+        return kind(current, index);
+    }
+
+    public DieKind kind(int side, int index) {
+        return kits[side][index];
     }
     public final MatchSettings settings;
     private BotStrategy strategy;

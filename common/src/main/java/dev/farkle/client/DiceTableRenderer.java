@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +22,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-/** Draws the dice of the game in progress on top of its table, and the first-person arm with the dice cup. */
+/** Draws the dice of the game in progress on top of its table, and the arms of the one who plays with the dice cup. */
 public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEntity> {
 
     private static final ResourceLocation DIE_TEXTURE = FarkleMod.id("textures/entity/carved_die.png");
@@ -31,21 +32,34 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
     public DiceTableRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    /** NeoForge asks for this before drawing: dice, cup and arms reach beyond the block of the block entity. */
+    public net.minecraft.world.phys.AABB getRenderBoundingBox(DiceTableBlockEntity table) {
+        return new net.minecraft.world.phys.AABB(table.getBlockPos()).expandTowards(1, 0, 1).inflate(1.5);
+    }
+
     @Override
     public void render(DiceTableBlockEntity table, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         FarkleSession session = FarkleClient.at(table);
-        if (session == null || table.getLevel() == null) {
+        TableSetup setup = FarkleClient.setup(table);
+        if (session == null && setup == null || table.getLevel() == null) {
             return;
         }
 
-        int topLight = LevelRenderer.getLightColor(table.getLevel(), session.surface() < 1 ? table.getBlockPos() : table.getBlockPos().above());
+        double surface = setup == null ? session.surface() : setup.middle.y;
+        int topLight = LevelRenderer.getLightColor(table.getLevel(), surface < 1 ? table.getBlockPos() : table.getBlockPos().above());
+        if (setup != null) setup.render(net.minecraft.Util.getMillis(), pose, buffers, topLight);
+        if (session == null) return;
         // The level renderer puts the view rotation in the model-view matrix; the pose only holds the block offset.
         Matrix4f toClip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
+        session.sample();
+        if (session.watching()) session.audio.playDue(session.frameTime(), session.table);
         long now = session.frameTime();
-        if (session.selection != null) {
-            session.selection.render(session, now, toClip, pose, buffers, topLight);
+        if (session.configuring) {
+            session.renderChoice(toClip, pose, buffers, topLight);
             return;
         }
+        // The match begins on the board only once the pouches are off it.
+        if (setup != null && setup.busy(now) && session.game.phase == dev.farkle.game.FarkleGame.Phase.START) return;
         for (int i = 0; i < 6; i++) {
             FarkleSession.Die die = session.dice[i];
             if (!session.isVisible(i, now)) {
@@ -66,18 +80,37 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             project(toClip, pose, die);
             pose.mulPose(session.rotation(i, now));
             pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-            die(session.game.kind(i), pose, buffers, topLight);
+            die(session.visibleKind(i), pose, buffers, topLight);
             pose.popPose();
         }
         Matrix4f cup = session.cup(now);
-        float t = session.throwTime(now);
-        boolean throwing = cup != null && t >= 0;
-        Matrix4f left = throwing ? (t < CupThrow.SHAKE_UP ? CupThrow.supportingArm(cup, t)
-                : CupThrow.leftArm(t)) : session.pickingArm(true, now);
-        Matrix4f right = throwing ? CupThrow.holdingArm(cup, t) : session.pickingArm(false, now);
-        if (throwing || left != null || right != null) {
+        if (cup == null && session.parkedCup(false)) parked(session, false, pose, buffers, topLight);
+        if (session.parkedCup(true)) parked(session, true, pose, buffers, topLight);
+        Matrix4f left = session.arm(true, now);
+        Matrix4f right = session.arm(false, now);
+        if (cup != null || left != null || right != null) {
             renderHands(session, cup, left, right, pose, buffers, topLight);
         }
+    }
+
+    private static void parked(FarkleSession session, boolean opposite, PoseStack pose, MultiBufferSource buffers, int light) {
+        Vector3f center = new Vector3f(CupThrow.REST);
+        if (opposite) center.mul(-1,1,-1);
+        Vec3 at = session.fromTable(center);
+        shadow(pose,buffers,at,CupThrow.CUP_W,light,session.surface());
+        pose.pushPose();
+        pose.translate(at.x,at.y,at.z);
+        var facing = session.tableRotation();
+        if (opposite) facing.rotateY(net.minecraft.util.Mth.PI);
+        pose.mulPose(facing);
+        var stored = session.parkedLoad(opposite);
+        filledCup(stored,stored == null ? 0 : stored.length,pose,buffers,light);
+        pose.popPose();
+    }
+
+    private static void cupMesh(PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
+        TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
     }
 
     // Cup and forearm are posed in table space (see CupThrow): origin at the middle of the table top.
@@ -92,7 +125,8 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         pose.translate(top.x, top.y, top.z);
         pose.mulPose(session.tableRotation());
 
-        arms(left, arm, pose, buffers, light);
+        // Another person reaches with the arms of their own body (see PlayerReach).
+        if (session.otherHands() == null) arms(left, arm, pose, buffers, light);
         if (cup != null) {
             pose.pushPose();
             pose.mulPose(cup);
@@ -102,11 +136,10 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
                 pose.pushPose();
                 pose.mulPose(inside);
                 pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-                die(session.game.kind(session.loadedIndex(i)), pose, buffers, light);
+                die(session.loadedKind(i), pose, buffers, light);
                 pose.popPose();
             }
-            pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-            TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
+            cupMesh(pose,buffers,light);
             pose.popPose();
         }
         pose.popPose();
@@ -121,9 +154,46 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
                 FarkleMod.id("textures/entity/pouch_leather.png"))), light, overlay);
     }
 
-    static void tray(PoseStack pose, MultiBufferSource buffers, int light) {
-        TableMeshes.TRAY.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(
-                FarkleMod.id("textures/entity/dice_tray.png"))),light,OverlayTexture.NO_OVERLAY);
+    /** @param pull where the ends of the cord are drawn to */
+    static void leather(Leather leather, Vector3f pull, PoseStack pose, MultiBufferSource buffers, int light) {
+        // The dice may have asked for other textures since, so every buffer is fetched right before it is filled.
+        leather.drawSkin(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/entity/pouch_leather.png"))), light);
+        leather.drawCord(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/entity/pouch_leather.png"))), light, pull);
+        leather.drawLining(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/entity/pouch_lining.png"))), light);
+    }
+
+    /** A cup in table space with the first of these dice in it. */
+    static void cup(PouchSpread.Side side, Matrix4f cup, FarkleSession.PackedDie[] dice, int count,
+                    PoseStack pose, MultiBufferSource buffers, int light) {
+        Vec3 at = side.at(cup.getTranslation(new Vector3f()));
+        shadow(pose,buffers,at,CupThrow.CUP_W,light,(float)side.middle().y);
+        pose.pushPose();
+        pose.translate(side.middle().x,side.middle().y,side.middle().z);
+        pose.mulPose(side.turn());
+        pose.mulPose(cup);
+        filledCup(dice,count,pose,buffers,light);
+        pose.popPose();
+    }
+
+    private static void filledCup(FarkleSession.PackedDie[] dice, int count, PoseStack pose, MultiBufferSource buffers, int light) {
+        for (int i=0; i<count; i++) {
+            var atRest = CupLoad.rest(i,dice.length);
+            pose.pushPose();
+            pose.translate(atRest.x,atRest.y,atRest.z);
+            pose.mulPose(dice[i].rotation());
+            pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
+            die(dice[i].kind(),pose,buffers,light);
+            pose.popPose();
+        }
+        cupMesh(pose,buffers,light);
+    }
+
+    static void stool(PoseStack pose, MultiBufferSource buffers, int light) {
+        TableMeshes.STOOL.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(
+                FarkleMod.id("textures/block/tavern_frame.png"))), light, OverlayTexture.NO_OVERLAY);
     }
 
     static ResourceLocation dieTexture(dev.farkle.game.DieKind kind) {
@@ -140,18 +210,19 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
     }
 
     static void arms(Matrix4f left, Matrix4f arm, PoseStack pose, MultiBufferSource buffers, int light) {
-        Minecraft mc = Minecraft.getInstance();
-        boolean slim = mc.player.getSkin().model() == PlayerSkin.Model.SLIM;
+        AbstractClientPlayer player = Minecraft.getInstance().player;
+        var renderer = (PlayerRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
+        boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
         if (left != null) {
             pose.pushPose();
             pose.mulPose(slim ? CupThrow.fitSlim(left, true) : left);
-            ((PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).renderLeftHand(pose, buffers, light, mc.player);
+            renderer.renderLeftHand(pose, buffers, light, player);
             pose.popPose();
         }
         if (arm != null) {
             pose.pushPose();
             pose.mulPose(slim ? CupThrow.fitSlim(arm, false) : arm);
-            ((PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).renderRightHand(pose, buffers, light, mc.player);
+            renderer.renderRightHand(pose, buffers, light, player);
             pose.popPose();
         }
     }

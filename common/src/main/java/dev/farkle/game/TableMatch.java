@@ -71,8 +71,7 @@ public final class TableMatch {
 
     /** Scores the picked dice and throws the rest, or banks. Returns null and changes nothing if the rules forbid it. */
     public List<TurnStep> play(int seat, int expectedMove, int mask, boolean bank) {
-        if (expectedMove != move || game.phase != FarkleGame.Phase.CHOOSING || game.current != seat
-                || (mask & ~game.freeMask()) != 0) {
+        if (!considers(seat, expectedMove, mask)) {
             return null;
         }
         game.select(mask);
@@ -85,7 +84,13 @@ public final class TableMatch {
         return advance();
     }
 
-    /** The same steps for the opponent of the one who decided, who has yet to see the decision. */
+    /** Whether this side may be thinking about these dice right now. */
+    public boolean considers(int seat, int expectedMove, int mask) {
+        return expectedMove == move && game.phase == FarkleGame.Phase.CHOOSING && game.current == seat
+                && (mask & ~game.freeMask()) == 0;
+    }
+
+    /** The same steps for the opponent of the one who decided and for onlookers, who have yet to see the decision. */
     public static List<TurnStep> seenByRival(int mask, boolean bank, List<TurnStep> steps) {
         List<TurnStep> all = new ArrayList<>();
         all.add(TurnStep.picked(mask, bank));

@@ -30,6 +30,9 @@ public abstract class CameraMixin {
     @Shadow
     public abstract float getXRot();
 
+    @Shadow
+    private boolean detached;
+
     // Moves the camera to the table (seated view, then leaning over it) while a game is open.
     @Inject(method = "setup", at = @At("TAIL"))
     private void farkle$tableCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
@@ -37,6 +40,7 @@ public abstract class CameraMixin {
         if (view != null) {
             setPosition(view.pos());
             setRotation(view.yaw(), view.pitch());
+            this.detached = false; // in third person the player's own body would stand in the way
         }
     }
 }

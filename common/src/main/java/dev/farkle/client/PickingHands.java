@@ -3,107 +3,62 @@ package dev.farkle.client;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Two independent gestures in board coordinates. A click never waits for a wrist to return. */
+/** The viewer's own hands over the board. A click counts at once; the hand follows it without haste. */
 final class PickingHands {
-    static final int CONTACT = 175;
-    static final int SLIDE = 120;
-    static final int GATHER = 650;
-    private final Hand left = new Hand(-1);
-    private final Hand right = new Hand(1);
+    /** They are quicker than those of others, whose owners nobody waits for. */
+    static final float PACE = .64f;
+    private final QuietHands hands = new QuietHands(home(true), home(false));
+    private final Vector3f[] drawn = {new Vector3f(), new Vector3f()};
+    private final long[] lastFrame = {-1, -1};
+
+    /** Where they rest, on both sides of the picture. */
+    static Vector3f home(boolean left) {
+        return left ? new Vector3f(-.54f, .183f, .864f) : new Vector3f(.54f, .183f, .836f);
+    }
 
     static float smooth(float t) {
         t = Math.clamp(t, 0, 1);
         return t * t * (3 - 2 * t);
     }
 
-    private Hand nearest(float x, long now) {
-        if (Math.abs(x) < 0.12f && left.busy(now) != right.busy(now)) {
-            return left.busy(now) ? right : left;
+    /** @return how long it takes until a hand is at the die */
+    int touch(Vector3f at, float shift, long now) {
+        return hands.touch(at, shift, PACE, now);
+    }
+
+    /** Carries a die to its row, over the others if need be. */
+    void carry(Vector3f from, Vector3f to, boolean over, boolean useLeft, long now) {
+        hands.carry(from, to, over, useLeft, PACE, now);
+    }
+
+    /** How far a hand still is from its place of rest, where the next movement expects it. */
+    Vector3f away(boolean useLeft, long now) {
+        return hands.point(useLeft, null, now).sub(home(useLeft));
+    }
+
+    /** The end of the wrist. A hand at rest moves a little towards the die that is looked at. */
+    private Vector3f point(boolean useLeft, Vector3f hover, long now) {
+        int i = useLeft ? 0 : 1;
+        Vector3f tip = hands.point(useLeft, null, now);
+        Vector3f lean = new Vector3f();
+        if (hover != null && hover.x < 0 == useLeft && !hands.busy(useLeft, now)) {
+            lean.set((hover.x - tip.x) * .18f, .042f, -.072f);
         }
-        return x < 0 ? left : right;
-    }
-
-    void touch(Vector3f at, float shift, long now) {
-        nearest(at.x, now).begin(at, new Vector3f(at).add(0,0,shift), false, now);
-    }
-
-    void gather(Vector3f from, Vector3f to, boolean useLeft, long now) {
-        (useLeft ? left : right).begin(from, to, true, now);
+        float dt = Math.clamp(now - lastFrame[i], 0L, 100L);
+        lastFrame[i] = now;
+        drawn[i].lerp(lean, 1 - (float) Math.exp(-dt / 130));
+        float breath = (float) Math.sin(now * .0021 + (useLeft ? -.38 : .38));
+        return tip.add(drawn[i]).add(0, breath * .005f, 0);
     }
 
     Matrix4f pose(boolean useLeft, Vector3f hover, float presence, long now) {
-        Hand h = useLeft ? left : right;
-        Vector3f aim = hover != null && nearest(hover.x, now) == h ? hover : null;
-        Vector3f tip = h.position(aim, now);
+        int side = useLeft ? -1 : 1;
+        Vector3f tip = point(useLeft, hover, now);
         // Opposing clicks can overlap. Keep the two sleeves on their own side of the gap.
-        Vector3f other = (useLeft ? right : left).sample(now);
-        float gap = h.side * (tip.x - other.x);
-        if (gap < 0.245f) tip.x += h.side * (0.245f - gap) / 2;
-        Vector3f direction = new Vector3f(tip).sub(h.side * 0.78f, 0.55f, 1.62f).normalize();
-        tip.z += 0.94f * (1 - smooth(presence));
+        float gap = side * (tip.x - hands.point(!useLeft, null, now).x);
+        if (gap < .245f) tip.x += side * (.245f - gap) / 2;
+        Vector3f direction = new Vector3f(tip).sub(side * .78f, .55f, 1.62f).normalize();
+        tip.z += .94f * (1 - smooth(presence));
         return CupThrow.reach(tip, direction, useLeft);
-    }
-
-    private static final class Hand {
-        final int side;
-        final Vector3f ready = new Vector3f();
-        final Vector3f start = new Vector3f();
-        final Vector3f contact = new Vector3f();
-        final Vector3f release = new Vector3f();
-        long lastFrame = -1;
-        long began = Long.MIN_VALUE / 2;
-        boolean gathering;
-
-        Hand(int side) {
-            this.side = side;
-            ready.set(rest(0));
-        }
-
-        Vector3f rest(long now) {
-            float breath = (float) Math.sin(now * 0.0021 + side * 0.38);
-            return new Vector3f(side * 0.54f, 0.183f + breath * 0.005f, 0.85f - side * 0.014f);
-        }
-
-        boolean busy(long now) {
-            return now - began < (gathering ? GATHER : 450);
-        }
-
-        void begin(Vector3f from, Vector3f to, boolean gather, long now) {
-            start.set(sample(now));
-            gathering = gather;
-            began = now;
-            // Use the inside corner of the wrist to keep the top face readable.
-            contact.set(from.x + side * 0.119f, 0.195f, from.z + 0.038f);
-            release.set(to.x + side * 0.119f, 0.198f, to.z + 0.038f);
-        }
-
-        Vector3f position(Vector3f hover, long now) {
-            Vector3f target = rest(now);
-            if (hover != null) {
-                target.x += (hover.x - target.x) * 0.18f;
-                target.y += 0.042f;
-                target.z -= 0.072f;
-            }
-            float dt = Math.clamp(now - lastFrame, 0L, 100L);
-            ready.lerp(target, 1 - (float)Math.exp(-dt / 68));
-            lastFrame = now;
-            return sample(now);
-        }
-
-        Vector3f sample(long now) {
-            float age = now - began;
-            if (!busy(now)) return new Vector3f(ready);
-            if (age < CONTACT) return arc(start, contact, age / CONTACT, 0.078f);
-            int releaseAt = gathering ? GATHER - 160 : CONTACT + SLIDE;
-            if (age < releaseAt) {
-                return arc(contact, release, (age - CONTACT) / (releaseAt - CONTACT), gathering ? 0.052f : 0.012f);
-            }
-            return arc(release, ready, (age - releaseAt) / (gathering ? 160 : 155), 0.083f);
-        }
-
-        private Vector3f arc(Vector3f a, Vector3f b, float t, float height) {
-            float u = smooth(t);
-            return new Vector3f(a).lerp(b, u).add(0, 4 * u * (1 - u) * height, 0);
-        }
     }
 }

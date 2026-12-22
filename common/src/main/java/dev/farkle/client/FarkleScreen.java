@@ -70,6 +70,7 @@ public class FarkleScreen extends Screen {
     private final FarkleSession session;
     private final MatchMenu menu;
     private boolean hudWasHidden;
+    private float yaw, pitch; // where the player looked before sitting down
     private int rulesPage; // 0 = closed
     private int holdKey = -1;
     private long holdStart;
@@ -109,7 +110,7 @@ public class FarkleScreen extends Screen {
             session.playPerson(new MatchSettings(session.rival.target(), MatchSettings.DEFAULT.difficulty(),
                     MatchSettings.DEFAULT.style()), kit);
         } else if (menu.person()) session.playPerson(menu.settings(), kit);
-        else if (session.selection != null) session.beginKit(menu.settings(), session.selection);
+        else if (session.selection != null) session.beginKit(menu.settings(), session.selection.pouch());
         else session.newGame(menu.settings());
     }
 
@@ -177,13 +178,16 @@ public class FarkleScreen extends Screen {
             onClose();
             return;
         }
+        session.look(minecraft.player);
         if (pendingPouch && rulesPage == 0) {
             pendingPouch = false;
             startMatch();
         }
         if (session.selection != null && session.selection.done(session.frameTime())) {
-            if (session.selection.collection.equals(dev.farkle.DicePouch.atTable(minecraft.player))) {
-                begin(session.selection.kit());
+            var pouch = session.selection.pouch();
+            if (pouch.end() != dev.farkle.table.Pouch.End.CANCEL
+                    && session.selection.collection.equals(dev.farkle.DicePouch.atTable(minecraft.player))) {
+                begin(pouch.kit());
             } else session.selection = null;
             return;
         }
@@ -242,7 +246,12 @@ public class FarkleScreen extends Screen {
         if (session.configuring && rulesPage == 0) {
             session.hovered = -1;
             hints = List.of();
-            if (session.hasNotice()) menu.renderNotice(graphics, font, width, height, guiScale(), mouseX, mouseY, session.rival);
+            Component guest = session.company();
+            if (guest != null) {
+                // The table stays in sight while the one across chooses their dice.
+                PouchScreen.line(graphics, font, Component.translatable("farkle.rival.choosing", guest), width, 12);
+                PouchScreen.line(graphics, font, Component.translatable("farkle.rival.cancel"), width, height - 18);
+            } else if (session.hasNotice()) menu.renderNotice(graphics, font, width, height, guiScale(), mouseX, mouseY, session.rival);
             else menu.render(graphics, font, width, height, guiScale(), mouseX, mouseY);
             return;
         }
@@ -486,13 +495,14 @@ public class FarkleScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (session.selection != null) {
-            session.selection.click(session, mouseX, mouseY, button);
+            session.selection.click(mouseX, mouseY, button);
             return true;
         }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
         }
         if (session.configuring && rulesPage == 0) {
+            if (session.company() != null) return true;
             return menuAction(session.hasNotice() ? menu.clickNotice(mouseX, mouseY, session.rival) : menu.click(mouseX, mouseY));
         }
         Hint h = hintAt(mouseX, mouseY);
@@ -536,7 +546,7 @@ public class FarkleScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (session.selection != null) {
-            session.selection.key(session, keyCode);
+            session.selection.key(keyCode, session.invited() || menu.person());
             return true;
         }
         if (session.configuring && rulesPage == 0) return menuAction(session.hasNotice() ? MatchMenu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
@@ -577,11 +587,18 @@ public class FarkleScreen extends Screen {
         Minecraft mc = Minecraft.getInstance(); // the minecraft field is not set yet in added()
         hudWasHidden = mc.options.hideGui;
         mc.options.hideGui = true;
+        yaw = mc.player.getYRot();
+        pitch = mc.player.getXRot();
     }
 
     @Override
     public void removed() {
-        Minecraft.getInstance().options.hideGui = hudWasHidden;
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.hideGui = hudWasHidden;
+        if (mc.player != null) {
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
+        }
         session.hide();
     }
 

@@ -161,7 +161,7 @@ class DiceMotionTest {
                             a.set(track.rotation(t));
                             assertTrue(p.y >= 0 && Math.max(Math.abs(p.x) + a.width,
                                     Math.abs(p.z) + a.depth) <= DiceMotion.EDGE + 1e-6);
-                            if (cup) assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= .224);
+                            assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= .224);
                             for (int k = 0; k < held.size(); k++) {
                                 Vector3f fixed = motion.row[k].offset(t).add(held.get(k));
                                 assertFalse(a.contact(fixedHull, p.x - fixed.x,

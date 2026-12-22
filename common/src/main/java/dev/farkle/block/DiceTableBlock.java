@@ -1,6 +1,8 @@
 package dev.farkle.block;
 
 import com.mojang.serialization.MapCodec;
+import dev.farkle.FarkleMod;
+import dev.farkle.client.FarkleClient;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +19,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -159,6 +163,13 @@ public class DiceTableBlock extends BaseEntityBlock {
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return state.getValue(CORNER) == 0 ? new DiceTableBlockEntity(pos, state) : null;
+    }
+
+    @Override
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        // The client class is only touched when a client ticks the table.
+        return level.isClientSide ? createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> FarkleClient.tick(table))
+                : createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> table.tick());
     }
 
     @Override

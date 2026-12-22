@@ -80,10 +80,9 @@ final class TableMeshes {
     private static final float[] BAG_HEIGHT={-.5f,-.383f,-.18f,.035f,.154f,.208f,.255f,.417f,.417f,.205f,-.19f,-.414f};
     private static final float[] BAG_FOLD={.003f,.009f,.009f,.02f,.029f,.006f,.006f,.025f,.021f,.004f,.008f,0};
     static final TableMeshes BAG = bag();
-    static final TableMeshes TRAY = tray();
 
     // The hem alternates raised pleats and recessed folds. The bag retains
-    // this shape when tipped over the tray or held for inspection.
+    // this shape when held for inspection.
     private static Vector3f fold(int i, int k) {
         float angle = (i & 15) * (float)Math.PI / 8;
         float pleat = (i & 1)==0 ? 1 : -1;
@@ -126,6 +125,45 @@ final class TableMeshes {
         return mesh;
     }
 
+    /** Drawn under a player at a table. Its origin is on the floor below the seat, the table is towards -z. */
+    static final TableMeshes STOOL = stool();
+    /** The rail for the feet, and the top of the seat, above the floor. */
+    static final float FOOT_REST = .286f, STOOL_SEAT = .563f;
+
+    private static TableMeshes stool() {
+        var mesh = new TableMeshes();
+        float top = 9/16f, leg = 2/16f, spread = 2.6f/16;
+        mesh.beam(0,top-1/16f,0,7.6f/16,2/16f,7/16f,0xffe8d9cd);
+        for (int x : new int[]{-1,1}) {
+            for (int z : new int[]{-1,1}) mesh.beam(x*spread,(top-leg)/2,z*spread*.9f,leg,top-leg,leg,-1);
+            mesh.beam(x*spread,.17f,0,1.2f/16,1.2f/16,3.2f/16,0xffd8c8bc);
+            mesh.beam(x*spread,FOOT_REST-.03f,-.215f,1.2f/16,1.2f/16,1.6f/16,0xffd8c8bc);
+        }
+        mesh.beam(0,.17f,spread*.9f,3.4f/16,1.2f/16,1.2f/16,0xffd8c8bc);
+        // The brass-bound rail under the feet.
+        mesh.box(0,FOOT_REST-.034f,-.262f,7.4f/16,1.1f/16,1.2f/16,0,.127f,.45f,.18f,-1);
+        return mesh;
+    }
+
+    /** A piece of dark table wood, 64 texels to the block, with its grain along the longer side of every face. */
+    private void beam(float x,float y,float z,float w,float h,float d,int tint) {
+        float[] size = {w,h,d};
+        int shift = Math.floorMod(Math.round((x*3+z*5+y)*64),24);
+        for (int axis=0;axis<3;axis++) for (int sign : new int[]{-1,1}) {
+            var c = new Vector3f[4];
+            for (int j=0;j<4;j++) c[j]=point(axis,sign,j==0||j==3?-.5f:.5f,j<2?-.5f:.5f).mul(w,h,d).add(x,y,z);
+            float across=size[(axis+1)%3], along=size[(axis+2)%3];
+            int turn=0;
+            if (across>along) {
+                float swap=across; across=along; along=swap;
+                turn=1;
+            }
+            float u=shift/64f;
+            quad(c[turn],c[turn+1],c[(turn+2)%4],c[(turn+3)%4],new Vector3f().setComponent(axis,sign),
+                    u,.5f,u+across,.5f+Math.min(.5f,along),tint);
+        }
+    }
+
     private void knot(float x,float y,float z,float w,float h,float d,int tint) {
         box(x,y,z,w,h,d,0,.13f,.09f,.18f,tint);
     }
@@ -137,41 +175,6 @@ final class TableMeshes {
             for(int j=0;j<4;j++) c[j]=point(axis,sign,j==0||j==3?-.5f:.5f,j<2?-.5f:.5f)
                     .mul(w,h,d).add(x,y,z);
             quad(c[0],c[1],c[2],c[3],new Vector3f().setComponent(axis,sign),u,v,u1,v1,tint);
-        }
-    }
-
-    // A single continuous lining with a raised, bevelled rim. The top UVs
-    // use one atlas rectangle so the bindings meet exactly at the corners.
-    private static TableMeshes tray() {
-        var mesh = new TableMeshes();
-        float[] inset = {0,0,1,3,4};
-        float[] height = {.003f,.072f,.086f,.086f,TrayMotion.FLOOR};
-        for (int i=0;i<4;i++) {
-            for (int k=0;k<4;k++) {
-                var a=corner(i,inset[k],height[k]);
-                var b=corner(i+1,inset[k],height[k]);
-                var c=corner(i+1,inset[k+1],height[k+1]);
-                var d=corner(i,inset[k+1],height[k+1]);
-                if (k==0) mesh.quad(a,b,c,d,new Vector3f(a).add(b),.12f,0,.87f,.042f,0xffbc976f);
-                else mesh.trayFace(a,b,c,d);
-            }
-        }
-        mesh.trayFace(corner(0,4,TrayMotion.FLOOR),corner(1,4,TrayMotion.FLOOR),
-                corner(2,4,TrayMotion.FLOOR),corner(3,4,TrayMotion.FLOOR));
-        mesh.quad(corner(0,0,.003f),corner(1,0,.003f),corner(2,0,.003f),corner(3,0,.003f),
-                new Vector3f(0,-1,0),0,0,1,.04f,-1);
-        return mesh;
-    }
-
-    private static Vector3f corner(int i,float inset,float y) {
-        return new Vector3f(((i+1)&2)==0?-1:1,0,(i&2)==0?-1:1)
-                .mul((40-inset)/64,1,(24-inset)/64).add(0,y,0);
-    }
-
-    private void trayFace(Vector3f a,Vector3f b,Vector3f c,Vector3f d) {
-        var normal=new Vector3f(d).sub(a).cross(new Vector3f(b).sub(a)).normalize();
-        for (var p : new Vector3f[]{a,d,c,b}) {
-            vertices.add(new Vertex(p,normal,.5f+p.x*.8f,.5f+p.z*4/3,-1));
         }
     }
 

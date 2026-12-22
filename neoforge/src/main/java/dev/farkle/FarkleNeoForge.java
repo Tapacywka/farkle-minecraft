@@ -30,8 +30,12 @@ public class FarkleNeoForge {
         event.registrar("1")
                 .playToServer(TableNet.Request.TYPE, TableNet.Request.CODEC,
                         (request, context) -> TableNet.receive((ServerPlayer) context.player(), request))
+                .playToServer(TableNet.Handle.TYPE, TableNet.Handle.CODEC,
+                        (handle, context) -> TableNet.receive((ServerPlayer) context.player(), handle))
                 .playToClient(TableNet.State.TYPE, TableNet.State.CODEC, (state, context) -> FarkleClient.receive(state))
-                .playToClient(TableNet.Steps.TYPE, TableNet.Steps.CODEC, (steps, context) -> FarkleClient.receive(steps));
+                .playToClient(TableNet.Steps.TYPE, TableNet.Steps.CODEC, (steps, context) -> FarkleClient.receive(steps))
+                .playToClient(TableNet.Pick.TYPE, TableNet.Pick.CODEC, (pick, context) -> FarkleClient.receive(pick))
+                .playToClient(TableNet.Watch.TYPE, TableNet.Watch.CODEC, (watch, context) -> FarkleClient.receive(watch));
     }
 
     private static void addDice(LootTableLoadEvent event) {
