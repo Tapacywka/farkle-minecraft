@@ -14,3 +14,5 @@
 *.pyd binary
 *.cfg text eol=lf
 *.jks binary
+*.jpg binary
+*.webp binary

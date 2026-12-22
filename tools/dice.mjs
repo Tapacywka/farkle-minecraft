@@ -96,16 +96,6 @@ paint('contact',32,32,(x,y)=>{
   const r=Math.hypot(x-15.5,y-15.5)/16;
   return [32,13,5,164*Math.max(0,1-r*r)**2];
 });
-// Wool lining, edge binding, brass studs and dark oak frame.
-paint('dice_tray',80,48,(x,y)=>{
-  const u=Math.min(x,79-x),v=Math.min(y,47-y),d=Math.min(u,v);
-  if(u<6&&v<6&&u+v<=6)return shade([178,125,62],d===1?38:-10);
-  if(d<3)return shade([102,59,32],[17,0,-29][d]+noise(x,y)*8);
-  if(d===3)return [190,144,75];
-  if(d===4)return [22,44,32];
-  if(d===5 && (u+v)%4<2)return [102,126,83];
-  return shade([49,86,67],noise(x>>1,y>>1)*5+noise(x,y)*3-(d<8?5:0));
-});
 paint('pouch_leather',64,32,(x,y)=>{
   const u=x%8, seam=x%16===0;
   if(y>=24)return shade([48,25,17],noise(x,y)*5);
