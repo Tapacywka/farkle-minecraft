@@ -35,10 +35,14 @@ import org.jetbrains.annotations.Nullable;
  * bit 1 set = the +z half. Corner 0 (lowest x and z) is the origin: it holds the block entity and drops the item.
  */
 public class DiceTableBlock extends BaseEntityBlock {
-
     public static final MapCodec<DiceTableBlock> CODEC = simpleCodec(DiceTableBlock::new);
     public static final IntegerProperty CORNER = IntegerProperty.create("corner", 0, 3);
-    private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3)};
+    private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3) };
+
+    public DiceTableBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(CORNER, 0));
+    }
 
     static VoxelShape part(int corner, double x, double y, double z, double w, double h, double d) {
         if ((corner & 1) != 0) x = 16 - x - w;
@@ -53,9 +57,9 @@ public class DiceTableBlock extends BaseEntityBlock {
                 part(corner, 1, 8, 1, 4, 3, 4),
                 part(corner, 5, 9, 2, 11, 2, 1),
                 part(corner, 2, 9, 5, 1, 2, 11),
-                part(corner, 0.5, 11, 0.5, 15.5, 1, 15.5),
+                part(corner, .5, 11, .5, 15.5, 1, 15.5),
                 box(0, 12, 0, 16, 14, 16),
-                part(corner, 2.5, 14, 2.5, 13.5, 0.5, 13.5),
+                part(corner, 2.5, 14, 2.5, 13.5, .5, 13.5),
                 part(corner, 2, 14.5, 2, 14, 1.5, 14),
                 part(corner, 2, 16, 2, 14, 1, 1.5),
                 part(corner, 2, 16, 3.5, 1.5, 1, 12.5));
@@ -66,7 +70,7 @@ public class DiceTableBlock extends BaseEntityBlock {
         return OUTLINES[state.getValue(CORNER)];
     }
 
-    // Keep the existing walking surface flat across the four blocks.
+    // A flat walking surface across the four blocks.
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.block();
@@ -75,11 +79,6 @@ public class DiceTableBlock extends BaseEntityBlock {
     /** Height of the playing field above the bottom of the block. */
     public double surface() {
         return 1;
-    }
-
-    public DiceTableBlock(Properties properties) {
-        super(properties);
-        registerDefaultState(stateDefinition.any().setValue(CORNER, 0));
     }
 
     @Override
@@ -103,10 +102,11 @@ public class DiceTableBlock extends BaseEntityBlock {
         BlockPos pos = context.getClickedPos();
         Direction forward = context.getHorizontalDirection();
         Direction right = forward.getClockWise();
-        BlockPos[] parts = {pos, pos.relative(forward), pos.relative(right), pos.relative(forward).relative(right)};
+        BlockPos[] parts = {pos, pos.relative(forward), pos.relative(right), pos.relative(forward).relative(right) };
         int minX = pos.getX(), minZ = pos.getZ();
         for (BlockPos part : parts) {
-            if (!context.getLevel().getBlockState(part).canBeReplaced(context) || !context.getLevel().getWorldBorder().isWithinBounds(part)
+            if (!context.getLevel().getBlockState(part).canBeReplaced(context)
+                    || !context.getLevel().getWorldBorder().isWithinBounds(part)
                     || !defaultBlockState().canSurvive(context.getLevel(), part)) {
                 return null;
             }
@@ -123,16 +123,15 @@ public class DiceTableBlock extends BaseEntityBlock {
             BlockPos origin = origin(pos, state);
             for (int corner = 0; corner < 4; corner++) {
                 BlockPos part = origin.offset(corner & 1, 0, corner >> 1);
-                if (!part.equals(pos)) {
-                    level.setBlock(part, state.setValue(CORNER, corner), Block.UPDATE_ALL);
-                }
+                if (!part.equals(pos)) level.setBlock(part, state.setValue(CORNER, corner), Block.UPDATE_ALL);
             }
         }
     }
 
-    // A part whose x or z partner is gone removes itself, so breaking any part takes the whole table.
+    // A part whose x or z partner is gone removes itself.
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
+            BlockPos pos, BlockPos neighborPos) {
         int corner = state.getValue(CORNER);
         Direction partnerX = (corner & 1) == 0 ? Direction.EAST : Direction.WEST;
         Direction partnerZ = (corner >> 1) == 0 ? Direction.SOUTH : Direction.NORTH;
@@ -147,11 +146,13 @@ public class DiceTableBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
-        if (!level.isClientSide && !next.is(this) && level.getBlockEntity(pos) instanceof DiceTableBlockEntity table) table.broken();
+        if (!level.isClientSide && !next.is(this) && level.getBlockEntity(pos) instanceof DiceTableBlockEntity table) {
+            table.broken();
+        }
         super.onRemove(state, level, pos, next, moved);
     }
 
-    // Only the origin drops the item: breaking another part in survival breaks the origin properly first.
+    // Only the origin drops the item. Breaking another part in survival breaks the origin first.
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && state.getValue(CORNER) != 0) {
@@ -172,9 +173,11 @@ public class DiceTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        // The client class is only touched when a client ticks the table.
-        return level.isClientSide ? createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> FarkleClient.tick(table))
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
+            BlockEntityType<T> type) {
+        // On a client FarkleClient ticks the table.
+        return level.isClientSide
+                ? createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> FarkleClient.tick(table))
                 : createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> table.tick());
     }
 

@@ -6,8 +6,43 @@ import java.util.List;
 /** Expected value of finishing this turn, using only the visible dice and score. */
 final class BotStrategy {
     private static final int UNIT = 50;
-    private record Outcome(int weight, int[] scores) {}
+
+    private record Outcome(int weight, int[] scores) {
+    }
+
     private static final List<List<Outcome>> ROLLS = rolls();
+    private final double[][] roll;
+    private final double[] bank;
+    private final int goal;
+
+    BotStrategy(int remaining, MatchSettings.Style style) {
+        goal = remaining;
+        int steps = (remaining + UNIT - 1) / UNIT;
+        roll = new double[steps + 1][7];
+        bank = new double[steps + 1];
+        double exponent = switch (style) {
+            case CAUTIOUS -> .72;
+            case BALANCED -> 1;
+            case BOLD -> 1.32;
+        };
+        // From a winning bank downwards, 50 points at a time.
+        bank[steps] = 1;
+        for (int s = steps - 1; s >= 0; s--) {
+            bank[s] = Math.pow(s / (double) steps, exponent);
+            for (int n = 1; n <= 6; n++) {
+                double total = 0;
+                for (Outcome outcome : ROLLS.get(n - 1)) {
+                    double best = 0;
+                    for (int used = 1; used <= n; used++) {
+                        int score = outcome.scores[used];
+                        if (score > 0) best = Math.max(best, value(s * UNIT + score, n - used));
+                    }
+                    total += best * outcome.weight;
+                }
+                roll[s][n] = total / Math.pow(6, n);
+            }
+        }
+    }
 
     // Enumerate each multiset once. Its weight is the number of ordered rolls
     // it represents. A bust contributes zero but stays in the denominator.
@@ -37,40 +72,6 @@ final class BotStrategy {
             scores[used] = Math.max(scores[used], FarkleRules.score(FarkleRules.pick(dice, mask)));
         }
         row.add(new Outcome(weight, scores));
-    }
-
-    private final double[][] roll;
-    private final double[] bank;
-    private final int goal;
-
-    BotStrategy(int remaining, MatchSettings.Style style) {
-        goal = remaining;
-        int steps = (remaining + UNIT - 1) / UNIT;
-        roll = new double[steps + 1][7];
-        bank = new double[steps + 1];
-        double exponent = switch (style) {
-            case CAUTIOUS -> .72;
-            case BALANCED -> 1;
-            case BOLD -> 1.32;
-        };
-        // Every legal pick adds at least 50. Work down from a winning bank
-        // so every possible continuation has already been evaluated.
-        bank[steps] = 1;
-        for (int s = steps - 1; s >= 0; s--) {
-            bank[s] = Math.pow(s / (double)steps, exponent);
-            for (int n = 1; n <= 6; n++) {
-                double total = 0;
-                for (Outcome outcome : ROLLS.get(n - 1)) {
-                    double best = 0;
-                    for (int used = 1; used <= n; used++) {
-                        int score = outcome.scores[used];
-                        if (score > 0) best = Math.max(best, value(s * UNIT + score, n - used));
-                    }
-                    total += best * outcome.weight;
-                }
-                roll[s][n] = total / Math.pow(6, n);
-            }
-        }
     }
 
     private double value(int points, int left) {

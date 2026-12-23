@@ -1,7 +1,9 @@
 package dev.farkle.game;
 
-import java.util.Random;
 import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.Random;
 
 import static dev.farkle.game.MatchSettings.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -10,13 +12,13 @@ class MatchSettingsTest {
     @Test void allPresetsBankAWinningRollAndUseTheConfiguredGoal() {
         for (int target : TARGETS) for (Difficulty level : Difficulty.values()) for (Style style : Style.values()) {
             var game = new FarkleGame(new Random(176), new MatchSettings(target, level, style));
-            game.current = FarkleGame.BOT;
+            game.current = FarkleGame.RIVAL;
             game.totals[game.current] = target - 100;
             game.roll();
             game.botChoose();
             assertTrue(game.botWantsToBank());
             game.bank();
-            assertEquals(FarkleGame.BOT, game.winner);
+            assertEquals(FarkleGame.RIVAL, game.winner);
             assertEquals(FarkleGame.Phase.OVER, game.phase);
         }
     }
@@ -68,7 +70,7 @@ class MatchSettingsTest {
     @Test void expertIgnoresKeptDiceAndRecognizesHotDice() {
         var game = new FarkleGame(new Random(176), new MatchSettings(4000, Difficulty.HARD, Style.BALANCED));
         game.roll();
-        java.util.Arrays.fill(game.kept, true);
+        Arrays.fill(game.kept, true);
         game.kept[0] = false;
         game.botChoose();
         assertEquals(50, game.selectionScore());

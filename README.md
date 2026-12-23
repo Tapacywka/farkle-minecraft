@@ -67,7 +67,7 @@ Magnus brought a favourable die and an even one, Nessa a lucky, a weighted and a
 
 **Farkle** is an old tavern game of luck and nerve. Six dice, one cup, and one question you will be asking yourself all evening: *once more, or enough?*
 
-This mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs. So does everyone else in the room.
+My mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs. So does everyone else in the room.
 
 <p align="center">
   <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa turns her cup over, and the dice tumble out, knock against each other and come to rest" width="85%">
@@ -353,7 +353,7 @@ The finished files appear in `fabric/build/libs` and `neoforge/build/libs`. Inst
 | `.\gradlew.bat :common:test` | Rules, movement of hands and dice, sound |
 | `.\gradlew.bat :fabric:runGametest` | Matches, the pouch, the table and the board on a Minecraft test server |
 
-Shared code is in `common`, loader-specific code in `fabric` and `neoforge`.
+The code for both loaders is in `common`, the code for each of them in `fabric` and `neoforge`.
 
 </details>
 
@@ -362,11 +362,11 @@ Shared code is in `common`, loader-specific code in `fabric` and `neoforge`.
 
 <br>
 
-The server runs the match: `TableMatch` rolls the dice and checks every move. Clients receive the finished steps and the seed of the throw, so the dice fly the same way for everyone at the table.
+The server runs the match: `TableMatch` rolls the dice and checks every move. Clients receive the finished steps and the seed of the throw. The dice fly the same way for everyone at the table.
 
 Before a throw is shown, `DiceMotion` works out the position and rotation of every die for every millisecond. `DieHull` tests rotated dice for overlap with the separating axis theorem, taking their cut corners into account. Colliding dice exchange momentum along the contact normal, vertically as well. The strength of a throw varies within 16% of its base value. An impact may nudge a die that has been set aside; it returns to its place and keeps its value.
 
-The raised edges contain the dice at any height. Towards the end of a throw new bounces are damped so that every die has time to settle on the board. As it slows, a die rocks on an edge and comes to rest on the nearest face. The faces are laid out in advance so that the rolled number ends up on top. Rendering and `TableAudio` share the same clock, so each knock lands with its impact.
+The raised edges contain the dice at any height. Towards the end of a throw new bounces are damped. As it slows, a die rocks on an edge and comes to rest on the nearest face, with the rolled number on top. The picture and `TableAudio` follow one clock: each knock lands with its impact.
 
 </details>
 
@@ -375,18 +375,23 @@ The raised edges contain the dice at any height. Towards the end of a throw new 
 
 <br>
 
-`common/src/main/resources/assets/farkle/models/block/` holds two independent objects. Each is centred on (8, 8) in X and Z, with its bottom at Y = 0. One block is 16 model units.
+The table and the board are two independent objects, each built from four quarters in `common/src/main/resources/assets/farkle/models/block/`. One block is 16 model units.
 
-| File | Size and origin |
+| Files | What they are |
 |---|---|
-| `tavern_table.json` | Table, 32×32, tabletop at Y = 14 |
-| `dice_board.json` | Board, 28×28, playing field 25×25 at Y = 2, top of the edges at Y = 3 |
+| `dice_table_0…3` | Table, 32×32, tabletop at Y = 14 |
+| `dice_board_0…3` | Board raised to the height of the table |
+| `dice_board_ground_0…3` | The same board on its own, bottom at Y = 0: 28×28, playing field 25×25 at Y = 2, top of the edges at Y = 3 |
 
-To use another support, align the bottom of the board with its top. If you shrink the board, scale the game coordinates, the dice and the cup as well.
+In the world, `blockstates/dice_table.json` combines two models for each quarter, `blockstates/dice_board.json` takes the board alone. The height of the playing field comes from `surface()` in the block class. If you shrink the board, scale the game coordinates in `Board`, the dice and the cup as well.
 
-In the world, `blockstates/dice_table.json` combines two models for each quarter of the 2×2 block. The `dice_board_0…3` variants are already raised to table height. The standalone board in `blockstates/dice_board.json` uses `dice_board_ground_0…3`, which lie at Y = 0. The height of the playing field comes from `surface()` in the block class.
+The table, the board, the dice, the pouch and the stranger come from small painters in `tools`, run from the project root with Node.js 22 or newer. A normal build does not need them.
 
-`node tools/table.mjs`, run from the project root with Node.js 22 or newer, generates the models and textures of the table and board. A normal build does not need it.
+| Command | What it makes |
+|---|---|
+| `node tools/table.mjs` | Models and textures of the table and the board |
+| `node tools/dice.mjs` | Dice, cups and the pouch |
+| `node tools/ghost.mjs` | The stranger |
 
 </details>
 
@@ -419,9 +424,9 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 </p>
 
 <p align="center">
-  <sub>Created by <b>Tapacywka</b>. Licensed under <a href="LICENSE">CC0 1.0</a>.<br>
-  The pictures were filmed in the game for the trailer, with cinematic light and depth of field added. The dice of that match<br>
-  were picked for a good story; the rules and the scoring are the real ones. Not affiliated with Mojang or Microsoft.</sub>
+  <sub>I am <b>Tapacywka</b>, and this is my mod. Licensed under <a href="LICENSE">CC0 1.0</a>.<br>
+  I filmed the pictures in the game for the trailer and added cinematic light and depth of field. I picked the dice<br>
+  of that match; the rules and the scoring are the real ones. Not affiliated with Mojang or Microsoft.</sub>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -499,7 +504,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 **Фаркл** — старая трактирная игра на удачу и выдержку. Шесть костей, один стаканчик и один вопрос, который придётся задавать себе весь вечер: *ещё раз или хватит?*
 
-Этот мод ставит в Minecraft настоящий стол. Кости лежат на нём, а не в окошке интерфейса: их встряхивают в стаканчике, они стучат о дерево, сталкиваются, покачиваются на ребре и замирают. Руки берут каждую кость и откладывают её в ряд. Тот, кто сидит напротив, видит ваши движения, а вы — его. И все остальные в зале тоже.
+Мой мод ставит в Minecraft настоящий стол. Кости лежат на нём, а не в окошке интерфейса: их встряхивают в стаканчике, они стучат о дерево, сталкиваются, покачиваются на ребре и замирают. Руки берут каждую кость и откладывают её в ряд. Тот, кто сидит напротив, видит ваши движения, а вы — его. И все остальные в зале тоже.
 
 <p align="center">
   <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают" width="85%">
@@ -785,7 +790,7 @@ cd farkle-minecraft
 | `.\gradlew.bat :common:test` | Правила, движения рук и костей, звук |
 | `.\gradlew.bat :fabric:runGametest` | Партии, мешочек, стол и доску на тестовом сервере Minecraft |
 
-Общий код лежит в `common`, особенности загрузчиков — в `fabric` и `neoforge`.
+Код для обоих загрузчиков лежит в `common`, код каждого из них — в `fabric` и `neoforge`.
 
 </details>
 
@@ -794,11 +799,11 @@ cd farkle-minecraft
 
 <br>
 
-Партию ведёт сервер: `TableMatch` бросает кости и проверяет каждый ход. Клиенты получают готовые шаги и зерно броска, поэтому у всех за столом кости летят одинаково.
+Партию ведёт сервер: `TableMatch` бросает кости и проверяет каждый ход. Клиенты получают готовые шаги и зерно броска. У всех за столом кости летят одинаково.
 
 Перед показом `DiceMotion` рассчитывает положение и поворот каждой кости на каждую миллисекунду. `DieHull` проверяет пересечение повёрнутых костей методом разделяющих осей с учётом срезанных углов. При столкновении кости обмениваются импульсом по нормали к контакту, в том числе по вертикали. Сила броска меняется в пределах 16 % от базовой. Удар может слегка сдвинуть отложенную кость, и она вернётся на место, сохранив значение.
 
-Бортики ограничивают движение при любой высоте. Ближе к концу броска новые отскоки гасятся, чтобы все кости успели лечь на доску. Замедляясь, кость покачивается на ребре и останавливается на ближайшей грани. Разметка граней заранее повёрнута так, чтобы сверху оказалось выпавшее число. Отрисовка и `TableAudio` пользуются одним и тем же временем, поэтому стук совпадает с ударом.
+Бортики ограничивают движение при любой высоте. Ближе к концу броска новые отскоки гасятся. Замедляясь, кость покачивается на ребре и останавливается на ближайшей грани, выпавшим числом вверх. Картинка и `TableAudio` идут по одним часам: стук совпадает с ударом.
 
 </details>
 
@@ -807,18 +812,23 @@ cd farkle-minecraft
 
 <br>
 
-В `common/src/main/resources/assets/farkle/models/block/` лежат два самостоятельных объекта. Центр каждого по X и Z находится в точке (8, 8), низ — на Y = 0. В блоке 16 единиц модели.
+Стол и доска — два самостоятельных объекта, каждый собран из четырёх четвертей в `common/src/main/resources/assets/farkle/models/block/`. В блоке 16 единиц модели.
 
-| Файл | Размеры и привязка |
+| Файлы | Что это |
 |---|---|
-| `tavern_table.json` | Стол 32×32, верх столешницы на Y = 14 |
-| `dice_board.json` | Доска 28×28, игровое поле 25×25 на Y = 2, верх бортиков на Y = 3 |
+| `dice_table_0…3` | Стол 32×32, верх столешницы на Y = 14 |
+| `dice_board_0…3` | Доска, поднятая на высоту стола |
+| `dice_board_ground_0…3` | Та же доска отдельно, низ на Y = 0: 28×28, игровое поле 25×25 на Y = 2, верх бортиков на Y = 3 |
 
-Для другой опоры совместите низ доски с её верхом. При уменьшении доски нужно также масштабировать координаты игры, размеры костей и стаканчика.
+В мире `blockstates/dice_table.json` совмещает по две модели на каждую четверть, а `blockstates/dice_board.json` берёт одну доску. Высоту игрового поля задаёт `surface()` в классе блока. При уменьшении доски нужно также масштабировать координаты игры в `Board`, кости и стаканчик.
 
-В мире `blockstates/dice_table.json` совмещает по две модели на каждую четверть блока 2×2. Варианты `dice_board_0…3` уже подняты на высоту стола. Для отдельной доски `blockstates/dice_board.json` берёт варианты `dice_board_ground_0…3`, лежащие на Y = 0. Высоту игрового поля задаёт `surface()` в классе блока.
+Стол, доску, кости, мешочек и незнакомца рисуют небольшие программы из папки `tools`. Их запускают из корня проекта, нужен Node.js 22 или новее. Для обычной сборки они не нужны.
 
-Модели и текстуры стола и доски создаёт команда `node tools/table.mjs` из корня проекта, нужен Node.js 22 или новее. Для обычной сборки запускать её не нужно.
+| Команда | Что создаёт |
+|---|---|
+| `node tools/table.mjs` | Модели и текстуры стола и доски |
+| `node tools/dice.mjs` | Кости, стаканчики и мешочек |
+| `node tools/ghost.mjs` | Незнакомца |
 
 </details>
 
@@ -851,9 +861,9 @@ cd farkle-minecraft
 </p>
 
 <p align="center">
-  <sub>Автор — <b>Tapacywka</b>. Лицензия — <a href="LICENSE">CC0 1.0</a>.<br>
-  Кадры сняты в игре для трейлера, добавлены киношный свет и глубина резкости. Броски той партии подобраны ради хорошей<br>
-  истории, правила и подсчёт очков настоящие. Мод не связан с Mojang и Microsoft.</sub>
+  <sub>Я — <b>Tapacywka</b>, и это мой мод. Лицензия — <a href="LICENSE">CC0 1.0</a>.<br>
+  Кадры я снял в игре для трейлера и добавил киношный свет и глубину резкости. Броски той партии я подобрал,<br>
+  правила и подсчёт очков настоящие. Мод не связан с Mojang и Microsoft.</sub>
 </p>
 
 </details>

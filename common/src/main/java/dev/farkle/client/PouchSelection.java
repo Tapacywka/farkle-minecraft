@@ -20,7 +20,7 @@ final class PouchSelection {
     final List<DieKind> collection;
     private final FarkleSession session;
     final PouchSpread spread;
-    private final FarkleSession.Die[] hits;
+    private final ScreenSpot[] hits;
     private final DieHint hint = new DieHint();
     private long fullUntil, turnedAt;
     private float yaw, pitch;
@@ -29,8 +29,8 @@ final class PouchSelection {
     PouchSelection(FarkleSession session, List<DieKind> collection) {
         this.session = session;
         this.collection = List.copyOf(collection);
-        hits = new FarkleSession.Die[collection.size() + Pouch.ROW];
-        Arrays.setAll(hits, i -> new FarkleSession.Die());
+        hits = new ScreenSpot[collection.size() + Pouch.ROW];
+        Arrays.setAll(hits, i -> new ScreenSpot());
         long now = session.frameTime();
         spread = new PouchSpread(Pouch.open(collection, 0), session.ownSide(), false, session.audio, now, now);
         tell(Handle.Act.OPEN, -1);
@@ -49,8 +49,8 @@ final class PouchSelection {
         int target = -1;
         for (int i = 0; i < hits.length; i++) {
             var h = hits[i];
-            if (h.screenR <= 0) continue;
-            double distance = Math.hypot(x - h.screenX, y - h.screenY) / h.screenR;
+            if (h.r <= 0) continue;
+            double distance = h.distance(x, y) / h.r;
             if (distance < best) {
                 target = i;
                 best = distance;
@@ -98,7 +98,7 @@ final class PouchSelection {
     void key(int key, boolean duel) {
         long now = session.frameTime();
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (spread.closing()) { // no need to wait for the menu until the pouch is at the belt
+            if (spread.closing()) { // the menu comes at once
                 if (pouch().end() == Pouch.End.CANCEL) session.selection = null;
             } else if (pouch().held() >= 0) {
                 if (!spread.busy(now)) putBack(now);
@@ -115,7 +115,7 @@ final class PouchSelection {
     }
 
     boolean done(long now) {
-        if (turned && now - turnedAt >= 100) { // often enough to follow the hand
+        if (turned && now - turnedAt >= 100) { // ten times a second
             turned = false;
             turnedAt = now;
             tell(Handle.Act.TURN, -1);
@@ -133,34 +133,34 @@ final class PouchSelection {
         int target = held >= 0 ? held : spread.hover;
         if (spread.hover >= 0) {
             var die = hits[spread.hover];
-            FarkleScreen.marker(g, Math.round(die.screenX), Math.round(die.screenY), Math.round(.78f * die.screenR), false, true);
+            Hud.marker(g, Math.round(die.x), Math.round(die.y), Math.round(.78f * die.r), false, true);
         }
         DieKind kind = target < 0 ? null : target < collection.size() ? collection.get(target) : DieKind.ORDINARY;
         hint.draw(g, font, w, h, kind, "", shift, held < 0, now);
         if (held >= 0) {
-            PouchScreen.line(g, font, Component.translatable("farkle.pouch.rotate"), w, h - 18);
+            Hud.line(g, font, Component.translatable("farkle.pouch.rotate"), w, h - 18);
             return;
         }
-        PouchScreen.line(g, font, Component.translatable(now < fullUntil ? "farkle.pouch.full" : "farkle.pouch.choose"), w, h - 33);
-        g.drawString(font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, FarkleScreen.GOLD);
+        Hud.line(g, font, Component.translatable(now < fullUntil ? "farkle.pouch.full" : "farkle.pouch.choose"), w,
+                h - 33);
+        g.drawString(font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, Hud.GOLD);
         var label = Component.translatable("farkle.pouch.start");
-        g.drawString(font, label, w - font.width(label) - 8, h - 15, FarkleScreen.TEXT);
+        g.drawString(font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
     }
 
     void render(long now, Matrix4f clip, PoseStack pose, MultiBufferSource buffers, int light) {
         spread.render(now, clip, hits, pose, buffers, light);
-        // The hands come into the picture as the viewer bends over the table. While they put the pouch away they stay in
-        // it, although the viewer looks up already.
+        // The hands come into the picture as the viewer bends over the table and stay in it while they put the pouch away.
         float away = spread.gathering(now) != null ? 0 : .94f * (spread.closing() ? spread.leaving(now)
-                : 1 - PickingHands.smooth((session.leanAmount(now) - .28f) / .72f));
+                : 1 - Ease.smooth((session.camera.lean(now) - .28f) / .72f));
         if (away >= .94f) return;
         var side = session.ownSide();
         pose.pushPose();
         pose.translate(side.middle().x, side.middle().y, side.middle().z);
         pose.mulPose(side.turn());
         pose.translate(0, 0, away);
-        float up = spread.closing() ? 1 - session.leanAmount(now) : 0;
-        DiceTableRenderer.arms(spread.arm(true, now, up), spread.arm(false, now, up), pose, buffers, light);
+        float up = spread.closing() ? 1 - session.camera.lean(now) : 0;
+        Props.arms(spread.arm(true, now, up), spread.arm(false, now, up), pose, buffers, light);
         pose.popPose();
     }
 }

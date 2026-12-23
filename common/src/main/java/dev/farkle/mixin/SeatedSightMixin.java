@@ -18,19 +18,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * A player seated across the table is drawn even when they really stand behind the viewer. Names above those who sit at
- * a table are hidden with the rest of the interface while the viewer plays, whatever another mod thinks of that.
+ * a table are hidden with the rest of the interface while the viewer plays.
  */
 @Mixin(EntityRenderer.class)
 abstract class SeatedSightMixin {
     @Inject(method = "renderNameTag", at = @At("HEAD"), cancellable = true)
-    private void farkle$hideName(Entity entity, Component name, PoseStack pose, MultiBufferSource buffers, int light, float partialTick, CallbackInfo ci) {
+    private void farkle$hideName(Entity entity, Component name, PoseStack pose, MultiBufferSource buffers, int light,
+            float partialTick, CallbackInfo ci) {
         if (Minecraft.getInstance().screen instanceof FarkleScreen && PlayerReach.of(entity) != null) ci.cancel();
     }
 
     @Inject(method = "shouldRender", at = @At("RETURN"), cancellable = true)
-    private void farkle$seatInSight(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> ci) {
-        if (!ci.getReturnValue() && entity instanceof AbstractClientPlayer player && PlayerReach.inSight(player, frustum)) {
-            ci.setReturnValue(true);
+    private void farkle$seatInSight(Entity entity, Frustum frustum, double x, double y, double z,
+            CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValue() && entity instanceof AbstractClientPlayer player && PlayerReach.inSight(player, frustum)) {
+            cir.setReturnValue(true);
         }
     }
 }

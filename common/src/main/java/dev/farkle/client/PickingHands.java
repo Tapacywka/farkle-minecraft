@@ -5,20 +5,15 @@ import org.joml.Vector3f;
 
 /** The viewer's own hands over the board. A click counts at once; the hand follows it without haste. */
 final class PickingHands {
-    /** They are quicker than those of others, whose owners nobody waits for. */
+    /** How long their movements take, compared to those of others. */
     static final float PACE = .64f;
     private final QuietHands hands = new QuietHands(home(true), home(false));
-    private final Vector3f[] drawn = {new Vector3f(), new Vector3f()};
+    private final Vector3f[] drawn = {new Vector3f(), new Vector3f() };
     private final long[] lastFrame = {-1, -1};
 
     /** Where they rest, on both sides of the picture. */
     static Vector3f home(boolean left) {
         return left ? new Vector3f(-.54f, .183f, .864f) : new Vector3f(.54f, .183f, .836f);
-    }
-
-    static float smooth(float t) {
-        t = Math.clamp(t, 0, 1);
-        return t * t * (3 - 2 * t);
     }
 
     /** @return how long it takes until a hand is at the die */
@@ -31,7 +26,7 @@ final class PickingHands {
         hands.carry(from, to, over, useLeft, PACE, now);
     }
 
-    /** How far a hand still is from its place of rest, where the next movement expects it. */
+    /** How far a hand still is from its place of rest. */
     Vector3f away(boolean useLeft, long now) {
         return hands.point(useLeft, null, now).sub(home(useLeft));
     }
@@ -54,11 +49,11 @@ final class PickingHands {
     Matrix4f pose(boolean useLeft, Vector3f hover, float presence, long now) {
         int side = useLeft ? -1 : 1;
         Vector3f tip = point(useLeft, hover, now);
-        // Opposing clicks can overlap. Keep the two sleeves on their own side of the gap.
+        // The two sleeves stay on their own side of the gap.
         float gap = side * (tip.x - hands.point(!useLeft, null, now).x);
         if (gap < .245f) tip.x += side * (.245f - gap) / 2;
         Vector3f direction = new Vector3f(tip).sub(side * .78f, .55f, 1.62f).normalize();
-        tip.z += .94f * (1 - smooth(presence));
+        tip.z += .94f * (1 - Ease.smooth(presence));
         return CupThrow.reach(tip, direction, useLeft);
     }
 }

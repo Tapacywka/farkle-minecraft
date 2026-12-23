@@ -64,7 +64,8 @@ final class QuietHands {
         Hand hand = useLeft ? left : right;
         int take = Math.round(TAKE * pace), carry = Math.round(CARRY * pace);
         hand.go(now, hand.over(from), take, .05f);
-        hand.legs.add(new Leg(now + take, carry, hand.over(from), new Vector3f(), new Vector3f(), hand.over(to), over ? -2 : -1));
+        hand.legs.add(new Leg(now + take, carry, hand.over(from), new Vector3f(), new Vector3f(), hand.over(to),
+                over ? -2 : -1));
         hand.goHome(now + take + carry, pace);
         hand.free = now + take + carry;
     }
@@ -74,7 +75,7 @@ final class QuietHands {
         Hand hand = useLeft ? left : right;
         Vector3f p = hand.at(now);
         if (hover != null && hand == (hover.x < 0 ? left : right) && !hand.busy(now)) {
-            p.add((hover.x - p.x) * .20f, .05f, -.085f);
+            p.add((hover.x - p.x) * .2f, .05f, -.085f);
         }
         return p;
     }
@@ -123,7 +124,8 @@ final class QuietHands {
         void go(long start, Vector3f to, int time, float lift) {
             // Speed and its change are taken from the way itself, just before.
             Vector3f p = at(start), a = at(start - 4), b = at(start - 8);
-            Vector3f speed = new Vector3f(p).sub(a).div(.004f), push = new Vector3f(p).sub(a).sub(a).add(b).div(.004f * .004f);
+            Vector3f speed = new Vector3f(p).sub(a).div(.004f),
+                    push = new Vector3f(p).sub(a).sub(a).add(b).div(.004f * .004f);
             if (push.length() > 30) push.normalize(30);
             legs.removeIf(leg -> leg.start >= start || leg.start + leg.time < start - 2000);
             legs.add(new Leg(start, time, p, speed, push, new Vector3f(to), lift));

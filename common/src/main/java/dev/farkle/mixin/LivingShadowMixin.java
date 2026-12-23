@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntityRenderer.class)
 abstract class LivingShadowMixin {
     @Inject(method = "getShadowRadius(Lnet/minecraft/world/entity/LivingEntity;)F", at = @At("RETURN"), cancellable = true)
-    private void farkle$fadeShadow(LivingEntity entity, CallbackInfoReturnable<Float> ci) {
+    private void farkle$fadeShadow(LivingEntity entity, CallbackInfoReturnable<Float> cir) {
         var stance = PlayerReach.of(entity);
-        if (stance != null) ci.setReturnValue(ci.getReturnValue() * (1 - stance.moved()));
+        if (stance != null) cir.setReturnValue(cir.getReturnValue() * (1 - stance.moved()));
     }
 }

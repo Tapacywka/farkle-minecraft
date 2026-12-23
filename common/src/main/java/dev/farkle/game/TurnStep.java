@@ -1,5 +1,6 @@
 package dev.farkle.game;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -13,13 +14,12 @@ import java.util.List;
  * @param late  no decision came in time: the turn passes and its points are lost
  */
 public record TurnStep(List<Integer> faces, long seed, int mask, boolean bank, boolean late) {
-
     public TurnStep(List<Integer> faces, long seed, int mask, boolean bank) {
         this(faces, seed, mask, bank, false);
     }
 
     static TurnStep thrown(int[] dice, long seed) {
-        return new TurnStep(java.util.Arrays.stream(dice).boxed().toList(), seed, 0, false);
+        return new TurnStep(Arrays.stream(dice).boxed().toList(), seed, 0, false);
     }
 
     static TurnStep picked(int mask, boolean bank) {

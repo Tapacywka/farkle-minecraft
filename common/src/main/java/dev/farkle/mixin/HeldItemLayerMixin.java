@@ -18,9 +18,12 @@ abstract class HeldItemLayerMixin {
     @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At("HEAD"), cancellable = true)
     private void farkle$putAway(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity entity, float swing,
-                                float swingAmount, float partialTick, float age, float headYaw, float headPitch, CallbackInfo ci) {
+                                float swingAmount, float partialTick, float age, float headYaw, float headPitch,
+                                CallbackInfo ci) {
         if (PlayerReach.of(entity) == null) return;
-        if (entity instanceof AbstractClientPlayer player && PouchLook.shows(player)) PouchLook.render(player, pose, buffers, light);
+        if (entity instanceof AbstractClientPlayer player && PouchLook.shows(player)) {
+            PouchLook.render(player, pose, buffers, light);
+        }
         ci.cancel();
     }
 }

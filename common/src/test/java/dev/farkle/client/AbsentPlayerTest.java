@@ -9,6 +9,7 @@ import dev.farkle.table.TableNet;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +33,7 @@ class AbsentPlayerTest {
     }
 
     private static TurnStep thrown(int... faces) {
-        return new TurnStep(java.util.Arrays.stream(faces).boxed().toList(), 5, 0, false);
+        return new TurnStep(Arrays.stream(faces).boxed().toList(), 5, 0, false);
     }
 
     private static int onBoard(FarkleSession session) {
@@ -57,7 +58,8 @@ class AbsentPlayerTest {
         var session = watched();
         session.receive(new TableNet.Steps(BlockPos.ZERO, 1, List.of(thrown(1, 1, 3, 4, 6, 6))));
         tick(session, 30);
-        session.receive(new TableNet.Steps(BlockPos.ZERO, 2, List.of(new TurnStep(List.of(), 0, 0b11, false), thrown(1, 1, 2, 3, 4, 6), thrown(1, 5, 2, 2, 3, 4))));
+        session.receive(new TableNet.Steps(BlockPos.ZERO, 2,
+                List.of(new TurnStep(List.of(), 0, 0b11, false), thrown(1, 1, 2, 3, 4, 6), thrown(1, 5, 2, 2, 3, 4))));
         for (int i = 0; i < 300 && session.game.phase != FarkleGame.Phase.FARKLE; i++) {
             session.tick();
             assertFalse(session.isThrowing(), "no throw is played");
@@ -66,7 +68,7 @@ class AbsentPlayerTest {
         assertEquals(FarkleGame.Phase.FARKLE, session.game.phase, "the second throw brought nothing");
         assertEquals(6, onBoard(session));
         tick(session, 100);
-        assertEquals(FarkleGame.BOT, session.game.current, "so it is the other one's turn");
+        assertEquals(FarkleGame.RIVAL, session.game.current, "so it is the other one's turn");
         assertEquals(FarkleGame.Phase.START, session.game.phase, "who is not here either");
         assertEquals(0, onBoard(session));
         assertEquals(6, session.parkedLoad(true).length);

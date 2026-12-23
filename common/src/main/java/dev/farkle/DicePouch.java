@@ -14,7 +14,9 @@ import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+/** The pouch in the hand: looked into with a use, and with sneaking a die goes in or comes out. */
 public final class DicePouch extends Item {
     public static final int CAPACITY = 18;
 
@@ -29,7 +31,7 @@ public final class DicePouch extends Item {
 
     public static List<DieKind> contents(ItemStack pouch) {
         return pouch.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).stream()
-                .map(DicePouch::kind).filter(java.util.Objects::nonNull).limit(CAPACITY).toList();
+                .map(DicePouch::kind).filter(Objects::nonNull).limit(CAPACITY).toList();
     }
 
     public static List<DieKind> atTable(Player player) {
@@ -61,14 +63,14 @@ public final class DicePouch extends Item {
             if (other.isEmpty() && !slots.isEmpty()) {
                 var inventory = player.getInventory();
                 ItemStack die = slots.getLast();
-                // In creative mode Inventory.add can discard an item when all slots are full.
+                // A full inventory takes nothing, in creative mode as well.
                 if (inventory.getFreeSlot() < 0 && inventory.getSlotWithRemainingSpace(die) < 0) {
                     player.displayClientMessage(Component.translatable("farkle.pouch.no_space"), true);
                     return InteractionResultHolder.fail(bag);
                 }
                 if (!inventory.add(die.copyWithCount(1))) return InteractionResultHolder.fail(bag);
                 if (die.getCount() == 1) slots.removeLast();
-                else slots.set(slots.size()-1, die.copyWithCount(die.getCount()-1));
+                else slots.set(slots.size() - 1, die.copyWithCount(die.getCount() - 1));
             } else if (kind(other) != null && slots.size() < CAPACITY) {
                 slots.add(other.split(1));
             } else if (kind(other) != null) {

@@ -4,29 +4,24 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Pouch;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static dev.farkle.client.PickingHands.smooth;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A dice pouch in use at a table: the leather, the dice and the hands of its owner. The owner's own view and that of
  * the others differ only in the place where the hands rest and in how a die is held up to look at it.
  */
 final class PouchSpread implements Handwork {
-    /** A place at the table: the middle of the board relative to the block, and the turn of its owner's table space. */
-    record Side(Vec3 middle, Quaternionf turn) {
-        Vec3 at(Vector3f p) {
-            Vector3f w = turn.transform(new Vector3f(p));
-            return middle.add(w.x, w.y, w.z);
-        }
-    }
-
-    private static final Vector3f OWN_VIEW = new Vector3f(0, .92f, .48f), HELD = new Vector3f(.06f, .40f, .80f);
-    private final Side side;
+    private static final Vector3f OWN_VIEW = new Vector3f(0, .92f, .48f), HELD = new Vector3f(.06f, .4f, .8f);
+    private final TableSide side;
     private final boolean outside;
     private final TableAudio audio;
     private final PouchMotion motion;
@@ -34,9 +29,10 @@ final class PouchSpread implements Handwork {
     private Pouch pouch;
     private long closed = -1;
     /** How it is put away. One that is still being opened then goes back the way it came, which is null here. */
-    private PouchReturn back;
+    private @Nullable PouchReturn back;
+    /** The moment of the opening at which that began. */
     private float undone;
-    private PouchMotion.Exchange exchange;
+    private @Nullable PouchMotion.Exchange exchange;
     // A die on its way to the eyes of its owner or back.
     private int moving = -1, contact, landing, finish;
     private long moveStart;
@@ -46,10 +42,15 @@ final class PouchSpread implements Handwork {
     private final float[] lifts;
     private long lastFrame;
     int hover = -1;
-    private DiceGather gather;
-    private FarkleSession.PackedDie[] packed;
+    /** The row on its way into the cup, and how it lies there. */
+    private @Nullable DiceGather gather;
+    private @Nullable PackedDie[] packed;
 
-    PouchSpread(Pouch pouch, Side side, boolean outside, TableAudio audio, long opened, long now) {
+    /**
+     * @param outside another person does it, not the viewer
+     * @param opened  when they began
+     */
+    PouchSpread(Pouch pouch, TableSide side, boolean outside, TableAudio audio, long opened, long now) {
         this.pouch = pouch;
         this.side = side;
         this.outside = outside;
@@ -64,7 +65,9 @@ final class PouchSpread implements Handwork {
         audio.pouch(opened + ms(PouchMotion.NECK + 40), place, .19f);
         audio.pour(opened + ms(PouchMotion.POUR + 90), place, count() + Pouch.ROW);
         audio.pouch(opened + ms(PouchMotion.LAID - 60), place, .12f);
-        for (int i = 0; i < count() + Pouch.ROW; i++) audio.placed(opened + ms(motion.landing(i)), side.at(rest(i)), count() + Pouch.ROW);
+        for (int i = 0; i < count() + Pouch.ROW; i++) {
+            audio.placed(opened + ms(motion.landing(i)), side.at(rest(i)), count() + Pouch.ROW);
+        }
     }
 
     Pouch pouch() {
@@ -118,7 +121,7 @@ final class PouchSpread implements Handwork {
 
     /** How far the hands have gone with the pouch, 0..1. */
     float leaving(long now) {
-        return smooth((now - closed - away() + 420) / 400f);
+        return Ease.smooth((now - closed - away() + 420) / 400f);
     }
 
     boolean opening(long now) {
@@ -143,7 +146,7 @@ final class PouchSpread implements Handwork {
     }
 
     /** The dice as they lie in the cup afterwards. */
-    FarkleSession.PackedDie[] packed() {
+    PackedDie[] packed() {
         return packed;
     }
 
@@ -174,9 +177,9 @@ final class PouchSpread implements Handwork {
     private boolean swap(int die, int slot, long now) {
         if (slot < 0 || die < 0) return false;
         boolean taking = pouch.slot(die) < 0;
-        var row = new java.util.ArrayList<>(pouch.row());
+        var row = new ArrayList<>(pouch.row());
         row.set(slot, taking ? die : -1);
-        pouch = new Pouch(pouch.dice(), java.util.List.copyOf(row), -1, 0, 0, pouch.end(), pouch.opened());
+        pouch = new Pouch(pouch.dice(), List.copyOf(row), -1, 0, 0, pouch.end(), pouch.opened());
         exchange = new PouchMotion.Exchange(die, count() + slot, slot, now, taking);
         moving = -1;
         for (boolean personal : new boolean[]{true, false}) {
@@ -236,7 +239,8 @@ final class PouchSpread implements Handwork {
             for (int i = 0; i < rests.length; i++) if (packs(i)) rests[i] = rest(i);
             back = new PouchReturn(rests);
             for (int i = 0; i < back.sweeps(); i++) audio.gather(closed + back.stroke(i) + 90, place, 2);
-            for (int i = 0; i < rests.length; i++) if (rests[i] != null) audio.placed(closed + back.falls(i), place, count() + Pouch.ROW);
+            for (int i = 0; i < rests.length; i++) if (rests[i] != null) audio.placed(closed + back.falls(i), place,
+                    count() + Pouch.ROW);
             audio.pouch(closed + back.drawn(), place, .19f);
         }
         audio.pouch(closed + away() - 330, side.at(PouchMotion.bag(PouchMotion.GRAB).at()), .19f);
@@ -244,17 +248,8 @@ final class PouchSpread implements Handwork {
         Vector3f[] row = new Vector3f[Pouch.ROW];
         for (int i = 0; i < row.length; i++) row[i] = PouchMotion.row(i);
         gather = new DiceGather(closed + away(), row, true, outside ? DiceGather.CALM : DiceGather.OWN);
-        packed = new FarkleSession.PackedDie[gather.count];
-        for (int i = 0; i < packed.length; i++) {
-            int slot = gather.die(i);
-            packed[i] = new FarkleSession.PackedDie(pouch.kind(slot), new Quaternionf()
-                    .rotationY(gather.yaw(slot, gather.withdraw, 0)).mul(FarkleSession.FACE_UP[pouch.face(slot) - 1]));
-        }
-        Vec3 cup = side.at(CupThrow.REST);
-        audio.pickup(gather.at(gather.leave), cup);
-        audio.gather(gather.at(gather.contact(gather.first())), side.at(row[gather.first()]), packed.length);
-        audio.load(gather, side::at);
-        audio.putAway(gather.at(gather.down), cup);
+        packed = gather.packed(pouch::kind, pouch::face, slot -> 0);
+        audio.gather(gather, side::at);
     }
 
     // --- the hands ---
@@ -289,33 +284,35 @@ final class PouchSpread implements Handwork {
         if (left || moving < 0) return hand;
         float age = now - moveStart;
         if (returning && age >= finish) return hand;
-        float hold = (returning ? 1 : smooth(age / contact)) * (finish == landing ? 1 : 1 - smooth((age - landing) / (finish - landing)));
+        float hold = (returning ? 1 : Ease.smooth(age / contact))
+                * (finish == landing ? 1 : 1 - Ease.smooth((age - landing) / (finish - landing)));
         float up = raised(now);
-        return hand.lerp(carried(now).add(.103f, .135f - .181f * up, .035f - .052f * up), hold).add(0, .47f * hold * (1 - hold), 0);
+        return hand.lerp(carried(now).add(.103f, .135f - .181f * up, .035f - .052f * up), hold)
+                .add(0, .47f * hold * (1 - hold), 0);
     }
 
     /**
      * The arm of the viewer's own hand.
      *
-     * @param up how far they look up from the board, 0..1: then more of the sleeve would be seen
+     * @param up how far they look up from the board, 0..1
      */
     Matrix4f arm(boolean left, long now, float up) {
         if (gathering(now) != null) return gather.arm(left, gather.elapsed(now));
         Vector3f at = hand(left, now);
         Matrix4f arm = CupThrow.reach(at, new Vector3f(at).sub(left ? -.78f : .78f, .55f, 1.62f).normalize(), left);
-        // Keep the fist fixed and extend the sleeve past the near edge of the overhead view.
-        float extra = .56f * smooth((.33f - at.z) / .79f) + 1.1f * up;
+        // The fist stays, the sleeve extends past the near edge of the overhead view.
+        float extra = .56f * Ease.smooth((.33f - at.z) / .79f) + 1.1f * up;
         return arm.translate(0, .75f, 0).scale(1, 1 + extra, 1).translate(0, -.75f, 0);
     }
 
     private Vector3f carried(long now) {
-        float u = smooth((now - moveStart - contact) / (float) (landing - contact));
+        float u = Ease.smooth((now - moveStart - contact) / (float) (landing - contact));
         return new Vector3f(from).lerp(to, u).add(0, .56f * u * (1 - u), 0);
     }
 
     /** How far the moving die has been lifted out of its place, 0..1. */
     private float raised(long now) {
-        float u = smooth((now - moveStart - contact) / (float) (landing - contact));
+        float u = Ease.smooth((now - moveStart - contact) / (float) (landing - contact));
         return returning ? 1 - u : u;
     }
 
@@ -348,7 +345,7 @@ final class PouchSpread implements Handwork {
     }
 
     /** @param toClip projects the dice for the mouse of their owner, or null */
-    void render(long now, Matrix4f toClip, FarkleSession.Die[] hits, PoseStack pose, MultiBufferSource buffers, int light) {
+    void render(long now, Matrix4f toClip, @Nullable ScreenSpot[] hits, PoseStack pose, MultiBufferSource buffers, int light) {
         float ease = 1 - (float) Math.exp(-Math.max(0, now - lastFrame) / 62f);
         lastFrame = now;
         if (returning && now >= moveStart + finish) {
@@ -361,15 +358,15 @@ final class PouchSpread implements Handwork {
         float t = time(now);
         var bag = bag(now);
         boolean gone = closed >= 0 && now >= closed + away();
-        if (!gone && (back != null || t > PouchMotion.GRAB - 40)) bag(bag, pose, buffers, light);
+        if (!gone && (back != null || t > PouchMotion.GRAB - 40)) leather(bag, pose, buffers, light);
         for (int i = 0; i < count() + Pouch.ROW; i++) {
-            if (hits != null) hits[i].screenR = 0;
+            if (hits != null) hits[i].hide();
             boolean packs = packs(i);
             if (packs && (gone || !PouchMotion.visible(bag))) continue;
             if (!packs && gather != null && now >= gather.start) continue;
             Vector3f p = rest(i);
-            float size = FarkleSession.DIE;
-            var turn = new Quaternionf().rotateY(apart(i) && i < count() ? .30f * Mth.sin(i * 7) : 0);
+            float size = Board.DIE;
+            var turn = new Quaternionf().rotateY(apart(i) && i < count() ? .3f * Mth.sin(i * 7) : 0);
             if (packs && back != null) {
                 var way = back.die(i, now - closed);
                 turn = back.turned(i, now - closed, turn);
@@ -393,25 +390,19 @@ final class PouchSpread implements Handwork {
             Vec3 at = side.at(p);
             // In the pouch it lies in the shadow of that.
             boolean within = packs && (back != null ? back.inside(i, now - closed) > .5f : t < motion.left(place(i)));
-            if (!within) DiceTableRenderer.shadow(pose, buffers, at, size, light, (float) side.middle().y);
-            pose.pushPose();
-            pose.translate(at.x, at.y, at.z);
-            if (toClip != null) DiceTableRenderer.project(toClip, pose, hits[i]);
-            pose.mulPose(side.turn());
-            pose.mulPose(turn);
-            pose.mulPose(FarkleSession.FACE_UP[i < count() ? i % 6 : i - count()]);
-            pose.scale(size, size, size);
-            DiceTableRenderer.die(kind(i), pose, buffers, light);
-            pose.popPose();
+            if (!within) Props.shadow(pose, buffers, at, size, light, side.surface());
+            if (hits != null) hits[i].project(toClip, pose, at);
+            Quaternionf lies = new Quaternionf(side.turn()).mul(turn).mul(Board.FACE_UP[i < count() ? i % 6 : i - count()]);
+            Props.die(kind(i), Props.Make.SOLID, at, lies, size, pose, buffers, light);
         }
         loading(now, pose, buffers, light);
     }
 
-    private void bag(PouchMotion.Bag bag, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void leather(PouchMotion.Bag bag, PoseStack pose, MultiBufferSource buffers, int light) {
         Vec3 at = side.at(bag.at());
         Vector3f belly = bag.point(new Vector3f(0, .1f, 0));
         if (Math.max(Math.abs(belly.x), Math.abs(belly.z)) < .8f) {
-            DiceTableRenderer.shadow(pose, buffers, side.at(belly.add(0, .02f, 0)), .27f, light, (float) side.middle().y);
+            Props.shadow(pose, buffers, side.at(belly.add(0, .02f, 0)), .27f, light, side.surface());
         }
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
@@ -419,7 +410,7 @@ final class PouchSpread implements Handwork {
         pose.mulPose(side.turn());
         pose.mulPose(bag.turn());
         pose.scale(bag.size(), bag.size(), bag.size());
-        DiceTableRenderer.bag(Sack.shaped(bag.loose(), bag.empty()), pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        Props.pouch(PouchMesh.shaped(bag.loose(), bag.empty()), pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 
@@ -430,19 +421,13 @@ final class PouchSpread implements Handwork {
         for (int slot = 0; slot < Pouch.ROW; slot++) {
             if (!gather.visible(slot, ms)) continue;
             Vec3 at = side.at(gather.position(slot, ms));
-            if (!gather.released(slot, ms)) DiceTableRenderer.shadow(pose, buffers, at, FarkleSession.DIE, light, (float) side.middle().y);
-            pose.pushPose();
-            pose.translate(at.x, at.y, at.z);
-            pose.mulPose(side.turn());
-            pose.mulPose(new Quaternionf().rotationY(gather.yaw(slot, ms, 0)));
-            pose.mulPose(FarkleSession.FACE_UP[pouch.face(slot) - 1]);
-            pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-            DiceTableRenderer.die(pouch.kind(slot), pose, buffers, light);
-            pose.popPose();
+            if (!gather.released(slot, ms)) Props.shadow(pose, buffers, at, Board.DIE, light, side.surface());
+            Quaternionf turn = new Quaternionf(side.turn()).rotateY(gather.yaw(slot, ms, 0))
+                    .mul(Board.FACE_UP[pouch.face(slot) - 1]);
+            Props.die(pouch.kind(slot), Props.Make.SOLID, at, turn, Board.DIE, pose, buffers, light);
         }
-        Matrix4f cup = gather.cup(ms, outside);
         int inside = 0;
         while (inside < packed.length && ms >= gather.landing(inside)) inside++;
-        DiceTableRenderer.cup(side, cup, packed, inside, pose, buffers, light);
+        Props.cup(side, gather.cup(ms, outside), packed, inside, Props.Make.SOLID, pose, buffers, light);
     }
 }

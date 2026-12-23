@@ -4,20 +4,22 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Sitter;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** The other people at a table before a match: how they sit, their cups and the pouches they choose their dice from. */
 final class TableSetup {
@@ -26,23 +28,23 @@ final class TableSetup {
 
     private static final class Place {
         final int facing;
-        final PouchSpread.Side side;
+        final TableSide side;
         List<DieKind> cup = List.of();
-        boolean ownDice;                // they play with what comes out of their pouch
-        FarkleSession.PackedDie[] packed;
+        boolean ownDice; // they play with what comes out of their pouch
+        PackedDie[] packed;
         PouchSpread spread;
         CupUnload unload;
-        long handled = Long.MIN_VALUE;  // the pouch that has been shown already
+        long handled = Long.MIN_VALUE; // the pouch that has been shown already
         long finished = -1;
 
         Place(Vec3 middle, int facing) {
             this.facing = facing;
-            side = new PouchSpread.Side(middle, turn(facing));
+            side = TableSide.facing(middle, Direction.from2DDataValue(facing));
         }
 
-        FarkleSession.PackedDie[] dice() {
-            if (packed != null && kinds(packed, cup)) return packed;
-            return cup.isEmpty() ? null : FarkleSession.fresh(cup);
+        PackedDie[] dice() {
+            if (packed != null && PackedDie.same(packed, cup)) return packed;
+            return cup.isEmpty() ? null : PackedDie.fresh(cup);
         }
     }
 
@@ -60,17 +62,6 @@ final class TableSetup {
         middle = new Vec3(1, surface, 1);
     }
 
-    static Quaternionf turn(int facing) {
-        var forward = Direction.from2DDataValue(facing).getNormal();
-        return new Quaternionf().rotationY(Mth.PI - (float) Mth.atan2(-forward.getX(), forward.getZ()));
-    }
-
-    /** Whether these are the same dice in any order. */
-    static boolean kinds(FarkleSession.PackedDie[] packed, List<DieKind> kit) {
-        return packed != null && Arrays.stream(packed).map(FarkleSession.PackedDie::kind).sorted().toList()
-                .equals(kit.stream().sorted().toList());
-    }
-
     boolean isEmpty() {
         return places.isEmpty() && stranger == null;
     }
@@ -86,20 +77,20 @@ final class TableSetup {
     }
 
     /** Somebody who sits here, or null. */
-    UUID anyone() {
+    @Nullable UUID anyone() {
         return places.isEmpty() ? null : places.keySet().iterator().next();
     }
 
     /** The dice in this person's cup when they are these, or null. */
-    FarkleSession.PackedDie[] cup(UUID player, List<DieKind> kit) {
+    @Nullable PackedDie[] cup(UUID player, List<DieKind> kit) {
         Place place = places.get(player);
         if (place == null) return null;
         var packed = place.spread != null && place.spread.packed() != null ? place.spread.packed() : place.packed;
-        return kinds(packed, kit) ? packed : null;
+        return PackedDie.same(packed, kit) ? packed : null;
     }
 
     /** The six dice this person has laid out to throw at once, or null. */
-    PouchSpread row(UUID player) {
+    @Nullable PouchSpread row(UUID player) {
         Place place = places.get(player);
         return place != null && place.spread != null && place.spread.pouch().end() == Pouch.End.THROW ? place.spread : null;
     }
@@ -115,7 +106,7 @@ final class TableSetup {
         if (stranger == null && host != null && !gone) {
             var across = new Quaternionf(host.side.turn()).rotateY(Mth.PI);
             stranger = new Stranger(table);
-            stranger.follow(() -> lonely(net.minecraft.Util.getMillis()) != null,
+            stranger.follow(() -> lonely(Util.getMillis()) != null,
                     body -> new PlayerReach.Seat(body, null, Vec3.atLowerCornerOf(table).add(middle), across));
         }
         if (stranger == null) return;
@@ -148,7 +139,7 @@ final class TableSetup {
      *
      * @param idle whether this person is around and does not play here
      */
-    void follow(List<Sitter> sitters, UUID viewer, java.util.function.Predicate<UUID> idle, long gameTime, long now) {
+    void follow(List<Sitter> sitters, UUID viewer, Predicate<UUID> idle, long gameTime, long now) {
         for (Sitter sitter : sitters) {
             if (sitter.player().equals(viewer)) continue;
             Place place = places.get(sitter.player());
@@ -167,14 +158,15 @@ final class TableSetup {
                 if (late && pouch.end() != Pouch.End.OPEN) continue;
                 place.packed = null;
                 place.finished = -1;
-                place.spread = new PouchSpread(late ? pouch.putBack() : Pouch.open(pouch.dice(), pouch.opened()), place.side, true, audio,
+                place.spread = new PouchSpread(late ? pouch.putBack() : Pouch.open(pouch.dice(), pouch.opened()), place.side,
+                        true, audio,
                         late ? now - age : now, now);
             }
             if (place.spread == null) continue;
             if (pouch != null && pouch.opened() == place.handled) place.spread.follow(pouch, now);
             else if (place.spread.pouch().end() == Pouch.End.OPEN) place.spread.close(Pouch.End.CANCEL, now);
         }
-        for (Iterator<Map.Entry<UUID, Place>> all = places.entrySet().iterator(); all.hasNext(); ) {
+        for (Iterator<Map.Entry<UUID, Place>> all = places.entrySet().iterator(); all.hasNext();) {
             var entry = all.next();
             Place place = entry.getValue();
             boolean sits = sitters.stream().anyMatch(s -> s.player().equals(entry.getKey()));
@@ -195,7 +187,7 @@ final class TableSetup {
                 place.packed = null;
             }
         }
-        // While one is still busy the others keep their places too: the match shows them all at once.
+        // While one is still busy the others keep their places too.
         expectStranger(now);
         if (!busy(now)) places.keySet().removeIf(id -> sitters.stream().noneMatch(s -> s.player().equals(id)));
         audio.playDue(now, table);
@@ -210,13 +202,13 @@ final class TableSetup {
             if (place.spread != null) place.spread.render(now, null, null, pose, buffers, light);
             if (place.spread != null && place.spread.gathering(now) != null) continue;
             var dice = place.spread != null ? place.spread.done(now) ? place.spread.packed() : null : place.dice();
-            DiceTableRenderer.cup(place.side, CupCycle.parked(), dice, dice == null ? 0 : dice.length, pose, buffers, light);
+            Props.cup(place.side, CupCycle.parked(), dice, pose, buffers, light);
         }
         if (stranger != null) stranger.renderAlone(now, pose, buffers, light);
     }
 
     /** How this person sits here, or null. */
-    PlayerReach.Seat seat(LivingEntity player) {
+    @Nullable PlayerReach.Seat seat(LivingEntity player) {
         Place place = places.get(player.getUUID());
         return place == null ? null : new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread,
                 Vec3.atLowerCornerOf(table).add(middle), place.side.turn());

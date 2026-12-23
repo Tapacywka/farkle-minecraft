@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -15,9 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Bends whatever is worn on arms and legs together with them. Armour of any kind takes the places of its parts from
- * the player's model, which knows nothing about elbows and knees. So the limbs of the model are put far away, each to
- * a place of its own; whatever is drawn there afterwards belongs to that limb, is cut at the joint and brought back.
+ * Bends whatever is worn on arms and legs together with them. The limbs of the model are put far away, each to a place of its
+ * own; whatever is drawn there afterwards belongs to that limb, is cut at the joint and brought back.
  */
 public final class WornLimbs {
     /** In pixels. Nothing else on a player is that far from them. */
@@ -45,9 +43,9 @@ public final class WornLimbs {
     }
 
     /** @param pose that of the player's model */
-    public static MultiBufferSource bend(MultiBufferSource buffers, PoseStack.Pose pose, PlayerReach.Stance stance) {
-        BentLimb.Bend[] bends = PlayerReach.bends(stance);
-        float middle = PlayerReach.slim(stance) ? .5f / 16 : 1 / 16f;
+    public static MultiBufferSource bend(MultiBufferSource buffers, PoseStack.Pose pose, Stance stance) {
+        BentLimb.Bend[] bends = SeatedModel.bends(stance);
+        float middle = SeatedModel.slim(stance) ? .5f / 16 : 1 / 16f;
         Matrix4f model = new Matrix4f(pose.pose()), back = new Matrix4f(model).invert();
         return type -> {
             VertexConsumer out = buffers.getBuffer(type);
@@ -135,9 +133,11 @@ public final class WornLimbs {
                 return;
             }
             // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
-            Vector3f start = place(limb).div(16).add(limb < 2 ? limb == 0 ? -middle : middle : 0, limb < 2 ? -1 / 16f : 1 / 16f, 0);
+            Vector3f start = place(limb).div(16).add(limb < 2 ? limb == 0 ? -middle : middle : 0, limb < 2 ? -1 / 16f : 1 / 16f,
+                    0);
             List<Corner> local = face.stream().map(c -> new Corner(back.transformPosition(c.at, new Vector3f()).sub(start),
-                    back.transformDirection(c.normal, new Vector3f()).normalize(), c.color, c.u, c.v, c.u1, c.v1, c.u2, c.v2)).toList();
+                    back.transformDirection(c.normal, new Vector3f()).normalize(), c.color, c.u, c.v, c.u1, c.v1, c.u2, c.v2))
+                    .toList();
             half(local, bends[limb], true);
             half(local, bends[limb], false);
         }
@@ -153,7 +153,7 @@ public final class WornLimbs {
             }
             if (cut.size() < 3 || cut.stream().allMatch(c -> Math.abs(c.at.y - HALF) < 1e-5f) && !upper) return;
             for (int i = 1; i + 1 < cut.size(); i += 2) {
-                Corner[] four = {cut.getFirst(), cut.get(i), cut.get(i + 1), cut.get(Math.min(i + 2, cut.size() - 1))};
+                Corner[] four = {cut.getFirst(), cut.get(i), cut.get(i + 1), cut.get(Math.min(i + 2, cut.size() - 1)) };
                 for (Corner c : four) emit(worn(c, bend, upper));
             }
         }
@@ -163,7 +163,8 @@ public final class WornLimbs {
             Quaternionf turn = upper ? bend.upper() : bend.lower();
             Vector3f p = new Vector3f(c.at.x, joint ? 0 : upper ? c.at.y : c.at.y - HALF, c.at.z)
                     .rotate(joint ? bend.middle() : turn).add(joint || !upper ? bend.joint() : bend.start());
-            return new Corner(model.transformPosition(p), model.transformDirection(new Vector3f(c.normal).rotate(turn)).normalize(),
+            return new Corner(model.transformPosition(p), model.transformDirection(new Vector3f(c.normal).rotate(turn))
+                    .normalize(),
                     c.color, c.u, c.v, c.u1, c.v1, c.u2, c.v2);
         }
 

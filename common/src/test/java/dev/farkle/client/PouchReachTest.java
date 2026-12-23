@@ -20,7 +20,8 @@ class PouchReachTest {
         float worst = 0;
         for (int die = 0; die < 18; die++) {
             long now = 10_000;
-            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0), new PouchSpread.Side(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, now);
+            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0),
+                    new TableSide(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, now);
             assertFalse(spread.busy(now));
             spread.lift(die, now);
             float gap = 0;
@@ -28,7 +29,8 @@ class PouchReachTest {
                 var aim = PlayerReach.aim(spread, false, 0, t);
                 Torso body = PlayerReach.back(aim, false, UNIT);
                 for (int side = -1; side <= 1; side += 2) {
-                    gap = Math.max(gap, body.shoulder(side, 6).distance(side < 0 ? aim.left() : aim.right()) - Torso.ARM * UNIT);
+                    gap = Math.max(gap, body.shoulder(side, 6).distance(side < 0 ? aim.left() : aim.right())
+                            - Torso.ARM * UNIT);
                 }
             }
             Vector3f at = PouchMotion.spot(die);
@@ -40,7 +42,8 @@ class PouchReachTest {
 
     @Test void theOtherOneComesWhileThePouchIsPutAway() {
         for (Pouch.End end : new Pouch.End[]{Pouch.End.THROW, Pouch.End.STOW, Pouch.End.CANCEL}) {
-            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0), new PouchSpread.Side(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, 0);
+            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0),
+                    new TableSide(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, 0);
             long closed = 5000;
             assertFalse(spread.hiding(closed));
             spread.close(end, closed);

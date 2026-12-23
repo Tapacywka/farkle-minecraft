@@ -14,7 +14,7 @@ import static org.lwjgl.glfw.GLFW.*;
 
 class MatchMenuTest {
     @Test void arrowsAndWasdChangeOnlyTheDraft() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
         assertEquals(4000, menu.settings().target());
         menu.key(GLFW_KEY_LEFT);
         menu.key(GLFW_KEY_A);
@@ -31,7 +31,7 @@ class MatchMenuTest {
     }
 
     @Test void aPersonHasNeitherSkillNorStyle() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
         assertFalse(menu.person(), "the stranger always has time");
         menu.click(38, 92);
         assertTrue(menu.person());
@@ -71,7 +71,8 @@ class MatchMenuTest {
         assertNull(menu.neighbour());
         menu.key(GLFW_KEY_ENTER);
         assertFalse(menu.person());
-        assertEquals(MatchSettings.Difficulty.NORMAL, menu.settings().difficulty(), "the stranger plays when everybody has gone");
+        assertEquals(MatchSettings.Difficulty.NORMAL, menu.settings().difficulty(),
+                "the stranger plays when everybody has gone");
     }
 
     @Test void anInvitationOpensTheMenuWithItsAuthor() {
@@ -86,7 +87,7 @@ class MatchMenuTest {
     }
 
     @Test void clicksAndKeyboardUseTheSameOptions() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
         menu.click(265, 55);
         menu.click(38, 130);
         menu.click(38, 168);

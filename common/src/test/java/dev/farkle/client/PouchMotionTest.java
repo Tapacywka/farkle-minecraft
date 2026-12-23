@@ -1,14 +1,17 @@
 package dev.farkle.client;
 
+import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PouchMotionTest {
     private static final Vector3f LEFT = PickingHands.home(true), RIGHT = PickingHands.home(false);
-    private static final float DIE = FarkleSession.DIE;
+    private static final float DIE = Board.DIE;
 
     @Test void allPairsExchangeAndUndoWithoutLosingEitherDie() {
         for (int i = 0; i < 18; i++) for (int j = 0; j < 6; j++) {
@@ -48,14 +51,15 @@ class PouchMotionTest {
     @Test void everythingHasItsPlaceOnTheBoard() {
         for (int i = 0; i < 18; i++) {
             Vector3f p = PouchMotion.spot(i);
-            assertTrue(Math.abs(p.x) + .7f * DIE < FarkleSession.FIELD_EDGE && p.z + .7f * DIE < FarkleSession.KEPT_ROW - DIE / 2, "clear of the row");
+            assertTrue(Math.abs(p.x) + .7f * DIE < Board.FIELD_EDGE && p.z + .7f * DIE < Board.KEPT_ROW - DIE / 2,
+                    "clear of the row");
             // Turned a little, two dice of this size need no more room than this.
             for (int k = 0; k < i; k++) assertTrue(p.distance(PouchMotion.spot(k)) > 1.3f * DIE);
             clearOfThePouch(p, "spot " + i);
         }
         for (int i = 0; i < 6; i++) {
             Vector3f p = PouchMotion.row(i);
-            assertTrue(p.z + DIE / 2 < FarkleSession.FIELD_EDGE && Math.abs(p.x) + DIE / 2 < FarkleSession.FIELD_EDGE);
+            assertTrue(p.z + DIE / 2 < Board.FIELD_EDGE && Math.abs(p.x) + DIE / 2 < Board.FIELD_EDGE);
             assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) > CupThrow.CUP_W / 2 + .7f * DIE);
             clearOfThePouch(p, "row " + i);
         }
@@ -65,7 +69,7 @@ class PouchMotionTest {
         var bag = PouchMotion.bag(PouchMotion.READY);
         for (float y = 0; y <= .27f; y += .03f) {
             Vector3f axis = bag.point(new Vector3f(0, y, 0));
-            assertTrue(Math.hypot(axis.x - die.x, axis.z - die.z) > .10f + DIE / 2, what + " under the pouch");
+            assertTrue(Math.hypot(axis.x - die.x, axis.z - die.z) > .1f + DIE / 2, what + " under the pouch");
         }
     }
 
@@ -74,12 +78,15 @@ class PouchMotionTest {
         Vector3f[] before = null;
         for (int t = 0; t <= PouchMotion.READY; t += 4) {
             var bag = PouchMotion.bag(t);
-            Vector3f[] now = {bag.point(new Vector3f(0, 0, 0)), bag.point(new Vector3f(0, .26f, 0)), bag.point(new Vector3f(.13f, .1f, 0))};
-            for (int i = 0; i < 3; i++) if (before != null) assertTrue(now[i].distance(before[i]) < .045f, i + " jumps at " + t + ": " + now[i].distance(before[i]));
+            Vector3f[] now = {bag.point(new Vector3f(0, 0, 0)), bag.point(new Vector3f(0, .26f, 0)),
+                    bag.point(new Vector3f(.13f, .1f, 0)) };
+            for (int i = 0; i < 3; i++) if (before != null) assertTrue(now[i].distance(before[i]) < .045f,
+                    i + " jumps at " + t + ": " + now[i].distance(before[i]));
             before = now;
             if (t < PouchMotion.SET) continue;
             for (int a = 0; a < 8; a++) for (float[] ring : new float[][]{{.082f, 0}, {.12f, .1f}, {.12f, .262f}}) {
-                Vector3f p = bag.point(new Vector3f(ring[0] * (float) Math.cos(a * Math.PI / 4), ring[1], ring[0] * (float) Math.sin(a * Math.PI / 4)));
+                Vector3f p = bag.point(new Vector3f(ring[0] * (float) Math.cos(a * Math.PI / 4), ring[1],
+                        ring[0] * (float) Math.sin(a * Math.PI / 4)));
                 assertTrue(p.y > -.02f, "in the board at " + t + ": " + p.y);
             }
         }
@@ -87,21 +94,36 @@ class PouchMotionTest {
         assertEquals(1, PouchMotion.bag(PouchMotion.OPEN).loose(), 1e-4f);
         for (int t = PouchMotion.POUR + 80; t < 2280; t += 10) {
             var bag = PouchMotion.bag(t);
-            assertTrue(bag.point(new Vector3f(0, .25f, 0)).y < bag.point(new Vector3f(0, .05f, 0)).y, "the mouth is down at " + t);
+            assertTrue(bag.point(new Vector3f(0, .25f, 0)).y < bag.point(new Vector3f(0, .05f, 0)).y,
+                    "the mouth is down at " + t);
         }
+    }
+
+    /** Where a point of the table is in the pouch. */
+    private static Vector3f inside(PouchMotion.Bag bag, Vector3f p) {
+        return bag.turn().transformInverse(p.sub(bag.at()).div(1, bag.flat(), 1)).div(bag.size());
+    }
+
+    /** How far out the leather is at this height, or less than nothing above the hem and under the bottom. */
+    private static float wide(PouchMotion.Bag bag, float y) {
+        for (int k = 0; k < PouchMesh.HEM; k++) {
+            float[] low = PouchMesh.ring(k, bag.loose(), bag.empty()), high = PouchMesh.ring(k + 1, bag.loose(), bag.empty());
+            if (y >= low[1] && y <= high[1]) return Mth.lerp((y - low[1]) / (high[1] - low[1]), low[0], high[0]);
+        }
+        return -1;
     }
 
     /** How far a corner of this die sticks out of the leather, at most; 0 while it is outside or all inside. */
     private static float pokes(PouchMotion.Bag bag, Vector3f at, float size, Quaternionf turn) {
         float hem = .25f, worst = 0;
-        Vector3f middle = bag.inside(new Vector3f(at));
-        if (middle.y < 0 || middle.y > hem || Math.hypot(middle.x, middle.z) > Sack.wide(middle.y, bag.loose(), bag.empty())) return 0;
+        Vector3f middle = inside(bag, new Vector3f(at));
+        if (middle.y < 0 || middle.y > hem || Math.hypot(middle.x, middle.z) > wide(bag, middle.y)) return 0;
         for (int c = 0; c < 8; c++) for (int cut = 0; cut < 3; cut++) {
             var corner = new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f);
             corner.setComponent(cut, corner.get(cut) * (1 - 2 * TableMeshes.CUT));
-            Vector3f p = bag.inside(corner.mul(size * DIE).rotate(turn).add(at));
+            Vector3f p = inside(bag, corner.mul(size * DIE).rotate(turn).add(at));
             if (p.y > hem) continue;
-            float r = Sack.wide(Math.max(0, p.y), bag.loose(), bag.empty()), x = Math.abs(p.x), z = Math.abs(p.z);
+            float r = wide(bag, Math.max(0, p.y)), x = Math.abs(p.x), z = Math.abs(p.z);
             worst = Math.max(worst, Math.max(-p.y, Math.max(Math.max(x, z) - r, (x + z - 1.5f * r) / 1.42f)));
         }
         return worst;
@@ -112,8 +134,8 @@ class PouchMotionTest {
         float worst = 0;
         for (int c = 0; c < 9; c++) {
             var corner = c == 8 ? new Vector3f() : new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f).mul(.96f);
-            Vector3f p = bag.inside(corner.mul(size * DIE).rotate(turn).add(at));
-            float r = Sack.wide(p.y, bag.loose(), bag.empty());
+            Vector3f p = inside(bag, corner.mul(size * DIE).rotate(turn).add(at));
+            float r = wide(bag, p.y);
             if (r > 0 && p.y < .25f) worst = Math.max(worst, Math.min(r - (float) Math.hypot(p.x, p.z), p.y));
         }
         return worst;
@@ -121,13 +143,14 @@ class PouchMotionTest {
 
     /** The empty pouch is laid down and taken up again without touching the dice on the board. */
     @Test void thePouchKeepsClearOfTheDiceOnTheBoard() {
-        var hits = new java.util.TreeMap<String, Float>();
+        var hits = new TreeMap<String, Float>();
         for (int n : new int[]{1, 7, 13, 18}) {
             var motion = new PouchMotion(n);
             for (int i = 0; i < n + 6; i++) for (int t = Math.round(motion.left(i)) + 130; t <= PouchMotion.READY; t += 5) {
                 Vector3f rest = i < n ? PouchMotion.spot(i) : PouchMotion.row(i - n);
                 var p = motion.die(i, t, rest);
-                float hit = hits(PouchMotion.bag(t), new Vector3f(p.x, p.y, p.z), motion.size(t, i), motion.turned(i, t, rest, new Quaternionf()));
+                float hit = hits(PouchMotion.bag(t), new Vector3f(p.x, p.y, p.z), motion.size(t, i),
+                        motion.turned(i, t, rest, new Quaternionf()));
                 if (hit > .012f) hits.merge("poured " + n + ", " + (i < n ? "spot " + i : "row " + (i - n)), hit, Math::max);
             }
             for (boolean all : new boolean[]{false, true}) {
@@ -138,7 +161,10 @@ class PouchMotionTest {
                     var rest = i < n ? PouchMotion.spot(i) : PouchMotion.row(i - n);
                     if (rests[i] != null && back.die(i, s).distance(rest.x, rest.y, rest.z, 1) > .01f) break;
                     float hit = hits(back.bag(s), rest, 1, new Quaternionf());
-                    if (hit > .012f) hits.merge("swept " + n + (all ? " all, " : ", ") + (i < n ? "spot " + i : "row " + (i - n)), hit, Math::max);
+                    if (hit > .012f) {
+                        hits.merge("swept " + n + (all ? " all, " : ", ") + (i < n ? "spot " + i : "row " + (i - n)), hit,
+                                Math::max);
+                    }
                 }
             }
         }
@@ -154,7 +180,9 @@ class PouchMotionTest {
             for (int i = 0; i < n + 6; i++) for (int t = PouchMotion.NECK; t <= PouchMotion.READY; t += 5) {
                 Vector3f rest = i < n ? PouchMotion.spot(i) : PouchMotion.row(i - n);
                 var p = motion.die(i, t, rest);
-                float out = t <= motion.left(i) && PouchMotion.visible(PouchMotion.bag(t)) ? pokes(PouchMotion.bag(t), new Vector3f(p.x, p.y, p.z), motion.size(t, i), motion.turned(i, t, rest, new Quaternionf().rotateY(.3f * (float) Math.sin(i * 7)))) : 0;
+                float out = t <= motion.left(i) && PouchMotion.visible(PouchMotion.bag(t))
+                        ? pokes(PouchMotion.bag(t), new Vector3f(p.x, p.y, p.z), motion.size(t, i),
+                        motion.turned(i, t, rest, new Quaternionf().rotateY(.3f * (float) Math.sin(i * 7)))) : 0;
                 if (out > worst) where = "pouring " + n + ", die " + i + " at " + t + ": " + (worst = out);
             }
             for (boolean all : new boolean[]{false, true}) {
@@ -163,8 +191,12 @@ class PouchMotionTest {
                 var back = new PouchReturn(rests);
                 for (int i = 0; i < rests.length; i++) for (int s = 0; rests[i] != null && s <= back.duration; s += 5) {
                     var p = back.die(i, s);
-                    float out = PouchMotion.visible(back.bag(s)) ? pokes(back.bag(s), new Vector3f(p.x, p.y, p.z), p.w, back.turned(i, s, new Quaternionf().rotateY(.3f * (float) Math.sin(i * 7)))) : 0;
-                    if (out > worst) where = "sweeping " + n + ", die " + i + " at " + s + " of " + back.duration + ": " + (worst = out);
+                    float out = PouchMotion.visible(back.bag(s))
+                            ? pokes(back.bag(s), new Vector3f(p.x, p.y, p.z), p.w,
+                            back.turned(i, s, new Quaternionf().rotateY(.3f * (float) Math.sin(i * 7)))) : 0;
+                    if (out > worst) {
+                        where = "sweeping " + n + ", die " + i + " at " + s + " of " + back.duration + ": " + (worst = out);
+                    }
                 }
             }
         }
@@ -191,12 +223,16 @@ class PouchMotionTest {
                 assertTrue(back.falls(i) < back.look() + 40, "left behind: " + i);
                 var end = back.die(i, back.look());
                 Vector3f belly = back.bag(back.look()).point(new Vector3f(0, .1f, 0));
-                assertTrue(belly.distance(end.x, end.y, end.z) < .13f, n + " " + i + " is not inside: " + belly.distance(end.x, end.y, end.z));
+                assertTrue(belly.distance(end.x, end.y, end.z) < .13f,
+                        n + " " + i + " is not inside: " + belly.distance(end.x, end.y, end.z));
             }
             Vector3f left = null, right = null;
             for (int s = 0; s <= back.duration; s += 5) {
                 Vector3f a = back.left(s, LEFT), b = back.right(s, RIGHT);
-                if (left != null) assertTrue(a.distance(left) < .035f && b.distance(right) < .035f, n + " a hand jumps at " + s + ": " + a.distance(left) + " " + b.distance(right));
+                if (left != null) {
+                    assertTrue(a.distance(left) < .035f && b.distance(right) < .035f,
+                            n + " a hand jumps at " + s + ": " + a.distance(left) + " " + b.distance(right));
+                }
                 left = a;
                 right = b;
             }
@@ -234,7 +270,8 @@ class PouchMotionTest {
         var motion = new PouchMotion(7);
         for (int t = PouchMotion.POUR; t <= PouchMotion.READY; t += 10) for (boolean left : new boolean[]{true, false}) {
             Vector3f hand = left ? PouchMotion.left(t, LEFT) : PouchMotion.right(t, RIGHT);
-            var arm = CupThrow.reach(hand, new Vector3f(hand).sub(left ? -.78f : .78f, .55f, 1.62f).normalize(), left).invert();
+            var arm = CupThrow.reach(hand, new Vector3f(hand).sub(left ? -.78f : .78f, .55f, 1.62f).normalize(),
+                    left).invert();
             for (int i = 0; i < 13; i++) {
                 Vector3f rest = i < 7 ? PouchMotion.spot(i) : PouchMotion.row(i - 7);
                 var p = motion.die(i, t, rest);
@@ -244,7 +281,8 @@ class PouchMotionTest {
                 for (int c = 0; c < 8; c++) {
                     Vector3f v = arm.transformPosition(new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f)
                             .mul(size).rotate(turn).add(p.x, p.y, p.z));
-                    boolean inside = Math.abs(v.x - (left ? .375f : -.375f)) < .115f && Math.abs(v.z) < .115f && v.y > .01f && v.y < .74f;
+                    boolean inside = Math.abs(v.x - (left ? .375f : -.375f)) < .115f && Math.abs(v.z) < .115f && v.y > .01f
+                            && v.y < .74f;
                     assertFalse(inside, "die " + i + " in the sleeve at " + t);
                 }
             }
@@ -298,11 +336,13 @@ class PouchMotionTest {
 
     private static float shortBy(float rise, Vector3f right, Vector3f left, float unit) {
         Torso body = PlayerReach.back(PlayerReach.aim(new Handwork() {
-            @Override public Vector3f hand(boolean useLeft, long now) {
+            @Override
+            public Vector3f hand(boolean useLeft, long now) {
                 return new Vector3f(useLeft ? left : right);
             }
 
-            @Override public float rise(long now) {
+            @Override
+            public float rise(long now) {
                 return rise;
             }
         }, false, 0, 0), false, unit);
@@ -314,9 +354,10 @@ class PouchMotionTest {
         float length = 5 * PlayerReach.SCALE / 16;
         Vector3f thigh = new Vector3f(.23f, -.17f, -1).normalize(), shin = new Vector3f(.04f, -1, .16f).normalize();
         Vector3f foot = new Vector3f(thigh).add(shin).mul(length);
-        for (float lift = .01f; lift <= PlayerReach.RISE + .001f; lift += .01f) for (float forward = 0; forward < .13f; forward += .02f) {
+        for (float lift = .01f; lift <= PlayerReach.RISE
+                + .001f; lift += .01f) for (float forward = 0; forward < .13f; forward += .02f) {
             Vector3f a = new Vector3f(thigh), b = new Vector3f(shin);
-            PlayerReach.stretch(a, b, length, lift, forward);
+            SeatedModel.stretch(a, b, length, lift, forward);
             assertEquals(1, a.length(), .01f);
             assertEquals(1, b.length(), .01f);
             assertTrue(a.add(b).mul(length).add(0, lift, -forward).distance(foot) < .012f, "at " + lift);

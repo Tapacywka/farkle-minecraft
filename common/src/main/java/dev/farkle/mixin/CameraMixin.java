@@ -1,7 +1,7 @@
 package dev.farkle.mixin;
 
 import dev.farkle.client.FarkleClient;
-import dev.farkle.client.FarkleSession;
+import dev.farkle.client.TableCamera;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -12,8 +12,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/** While a game is open the camera is at the table: seated at first, then leaning over it. */
 @Mixin(Camera.class)
-public abstract class CameraMixin {
+abstract class CameraMixin {
+    @Shadow
+    private boolean detached;
 
     @Shadow
     protected abstract void setPosition(Vec3 pos);
@@ -30,17 +33,14 @@ public abstract class CameraMixin {
     @Shadow
     public abstract float getXRot();
 
-    @Shadow
-    private boolean detached;
-
-    // Moves the camera to the table (seated view, then leaning over it) while a game is open.
     @Inject(method = "setup", at = @At("TAIL"))
-    private void farkle$tableCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
-        FarkleSession.View view = FarkleClient.cameraView(getPosition(), getYRot(), getXRot());
+    private void farkle$tableCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse,
+            float partialTick, CallbackInfo ci) {
+        TableCamera.View view = FarkleClient.cameraView(getPosition(), getYRot(), getXRot());
         if (view != null) {
             setPosition(view.pos());
             setRotation(view.yaw(), view.pitch());
-            this.detached = false; // in third person the player's own body would stand in the way
+            this.detached = false; // hides the player's own body in third person
         }
     }
 }

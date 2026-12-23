@@ -1,6 +1,5 @@
 package dev.farkle.compat;
 
-import dev.farkle.Constants;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,7 @@ import java.lang.reflect.Proxy;
 
 /**
  * Gives Easy NPC the custom action {@code farkle:play}: behind a button of a dialog it brings the player to the nearest
- * dice table, with this NPC as the opponent. That mod is found by name, so ours neither needs nor contains it.
+ * dice table, with this NPC as the opponent. The mod is found by name.
  */
 public final class EasyNpc {
     private static final String API = "de.markusbordihn.easynpc.api.action.";
@@ -27,7 +26,8 @@ public final class EasyNpc {
         try {
             Class<?> registry = Class.forName(API + "ActionRegistry", true, loader);
             Class<?> executor = Class.forName(API + "CustomActionExecutor", true, loader);
-            Object play = Proxy.newProxyInstance(executor.getClassLoader(), new Class<?>[]{executor}, (self, method, args) -> switch (method.getName()) {
+            Object play = Proxy.newProxyInstance(executor.getClassLoader(), new Class<?>[]{executor},
+                    (self, method, args) -> switch (method.getName()) {
                 case "execute" -> {
                     play(args);
                     yield null;
@@ -41,7 +41,7 @@ public final class EasyNpc {
         } catch (ClassNotFoundException absent) {
             // Not installed, or a version that knows no actions of other mods.
         } catch (ReflectiveOperationException | LinkageError e) {
-            Constants.LOG.warn("Easy NPC is here, but its dialogs cannot offer a match of Farkle", e);
+            FarkleMod.LOG.warn("Easy NPC is here, but its dialogs cannot offer a match of Farkle", e);
         }
     }
 

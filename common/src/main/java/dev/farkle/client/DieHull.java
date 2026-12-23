@@ -5,8 +5,8 @@ import org.joml.Vector3f;
 
 /** Separating axes for the corner-cut cube drawn by TableMeshes. */
 final class DieHull {
-    private static final float HALF = FarkleSession.DIE / 2;
-    private static final float INSET = FarkleSession.DIE * TableMeshes.CUT;
+    private static final float HALF = Board.DIE / 2;
+    private static final float INSET = Board.DIE * TableMeshes.CUT;
     private static final float DIAMETER_SQ = 4 * (2 * HALF * HALF + (HALF - INSET) * (HALF - INSET));
     private final Vector3f[] edges = new Vector3f[9];
     private final Vector3f[] faces = new Vector3f[7];
@@ -51,8 +51,7 @@ final class DieHull {
         return extent(axis.dot(edges[0]), axis.dot(edges[1]), axis.dot(edges[2]));
     }
 
-    // Keep the 3D normal for momentum and a separate in-plane correction
-    // (out.x/z, distance out.y) so a pile cannot settle on the scoring faces.
+    // Gives the 3D normal for the momentum and a separate in-plane correction (out.x/z, distance out.y).
     boolean contact(DieHull b, float dx, float dy, float dz, Vector3f out) {
         if (dx * dx + dy * dy + dz * dz >= DIAMETER_SQ ||
                 Math.abs(dx) >= width + b.width || Math.abs(dy) >= height + b.height ||
@@ -75,12 +74,12 @@ final class DieHull {
         float horizontal = n.x * n.x + n.z * n.z;
         float lengthSq = horizontal + n.y * n.y;
         if (overlap * overlap < penetration * penetration * lengthSq) {
-            float inv = 1f / (float)Math.sqrt(lengthSq);
+            float inv = 1f / (float) Math.sqrt(lengthSq);
             penetration = overlap * inv;
             normal.set(n).mul(Math.copySign(inv, offset));
         }
         if (horizontal > 1e-10f && overlap * overlap < out.y * out.y * horizontal) {
-            float inv = 1f / (float)Math.sqrt(horizontal);
+            float inv = 1f / (float) Math.sqrt(horizontal);
             float sign = Math.copySign(inv, offset);
             out.set(n.x * sign, overlap * inv, n.z * sign);
         }

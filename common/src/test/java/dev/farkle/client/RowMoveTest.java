@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RowMoveTest {
     private static Vector3f place(int slot) {
-        return new Vector3f((slot - 2) * .17f - .25f, FarkleSession.DIE / 2, (float) FarkleSession.KEPT_ROW);
+        return new Vector3f((slot - 2) * .17f - .25f, Board.DIE / 2, (float) Board.KEPT_ROW);
     }
 
     @Test void pickedDicePassOverTheOthers() {
@@ -22,7 +22,7 @@ class RowMoveTest {
         Random rng = new Random(77);
         for (int seed = 0; seed < 600; seed++) {
             var motion = new DiceMotion(rng, 63, List.of());
-            Vector3f from = motion.tracks[0].position(motion.duration), to = place(seed % 5).sub(0, FarkleSession.DIE / 2, 0);
+            Vector3f from = motion.tracks[0].position(motion.duration), to = place(seed % 5).sub(0, Board.DIE / 2, 0);
             List<Vector3f> lying = new ArrayList<>();
             for (int i = 1; i < 6; i++) lying.add(motion.tracks[i].position(motion.duration));
             boolean blocked = RowMove.blocked(from, to, lying);
@@ -34,7 +34,9 @@ class RowMoveTest {
                     b.set(motion.tracks[i].rotation(motion.duration));
                     Vector3f q = lying.get(i - 1);
                     // the places in the row are not cleared here, so leave out the landing
-                    if (u < .85f && a.contact(b, p.x - q.x, p.y - q.y, p.z - q.z, normal)) assertTrue(a.penetration < .035f, "seed " + seed + " at " + u);
+                    if (u < .85f && a.contact(b, p.x - q.x, p.y - q.y, p.z - q.z, normal)) {
+                        assertTrue(a.penetration < .035f, "seed " + seed + " at " + u);
+                    }
                 }
             }
         }
@@ -43,7 +45,7 @@ class RowMoveTest {
             assertEquals(0, RowMove.height(0, high), 1e-6f);
             assertEquals(0, RowMove.height(1, high), 1e-6f);
         }
-        assertTrue(RowMove.height(.5f, true) > FarkleSession.DIE);
+        assertTrue(RowMove.height(.5f, true) > Board.DIE);
     }
 
     @Test void dieOnAPlaceOfTheRowIsPushedAside() {
@@ -51,7 +53,7 @@ class RowMoveTest {
         Vector3f away = new Vector3f(.3f, .053f, .2f);
         assertNull(RowMove.makeRoom(away, row, List.of()));
         for (int i = 0; i <= 20; i++) {
-            Vector3f die = new Vector3f(-.62f + i * .02f, .053f, .70f), neighbour = new Vector3f(die).sub(0, 0, .16f);
+            Vector3f die = new Vector3f(-.62f + i * .02f, .053f, .7f), neighbour = new Vector3f(die).sub(0, 0, .16f);
             Vector3f room = RowMove.makeRoom(die, row, List.of(neighbour));
             assertNotNull(room);
             for (Vector3f place : row) assertTrue(room.distance(place) >= RowMove.ROOM - 1e-5f);

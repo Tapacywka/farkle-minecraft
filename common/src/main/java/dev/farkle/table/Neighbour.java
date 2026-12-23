@@ -22,16 +22,16 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Somebody who lives in this world, stands near a table and would play. Which kinds of creatures do is said by the
- * tag {@code farkle:dice_players}, so other mods are never needed for it. How well and how boldly they play belongs to
- * them for good; the scoreboard tags {@code farkle.hard}, {@code farkle.bold} and so on choose it by hand.
+ * Somebody who lives in this world, stands near a table and would play. Which kinds of creatures do is said by the tag {@code
+ * farkle:dice_players}. How well and how boldly they play belongs to them for good; the scoreboard tags {@code farkle.hard},
+ * {@code farkle.bold} and so on choose it by hand.
  */
 public record Neighbour(UUID id, String name, Difficulty difficulty, Style style) {
     public static final TagKey<EntityType<?>> PLAYERS = TagKey.create(Registries.ENTITY_TYPE, FarkleMod.id("dice_players"));
     /** One with this scoreboard tag is never asked. */
     private static final String REFUSES = "farkle.none";
     private static final double REACH = 10, HEIGHT = 3;
-    /** As many as the menu can be expected to go through. */
+    /** As many as the menu offers. */
     private static final int MOST = 8;
 
     static final Codec<Neighbour> CODEC = RecordCodecBuilder.create(i -> i.group(

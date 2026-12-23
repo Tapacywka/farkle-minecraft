@@ -3,21 +3,35 @@ package dev.farkle;
 import dev.farkle.client.DiceTableRenderer;
 import dev.farkle.client.FarkleClient;
 import dev.farkle.table.TableNet;
+import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 
-public class FarkleFabricClient implements ClientModInitializer {
+import java.util.function.BiConsumer;
 
+/** What only the game itself needs on Fabric. */
+public final class FarkleFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockEntityRenderers.register(FarkleMod.DICE_TABLE_ENTITY, DiceTableRenderer::new);
+        TableNet.register(new Messages());
         TableNet.toServer = ClientPlayNetworking::send;
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.State.TYPE, (state, context) -> FarkleClient.receive(state));
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.Steps.TYPE, (steps, context) -> FarkleClient.receive(steps));
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.Around.TYPE, (around, context) -> FarkleClient.receive(around));
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.Pick.TYPE, (pick, context) -> FarkleClient.receive(pick));
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.Watch.TYPE, (watch, context) -> FarkleClient.receive(watch));
-        ClientPlayNetworking.registerGlobalReceiver(TableNet.Look.TYPE, (look, context) -> FarkleClient.receive(look));
+    }
+
+    private static final class Messages implements TableNet.Channel {
+        @Override
+        public <T extends CustomPacketPayload> void toServer(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec,
+                                                             BiConsumer<ServerPlayer, T> receiver) {
+            // Registered by FarkleFabric.
+        }
+
+        @Override
+        public <T extends CustomPacketPayload> void toClient(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec) {
+            ClientPlayNetworking.registerGlobalReceiver(type, (news, context) -> FarkleClient.receive(news));
+        }
     }
 }

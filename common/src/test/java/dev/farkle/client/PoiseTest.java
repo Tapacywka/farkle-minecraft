@@ -35,9 +35,12 @@ class PoiseTest {
             poise.step(PlayerReach.aim(work, false, 1, now), PlayerReach.aim(work, false, 1, now + Poise.GLANCE), later,
                     PlayerReach.back(later, false, UNIT).turn(), s);
             var body = new Torso(PlayerReach.waist(false, UNIT, poise.rise()), poise.turn(), UNIT);
-            Vector3f[] at = {poise.right(), poise.left()};
+            Vector3f[] at = {poise.right(), poise.left() };
             frames++;
-            if (Math.max(body.shoulder(1, 6).distance(at[0]), body.shoulder(-1, 6).distance(at[1])) > Torso.ARM * UNIT + .05f) missed++;
+            if (Math.max(body.shoulder(1, 6).distance(at[0]), body.shoulder(-1, 6).distance(at[1])) > Torso.ARM * UNIT
+                    + .05f) {
+                missed++;
+            }
             for (int i = 0; i < 2; i++) {
                 if (last[i] != null) {
                     Vector3f v = new Vector3f(at[i]).sub(last[i]).div(s);
@@ -69,10 +72,13 @@ class PoiseTest {
     @Test void handsTouchDiceGently() {
         for (int frame : new int[]{7, 16, 33}) {
             var hands = new QuietHands();
-            Vector3f[] dice = {new Vector3f(-.25f, .05f, .15f), new Vector3f(.2f, .05f, .3f), new Vector3f(0, .05f, .05f), new Vector3f(.35f, .05f, .2f)};
+            Vector3f[] dice = {new Vector3f(-.25f, .05f, .15f), new Vector3f(.2f, .05f, .3f), new Vector3f(0, .05f, .05f),
+                    new Vector3f(.35f, .05f, .2f) };
             long[] next = {500, 0};
             Peaks p = watch((left, now) -> hands.point(left, null, now), 6000, frame, now -> {
-                if (next[1] < dice.length && now >= next[0]) next[0] = now + hands.touch(dice[(int) next[1]++], .05f, 1, now) + QuietHands.DRAW;
+                if (next[1] < dice.length && now >= next[0]) {
+                    next[0] = now + hands.touch(dice[(int) next[1]++], .05f, 1, now) + QuietHands.DRAW;
+                }
             });
             calm("picking at " + frame, p, 2.4f, 16);
         }
@@ -81,7 +87,8 @@ class PoiseTest {
     /** The viewer's own hands answer a click soon and yet without a blow, also when several clicks come at once. */
     @Test void ownHandsAreCalmToo() {
         var hands = new PickingHands();
-        Vector3f[] dice = {new Vector3f(.25f, .05f, .15f), new Vector3f(.4f, .05f, .3f), new Vector3f(-.3f, .05f, .1f), new Vector3f(.1f, .05f, .4f)};
+        Vector3f[] dice = {new Vector3f(.25f, .05f, .15f), new Vector3f(.4f, .05f, .3f), new Vector3f(-.3f, .05f, .1f),
+                new Vector3f(.1f, .05f, .4f) };
         int[] clicks = {200, 450, 600, 760};
         Vector3f[] last = new Vector3f[2], speed = new Vector3f[2];
         int next = 0;
@@ -131,26 +138,31 @@ class PoiseTest {
         hands.carry(new Vector3f(-.25f, .05f, .25f), row, true, true, 1, 500);
         hands.carry(new Vector3f(.2f, .05f, .35f), new Vector3f(row).add(.17f, 0, 0), true, false, 1, 500);
         var gather = new DiceGather(500 + QuietHands.TAKE + QuietHands.CARRY + QuietHands.LEAVE, new Vector3f[]{
-                new Vector3f(0, .053f, .15f), new Vector3f(.3f, .053f, .2f), new Vector3f(-.1f, .053f, .4f), null, null, null}, false, DiceGather.CALM);
+                new Vector3f(0, .053f, .15f), new Vector3f(.3f, .053f, .2f), new Vector3f(-.1f, .053f, .4f), null, null, null},
+                        false, DiceGather.CALM);
         long start = gather.at(gather.duration);
         Peaks p = watch(new Handwork() {
             private int time(long now) {
                 return start > now ? Math.min(gather.elapsed(now), gather.duration - 1) : gather.elapsed(now);
             }
 
-            @Override public Vector3f hand(boolean left, long now) {
+            @Override
+            public Vector3f hand(boolean left, long now) {
                 return hands.point(left, null, now);
             }
 
-            @Override public float cycleTime(long now) {
+            @Override
+            public float cycleTime(long now) {
                 return (now - start) / 1000f;
             }
 
-            @Override public DiceGather gathering(long now) {
+            @Override
+            public DiceGather gathering(long now) {
                 return gather.active(time(now)) ? gather : null;
             }
 
-            @Override public Matrix4f cup(long now) {
+            @Override
+            public Matrix4f cup(long now) {
                 if (gathering(now) != null) return gather.cup(time(now), true);
                 float t = cycleTime(now);
                 return t < 0 || t >= CupThrow.DURATION ? null : CupCycle.throwPose(t, true, true);
@@ -160,8 +172,9 @@ class PoiseTest {
     }
 
     @Test void pouchIsHandledCalmly() {
-        var side = new PouchSpread.Side(new Vec3(0, 0, 0), new Quaternionf());
-        var spread = new PouchSpread(Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, true, new TableAudio(), 500, 500);
+        var side = new TableSide(new Vec3(0, 0, 0), new Quaternionf());
+        var spread = new PouchSpread(Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, true, new TableAudio(), 500,
+                500);
         int[] step = {0};
         Peaks p = watch(spread, 17000, 16, now -> {
             if (spread.busy(now)) return;
@@ -180,7 +193,8 @@ class PoiseTest {
     /** Where one action takes over from another somewhere else, the hand gets there without a jump. */
     @Test void aGapBetweenActionsIsBridged() {
         Vector3f here = new Vector3f(-.15f, .15f, .86f), there = new Vector3f(-.45f, .3f, .4f);
-        Peaks p = watch((left, now) -> !left ? PlayerReach.rest(false) : new Vector3f(now < 1000 ? here : there), 3000, 16, now -> { });
+        Peaks p = watch((left, now) -> !left ? PlayerReach.rest(false) : new Vector3f(now < 1000 ? here : there), 3000, 16,
+                now -> { });
         calm("a gap", p, 2.6f, 45);
     }
 }

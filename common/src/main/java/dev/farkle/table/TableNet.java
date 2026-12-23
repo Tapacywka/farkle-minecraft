@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
+import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
@@ -18,6 +19,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,20 +29,14 @@ import java.util.function.Consumer;
 
 /** Messages between a table on the server and the players at it. Each loader registers them and fills in the senders. */
 public final class TableNet {
-
+    /** Whoever is further away than this, in blocks, is not told what happens at a table. */
+    public static final double SIGHT = 48;
     public static BiConsumer<ServerPlayer, CustomPacketPayload> toPlayer;
     public static Consumer<CustomPacketPayload> toServer;
 
     private static final Codec<Integer> DICE_MASK = Codec.intRange(0, 63);
+    private static final Codec<Integer> HOVER = Codec.intRange(-1, 5);
     private static final Codec<List<Integer>> FACES = Codec.intRange(1, 6).listOf(6, 6);
-
-    static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
-        return Codec.STRING.comapFlatMap(name -> {
-            for (E value : type.getEnumConstants()) if (value.name().equals(name)) return DataResult.success(value);
-            return DataResult.error(() -> "Unknown " + type.getSimpleName() + ' ' + name);
-        }, Enum::name);
-    }
-
     private static final Codec<List<DieKind>> KIT = byName(DieKind.class).listOf(6, 6);
 
     private static final Codec<MatchSettings> SETTINGS = RecordCodecBuilder.create(i -> i.group(
@@ -63,6 +59,44 @@ public final class TableNet {
             KIT.optionalFieldOf("rival_kit", FarkleGame.ORDINARY).forGetter(MatchState::rivalKit),
             Codec.intRange(0, 1).optionalFieldOf("current", 0).forGetter(MatchState::current)
     ).apply(i, MatchState::new));
+
+    private static final Codec<TurnStep> STEP = RecordCodecBuilder.create(i -> i.group(
+            FACES.optionalFieldOf("faces", List.of()).forGetter(TurnStep::faces),
+            Codec.LONG.optionalFieldOf("seed", 0L).forGetter(TurnStep::seed),
+            DICE_MASK.optionalFieldOf("mask", 0).forGetter(TurnStep::mask),
+            Codec.BOOL.optionalFieldOf("bank", false).forGetter(TurnStep::bank),
+            Codec.BOOL.optionalFieldOf("late", false).forGetter(TurnStep::late)
+    ).apply(i, TurnStep::new));
+
+    private TableNet() {
+    }
+
+    /** How a loader is told about the messages. Whatever arrives on the server is handled on its thread. */
+    public interface Channel {
+        < T extends CustomPacketPayload > void toServer(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec,
+                                                      BiConsumer<ServerPlayer, T> receiver);
+
+        < T extends CustomPacketPayload > void toClient(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec);
+    }
+
+    public static void register(Channel channel) {
+        channel.toServer(Request.TYPE, Request.CODEC, TableNet::receive);
+        channel.toServer(Handle.TYPE, Handle.CODEC, TableNet::receive);
+        channel.toServer(Inspect.TYPE, Inspect.CODEC, TableNet::receive);
+        channel.toClient(State.TYPE, State.CODEC);
+        channel.toClient(Steps.TYPE, Steps.CODEC);
+        channel.toClient(Around.TYPE, Around.CODEC);
+        channel.toClient(Pick.TYPE, Pick.CODEC);
+        channel.toClient(Watch.TYPE, Watch.CODEC);
+        channel.toClient(Look.TYPE, Look.CODEC);
+    }
+
+    static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
+        return Codec.STRING.comapFlatMap(name -> {
+            for (E value : type.getEnumConstants()) if (value.name().equals(name)) return DataResult.success(value);
+            return DataResult.error(() -> "Unknown " + type.getSimpleName() + ' ' + name);
+        }, Enum::name);
+    }
 
     /**
      * The other person at the table, or somebody of this world who plays there.
@@ -100,16 +134,6 @@ public final class TableNet {
         ).apply(i, Rival::new));
     }
 
-    private static final Codec<TurnStep> STEP = RecordCodecBuilder.create(i -> i.group(
-            FACES.optionalFieldOf("faces", List.of()).forGetter(TurnStep::faces),
-            Codec.LONG.optionalFieldOf("seed", 0L).forGetter(TurnStep::seed),
-            DICE_MASK.optionalFieldOf("mask", 0).forGetter(TurnStep::mask),
-            Codec.BOOL.optionalFieldOf("bank", false).forGetter(TurnStep::bank),
-            Codec.BOOL.optionalFieldOf("late", false).forGetter(TurnStep::late)
-    ).apply(i, TurnStep::new));
-
-    private static final Codec<Integer> HOVER = Codec.intRange(-1, 5);
-
     /**
      * What the player wants. The server decides whether it happens.
      *
@@ -140,11 +164,13 @@ public final class TableNet {
         ).apply(i, Request::new)));
 
         public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit, boolean duel) {
-            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel, Optional.empty());
+            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel,
+                    Optional.empty());
         }
 
         public static Request ask(BlockPos table, MatchSettings settings, List<DieKind> kit, UUID neighbour) {
-            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, false, Optional.of(neighbour));
+            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, false,
+                    Optional.of(neighbour));
         }
 
         public static Request of(BlockPos table, Kind kind, int move, int mask) {
@@ -152,7 +178,8 @@ public final class TableNet {
         }
 
         public static Request pick(BlockPos table, int move, int mask, int hover) {
-            return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false, Optional.empty());
+            return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false,
+                    Optional.empty());
         }
 
         @Override
@@ -162,8 +189,7 @@ public final class TableNet {
     }
 
     /**
-     * What the player does with their dice pouch before a match, for the others to see. It decides nothing: the dice
-     * they play with come with the request to start.
+     * What the player does with their dice pouch before a match, for the others to see.
      *
      * @param die the die it is about, numbered as in {@link Pouch}
      */
@@ -303,11 +329,12 @@ public final class TableNet {
     }
 
     /**
-     * The same for those around. It is repeated every second, so one who comes by sees it as well.
+     * The same for those around, repeated every second.
      *
      * @param kind the die held above the pouch, absent when that is empty
      */
-    public record Look(UUID player, boolean open, int die, Optional<DieKind> kind, float yaw, float pitch) implements CustomPacketPayload {
+    public record Look(UUID player, boolean open, int die, Optional<DieKind> kind, float yaw,
+            float pitch) implements CustomPacketPayload {
         public static final Type<Look> TYPE = new Type<>(FarkleMod.id("look"));
         public static final StreamCodec<ByteBuf, Look> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("player").forGetter(Look::player),
@@ -324,12 +351,9 @@ public final class TableNet {
         }
     }
 
-    private static final double SIGHT = 48;
+    // --- on the server, on its own thread ---
 
-    private TableNet() {
-    }
-
-    /** Runs on the server thread. Whether there is such a die is looked up here. */
+    /** Whether there is such a die is looked up here. */
     public static void receive(ServerPlayer player, Inspect inspect) {
         if (!Float.isFinite(inspect.yaw()) || !Float.isFinite(inspect.pitch())) return;
         var pouch = player.getItemInHand(inspect.offhand() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
@@ -342,20 +366,19 @@ public final class TableNet {
         }
     }
 
-    /** Runs on the server thread. The position comes from the client, so nothing about it is trusted. */
     public static void receive(ServerPlayer player, Request request) {
         var table = table(player, request.table());
         if (table != null) table.receive(player, request);
     }
 
-    /** Runs on the server thread. */
     public static void receive(ServerPlayer player, Handle handle) {
         var table = table(player, handle.table());
         if (table != null) table.handle(player, handle);
     }
 
-    private static dev.farkle.block.DiceTableBlockEntity table(ServerPlayer player, BlockPos pos) {
+    // The table at this place, if it is loaded, or null.
+    private static @Nullable DiceTableBlockEntity table(ServerPlayer player, BlockPos pos) {
         return player.level().isLoaded(pos)
-                && player.level().getBlockEntity(pos) instanceof dev.farkle.block.DiceTableBlockEntity table ? table : null;
+                && player.level().getBlockEntity(pos) instanceof DiceTableBlockEntity table ? table : null;
     }
 }

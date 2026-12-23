@@ -33,7 +33,7 @@ record Torso(Vector3f waist, Quaternionf turn, float unit) {
     }
 
     /**
-     * The back bends, tilts and turns so that neither hand has to stretch.
+     * The posture in which neither hand has to stretch: the back bends, tilts and turns.
      *
      * @param most the furthest it may bend
      */
@@ -41,7 +41,7 @@ record Torso(Vector3f waist, Quaternionf turn, float unit) {
         float[] at = {Math.max(lean, .4f * most), 0, 0}, low = {0, -TILT, -TWIST}, high = {most, TILT, TWIST};
         float best = strain(waist, unit, lean, at, right, left);
         for (float step = .32f; step > .002f; step *= .5f) {
-            for (boolean better = true; better; ) {
+            for (boolean better = true; better;) {
                 better = false;
                 for (int axis = 0; axis < 3; axis++) {
                     for (int way = -1; way <= 1; way += 2) {
@@ -68,7 +68,7 @@ record Torso(Vector3f waist, Quaternionf turn, float unit) {
     // Reaching what the hands are at comes first, an easy posture second.
     private static float strain(Vector3f waist, float unit, float lean, float[] at, Vector3f right, Vector3f left) {
         Torso body = posed(waist, unit, at);
-        // Arms stay a little bent, which leaves them something to give while the heavy back is still on its way.
+        // Arms stay a little bent.
         float r = Math.max(0, body.gap(1, right) + SPARE), l = Math.max(0, body.gap(-1, left) + SPARE), bend = at[0] - lean;
         return 40 * (r * r + l * l) + .012f * bend * bend + .02f * at[1] * at[1] + .008f * at[2] * at[2];
     }

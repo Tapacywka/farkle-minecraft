@@ -9,10 +9,9 @@ import java.util.Random;
 
 /** Fixed-step table-space motion. Samples are computed once, never during rendering. */
 final class DiceMotion {
-    // Sample on the same integral millisecond clock as the renderer. Interpolating
-    // coarser tracks across an edge contact can briefly put corners inside a face.
+    // One sample a millisecond, the clock of the renderer.
     private static final float DT = .001f;
-    static final float EDGE = (float)FarkleSession.FIELD_EDGE;
+    static final float EDGE = (float) Board.FIELD_EDGE;
     /** No die comes closer than this to the middle of a standing cup. */
     static final float CUP_ROOM = .225f;
     private final DieHull held = new DieHull();
@@ -20,7 +19,9 @@ final class DiceMotion {
     private static final float GRAVITY = 10.5f;
 
     enum Contact { BOARD, DIE, RAIL }
-    record Impact(int ms, Contact kind, float x, float z, float speed) {}
+    record Impact(int ms, Contact kind, float x, float z, float speed) {
+    }
+
     final List<Impact> impacts = new ArrayList<>();
     final Track[] tracks = new Track[6];
     final Recoil[] row;
@@ -86,21 +87,20 @@ final class DiceMotion {
             return new Quaternionf(turns[Math.clamp(ms, 0, turns.length - 1)]);
         }
 
-        // Follow velocity in board space. Near rest, tip onto the nearest
-        // face. Relabelling the whole track by a symmetry of the cube does
-        // not move any vertex, and lets the game choose the upward number.
+        // Follows the velocity in board space and tips onto the nearest face near rest. The whole track is relabelled by a
+        // symmetry of the cube: the rolled number ends on top.
         private void orient(int step, int latest) {
-            // Slow dice tip first. Reserve time for faster dice to settle too.
+            // Slow dice tip first.
             if (settle < 0 && (step >= latest || (step >= latest - 185 && h == 0
                     && angularX * angularX + angularZ * angularZ < 5f))) {
                 settle = step;
             }
             if (settle < 0) {
-                float rate = (h > 0 ? spin : 1f) / (FarkleSession.DIE * .62f);
+                float rate = (h > 0 ? spin : 1f) / (Board.DIE * .62f);
                 float coupling = step == 0 ? 1 : h > 0 ? .013f : .065f;
                 angularX += (vz * rate - angularX) * coupling;
                 angularZ += (-vx * rate - angularZ) * coupling;
-                float speed = (float)Math.hypot(angularX, angularZ);
+                float speed = (float) Math.hypot(angularX, angularZ);
                 if (step > 0 && speed > 1e-5f) {
                     pose.premul(new Quaternionf().rotationAxis(speed * DT, angularX / speed, 0, angularZ / speed)).normalize();
                 }
@@ -115,12 +115,11 @@ final class DiceMotion {
                     Vector3f normal = pose.transformPositiveY(new Vector3f());
                     Quaternionf level = new Quaternionf().rotationTo(normal, new Vector3f(0, 1, 0)).mul(pose);
                     Vector3f front = level.transformPositiveZ(new Vector3f());
-                    yaw = (float)Math.atan2(front.x, front.z);
+                    yaw = (float) Math.atan2(front.x, front.z);
                     flat.rotationY(yaw);
                     rockAxis.set(normal.z, 0, -normal.x);
-                    rockAngle = (float)Math.acos(Math.clamp(normal.y, -1f, 1f));
-                    // A die poised on a corner needs more time to descend than
-                    // one already almost flat. Bound the peak angular velocity.
+                    rockAngle = (float) Math.acos(Math.clamp(normal.y, -1f, 1f));
+                    // The further a die tips, the longer it takes.
                     tipMs = Math.min(MAX_TIP_MS, 120 + Math.round(130 * rockAngle));
                     if (rockAxis.lengthSquared() > 1e-10f) rockAxis.normalize();
                     else rockAxis.set(1, 0, 0);
@@ -130,12 +129,11 @@ final class DiceMotion {
                 if (back >= RETURN_MS + REST_MS) {
                     pose.set(flat);
                 } else {
-                    float tilt = back < 0 ? ease(1, -.092f, elapsed / (float)tipMs)
-                            : back < RETURN_MS ? ease(-.092f, .016f, back / (float)RETURN_MS)
-                            : ease(.016f, 0, (back - RETURN_MS) / (float)REST_MS);
+                    float tilt = back < 0 ? ease(1, -.092f, elapsed / (float) tipMs)
+                            : back < RETURN_MS ? ease(-.092f, .016f, back / (float) RETURN_MS)
+                            : ease(.016f, 0, (back - RETURN_MS) / (float) REST_MS);
                     pose.rotationAxis(rockAngle * tilt, rockAxis).mul(flat);
-                    // Carry the incoming spin into the tip instead of stopping
-                    // at the balancing point for a frame.
+                    // The incoming spin runs out during the tip.
                     if (elapsed < 80) {
                         float remaining = 1 - elapsed / 80f;
                         float drift = elapsed * DT * remaining * remaining;
@@ -157,7 +155,7 @@ final class DiceMotion {
         row = obstacles.stream().map(p -> new Recoil(p, duration)).toArray(Recoil[]::new);
         int steps = duration;
         int count = Integer.bitCount(mask);
-        float angle = rng.nextFloat() * (float)(2 * Math.PI);
+        float angle = rng.nextFloat() * (float) (2 * Math.PI);
         int index = 0;
         for (int i = 0; i < tracks.length; i++) {
             if ((mask & (1 << i)) == 0) continue;
@@ -171,15 +169,15 @@ final class DiceMotion {
                 case 4 -> .139f;
                 default -> index == 5 ? 0 : .182f;
             };
-            d.x = CupThrow.SPILL.x + r * (float)Math.cos(a);
-            d.z = CupThrow.SPILL.z + r * (float)Math.sin(a);
+            d.x = CupThrow.SPILL.x + r * (float) Math.cos(a);
+            d.z = CupThrow.SPILL.z + r * (float) Math.sin(a);
             d.vx = rng.nextFloat() * 1.48f - .83f;
             d.vz = rng.nextFloat() * 1.48f - .75f;
             d.vy = .54f + .46f * rng.nextFloat();
             index++;
         }
-        for (Track d : tracks) if (d != null) d.spin = .72f + rng.nextFloat() * .30f;
-        for (Track d : tracks) if (d != null) d.pose.rotationY(rng.nextFloat() * (float)(2 * Math.PI));
+        for (Track d : tracks) if (d != null) d.spin = .72f + rng.nextFloat() * .3f;
+        for (Track d : tracks) if (d != null) d.pose.rotationY(rng.nextFloat() * (float) (2 * Math.PI));
         strength = .84f + .32f * rng.nextFloat();
         for (Track d : tracks) if (d != null) {
             d.vx *= strength;
@@ -228,13 +226,13 @@ final class DiceMotion {
                 d.h = 0;
                 impact(ms, Contact.BOARD, d.x, d.z, -d.vy);
                 d.vy *= -.38f;
-                // Skip a rebound if it cannot complete before the track ends.
+                // No rebound that would last beyond the end of the track.
                 if (d.vy < .14f || 2 * d.vy > GRAVITY * (duration - ms - 30) * DT) d.vy = 0;
                 d.vx *= .61f;
                 d.vz *= .61f;
             }
         } else {
-            float speed = (float)Math.hypot(d.vx, d.vz);
+            float speed = (float) Math.hypot(d.vx, d.vz);
             float drag = 2.8f * DT;
             float scale = speed > drag ? 1 - drag / speed : 0;
             d.vx *= scale;
@@ -262,7 +260,7 @@ final class DiceMotion {
     // The cup of the one who throws is back in its corner before the dice have settled.
     private boolean avoidCup(Track d, int ms) {
         float dx = d.x - CupThrow.REST.x, dz = d.z - CupThrow.REST.z;
-        float distance = (float)Math.hypot(dx, dz);
+        float distance = (float) Math.hypot(dx, dz);
         if (distance >= CUP_ROOM || d.h >= CupThrow.CUP_H) return false;
         contact.set(distance == 0 ? 1 : dx / distance, CUP_ROOM - distance,
                 distance == 0 ? 0 : dz / distance);
@@ -279,8 +277,7 @@ final class DiceMotion {
     }
 
     private boolean resolve(Track a, Track b, Recoil r, float nx, float ny, float nz, int ms) {
-        // A grazing hit from above should lift the upper die rather than
-        // ejecting both sideways. Keep a planar escape route during settling.
+        // A grazing hit from above lifts the upper die. While the dice settle they part sideways.
         boolean airborne = b != null && Math.abs(ny) > .35f && ms < duration * .55f
                 && (ny > 0 ? a.h : b.h) > .01f;
         float push = ((airborne ? a.hull.penetration : contact.y) + .00005f) * (b == null ? 1 : .5f);
@@ -324,8 +321,7 @@ final class DiceMotion {
     }
 
     private void verticalImpulse(Track d, float kick, int ms) {
-        // A board-supported die cannot be driven below the surface. Limit
-        // late upward kicks so there is time for the rebound and settling.
+        // A die on the board is not driven below the surface. Late upward kicks are limited by the time that is left.
         float remaining = Math.max(0, duration - ms - 80) * DT;
         float ceiling = remaining > 0 ? .5f * GRAVITY * remaining - d.h / remaining : 0;
         float vy = Math.min(d.vy + kick, Math.max(d.vy, ceiling));

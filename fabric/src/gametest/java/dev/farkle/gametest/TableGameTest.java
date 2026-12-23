@@ -9,15 +9,21 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 public class TableGameTest implements FabricGameTest {
     /** Facing south the clicked block is the north-east quarter, so the table spans x 3..4 and z 3..4. */
@@ -36,7 +42,7 @@ public class TableGameTest implements FabricGameTest {
         var stack = new ItemStack(item);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos on = helper.absolutePos(CLICKED.below());
-        var hit = new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), Direction.UP, on, false);
+        var hit = new BlockHitResult(Vec3.atCenterOf(on).add(0, .5, 0), Direction.UP, on, false);
         return ((BlockItem) item).place(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit));
     }
 
@@ -61,7 +67,7 @@ public class TableGameTest implements FabricGameTest {
                 var drops = TestPlayers.dropped(helper, item);
                 helper.assertValueEqual(drops.stream().mapToInt(d -> d.getItem().getCount()).sum(),
                         mode == GameType.SURVIVAL ? 1 : 0, "drops: " + when);
-                drops.forEach(net.minecraft.world.entity.Entity::discard);
+                drops.forEach(Entity::discard);
             }
         }
         TestPlayers.leave(player);
@@ -110,7 +116,7 @@ public class TableGameTest implements FabricGameTest {
             present(helper, FarkleMod.DICE_BOARD, false);
             var drops = TestPlayers.dropped(helper, FarkleMod.DICE_BOARD_ITEM);
             helper.assertValueEqual(drops.size(), 1, "boards dropped, corner " + corner);
-            drops.forEach(net.minecraft.world.entity.Entity::discard);
+            drops.forEach(Entity::discard);
         }
         TestPlayers.leave(player);
         helper.succeed();
@@ -148,9 +154,9 @@ public class TableGameTest implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void recipesStayDistinct(GameTestHelper helper) {
-        var c = new ItemStack(net.minecraft.world.item.Items.GREEN_CARPET);
-        var p = new ItemStack(net.minecraft.world.item.Items.BIRCH_PLANKS);
-        var s = new ItemStack(net.minecraft.world.item.Items.STICK);
+        var c = new ItemStack(Items.GREEN_CARPET);
+        var p = new ItemStack(Items.BIRCH_PLANKS);
+        var s = new ItemStack(Items.STICK);
         var none = ItemStack.EMPTY;
         crafts(helper, FarkleMod.DICE_BOARD_ITEM, c, c, c, p, p, p, none, none, none);
         crafts(helper, FarkleMod.DICE_TABLE_ITEM, c, c, c, p, p, p, s, none, s);
@@ -158,9 +164,9 @@ public class TableGameTest implements FabricGameTest {
     }
 
     private static void crafts(GameTestHelper helper, Item result, ItemStack... grid) {
-        var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.List.of(grid));
+        var input = CraftingInput.of(3, 3, List.of(grid));
         var level = helper.getLevel();
-        var made = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+        var made = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
                 .map(r -> r.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
         helper.assertTrue(made.is(result) && made.getCount() == 1, "crafted " + made + " instead of " + result);
     }

@@ -9,19 +9,21 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCon
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** One independent chance per newly generated chest, shared by both loaders. */
+/** Dice in newly generated chests, each with one independent chance. */
 public final class DiceLoot {
-    private record Find(DieKind kind, float chance) {}
+    private record Find(DieKind kind, float chance) {
+    }
 
     private static final Map<String, Find> CHESTS = Map.of(
             "chests/abandoned_mineshaft", new Find(DieKind.EVEN, .15f),
             "chests/simple_dungeon", new Find(DieKind.ODD, .15f),
-            "chests/shipwreck_treasure", new Find(DieKind.LUCKY, .10f),
+            "chests/shipwreck_treasure", new Find(DieKind.LUCKY, .1f),
             "chests/buried_treasure", new Find(DieKind.FAVOURABLE, .08f),
             "chests/desert_pyramid", new Find(DieKind.PIE, .02f),
             "chests/ancient_city", new Find(DieKind.WEIGHTED, .005f));
 
-    private DiceLoot() {}
+    private DiceLoot() {
+    }
 
     public static void add(ResourceLocation id, Consumer<LootPool.Builder> append) {
         if (!id.getNamespace().equals("minecraft")) return;

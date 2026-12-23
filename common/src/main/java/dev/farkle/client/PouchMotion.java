@@ -1,5 +1,7 @@
 package dev.farkle.client;
 
+import dev.farkle.DicePouch;
+import dev.farkle.table.Pouch;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -22,33 +24,30 @@ final class PouchMotion {
     static final int OPENING = Math.round(READY * PACE);
     /** Both hands are at the neck; it is open; the left one has the pouch from above; dice fall out of it; it lies aside. */
     static final int NECK = 1020, OPEN = 1360, GRIP = 1550, POUR = 1800, LAID = 2650;
-    static final float HALF = FarkleSession.DIE / 2;
+    static final float HALF = Board.DIE / 2;
     /** The middle of the dice on the board. */
-    static final Vector3f PLACE = new Vector3f(-.07f, 0, .20f);
+    static final Vector3f PLACE = new Vector3f(-.07f, 0, .2f);
     private static final Vector3f BELT = new Vector3f(-.37f, -.33f, 1.19f), STAND = new Vector3f(-.36f, 0, .32f);
     // The belly of the pouch: it turns around this point.
-    private static final Vector3f BELLY = new Vector3f(0, .10f, 0);
-    private static final Vector3f OVER = new Vector3f(-.44f, .32f, .30f), ASIDE = new Vector3f(-.61f, .084f, .43f);
+    private static final Vector3f BELLY = new Vector3f(0, .1f, 0);
+    private static final Vector3f OVER = new Vector3f(-.44f, .32f, .3f), ASIDE = new Vector3f(-.61f, .084f, .43f);
     private static final float PITCH = .148f;
-    /** Dice are drawn a little smaller while they are packed: a pouch of this size could not hold them all. */
+    /** The size of packed dice, compared to those on the board. */
     static final float PACKED = .68f;
     private static final Vector3f[] SPOTS = spots();
-
     final int count;
     /** Which die falls out as the how manieth, those for the row counted after the others. */
     private final int[] order;
+    private static final int SLIDE = 90, FLIGHT = 500;
 
     PouchMotion(int count) {
         this.count = count;
-        order = new int[count + dev.farkle.table.Pouch.ROW];
-        // Those that roll back under the pouch go first, so that it can be laid down behind them.
-        var sorted = IntStream.range(0, order.length).boxed().sorted(Comparator.comparingDouble(i -> (i < count ? spot(i) : row(i - count)).x + .12 * Math.sin(5 * i))).toList();
+        order = new int[count + Pouch.ROW];
+        // Those that roll back under the pouch go first.
+        var sorted = IntStream.range(0, order.length).boxed()
+                .sorted(Comparator.comparingDouble(i -> (i < count ? spot(i) : row(i - count)).x + .12 * Math.sin(5 * i)))
+                .toList();
         for (int n = 0; n < order.length; n++) order[sorted.get(n)] = n;
-    }
-
-    static float ease(float t, float a, float b) {
-        float u = Math.clamp((t - a) / (b - a), 0, 1);
-        return u * u * u * (10 + u * (6 * u - 15));
     }
 
     // The densest layout of a round, from its middle outwards; of equally distant places the nearer ones come first.
@@ -56,7 +55,7 @@ final class PouchMotion {
         return IntStream.range(0, 49).mapToObj(n -> new Vector3f(PITCH * (n % 7 - 3 + .5f * Math.floorMod(n / 7 - 3, 2)), HALF,
                         PITCH * .866f * (n / 7 - 3)))
                 .sorted(Comparator.comparingDouble(p -> Math.hypot(p.x, p.z) - .012 * p.z + 1e-4 * p.x))
-                .limit(dev.farkle.DicePouch.CAPACITY).map(p -> p.add(PLACE.x, 0, PLACE.z)).toArray(Vector3f[]::new);
+                .limit(DicePouch.CAPACITY).map(p -> p.add(PLACE.x, 0, PLACE.z)).toArray(Vector3f[]::new);
     }
 
     /** Where a die of the collection lies on the board. */
@@ -66,7 +65,7 @@ final class PouchMotion {
 
     /** The six dice for the match lie along the edge, between the others and the owner. */
     static Vector3f row(int i) {
-        return new Vector3f((i - 2.5f) * .165f - .14f, HALF, (float) FarkleSession.KEPT_ROW);
+        return new Vector3f((i - 2.5f) * .165f - .14f, HALF, (float) Board.KEPT_ROW);
     }
 
     // --- the pouch ---
@@ -84,21 +83,17 @@ final class PouchMotion {
         /** @param tip how far it is tipped over towards the dice, @param yaw the way its mouth looks then, in radians */
         static Bag around(Vector3f belly, float tip, float yaw, float loose, float empty, float flat) {
             var turn = new Quaternionf().rotationY(yaw).rotateZ(-tip);
-            return new Bag(new Vector3f(belly).sub(new Vector3f(BELLY).rotate(turn).mul(1, flat, 1)), turn, 1, loose, empty, flat);
+            return new Bag(new Vector3f(belly).sub(new Vector3f(BELLY).rotate(turn).mul(1, flat, 1)), turn, 1, loose, empty,
+                    flat);
         }
 
         /** On its side, with the mouth at the board. */
         static Bag lying(Vector3f belly, float yaw) {
-            return around(belly, 1.60f, yaw, 1, .4f, .96f);
+            return around(belly, 1.6f, yaw, 1, .4f, .96f);
         }
 
         Vector3f point(Vector3f p) {
             return p.mul(size).rotate(turn).mul(1, flat, 1).add(at);
-        }
-
-        /** The other way round: where a point of the table is in the pouch. */
-        Vector3f inside(Vector3f p) {
-            return turn.transformInverse(p.sub(at).div(1, flat, 1)).div(size);
         }
 
         Bag with(float loose, float empty) {
@@ -112,10 +107,12 @@ final class PouchMotion {
         /** Turned over around its belly on the way from one place to another. */
         Bag towards(Bag next, float u, float arc) {
             if (u <= 0) return this;
-            Vector3f from = point(new Vector3f(BELLY)), to = next.point(new Vector3f(BELLY)), belly = from.lerp(to, u).add(0, 4 * arc * u * (1 - u), 0);
+            Vector3f from = point(new Vector3f(BELLY)), to = next.point(new Vector3f(BELLY));
+            Vector3f belly = from.lerp(to, u).add(0, 4 * arc * u * (1 - u), 0);
             var way = new Quaternionf(turn).slerp(next.turn, u);
             float high = Mth.lerp(u, flat, next.flat);
-            return new Bag(belly.sub(new Vector3f(BELLY).rotate(way).mul(1, high, 1)), way, 1, Mth.lerp(u, loose, next.loose), Mth.lerp(u, empty, next.empty), high);
+            return new Bag(belly.sub(new Vector3f(BELLY).rotate(way).mul(1, high, 1)), way, 1, Mth.lerp(u, loose, next.loose),
+                    Mth.lerp(u, empty, next.empty), high);
         }
     }
 
@@ -124,44 +121,47 @@ final class PouchMotion {
     }
 
     static Bag bag(float t) {
-        float loose = ease(t, NECK, OPEN), empty = ease(t, POUR + 40, 2360);
+        float loose = Ease.soft(t, NECK, OPEN), empty = Ease.soft(t, POUR + 40, 2360);
         if (t >= GRIP) {
             // Two short shakes bring out the last of them.
-            float shake = .16f * Mth.sin((t - 1930) / 190f * Mth.TWO_PI) * ease(t, 1900, 1990) * (1 - ease(t, 2230, 2330));
-            var pour = Bag.around(new Vector3f(OVER).add(0, .10f * shake, .05f * Mth.sin((t - POUR) / 500f * Mth.PI)), 2.05f + shake, 0, 1, empty, 1);
-            var aside = Bag.around(ASIDE, 1.62f, .85f, 1, 1, .70f);
-            return standing().towards(pour, ease(t, GRIP, 1890), .02f).towards(aside, ease(t, 2330, LAID), .09f).with(1, empty);
+            float shake = .16f * Mth.sin((t - 1930) / 190f * Mth.TWO_PI) * Ease.soft(t, 1900, 1990)
+                    * (1 - Ease.soft(t, 2230, 2330));
+            var pour = Bag.around(new Vector3f(OVER).add(0, .1f * shake, .05f * Mth.sin((t - POUR) / 500f * Mth.PI)),
+                    2.05f + shake, 0, 1, empty, 1);
+            var aside = Bag.around(ASIDE, 1.62f, .85f, 1, 1, .7f);
+            return standing().towards(pour, Ease.soft(t, GRIP, 1890), .02f).towards(aside, Ease.soft(t, 2330, LAID), .09f)
+                    .with(1, empty);
         }
-        float up = ease(t, GRAB, GRAB + 330), over = ease(t, GRAB + 40, SET), down = ease(t, SET - 230, SET);
+        float up = Ease.soft(t, GRAB, GRAB + 330), over = Ease.soft(t, GRAB + 40, SET), down = Ease.soft(t, SET - 230, SET);
         Vector3f at = new Vector3f(BELT).lerp(STAND, over);
-        at.y = Mth.lerp(up, BELT.y, .30f) * (1 - down);
+        at.y = Mth.lerp(up, BELT.y, .3f) * (1 - down);
         float swing = 4 * over * (1 - over);
         return new Bag(at, new Quaternionf().rotateX(.34f * swing * (1 - down)).rotateZ(-.16f * swing),
-                Mth.lerp(ease(t, GRAB - 40, GRAB + 190), .5f, 1), loose, 0, 1);
+                Mth.lerp(Ease.soft(t, GRAB - 40, GRAB + 190), .5f, 1), loose, 0, 1);
     }
 
     // --- the hands ---
 
     static Vector3f go(Vector3f from, Vector3f to, float t, float a, float b, float arc) {
-        float u = ease(t, a, b);
+        float u = Ease.soft(t, a, b);
         return new Vector3f(from).lerp(to, u).add(0, 4 * arc * u * (1 - u), 0);
     }
 
     /** A hand that holds the neck from its side. */
     static Vector3f neck(Bag bag, boolean left) {
-        float out = Sack.neck(bag.loose, bag.empty)[0] + .045f;
+        float out = PouchMesh.ring(PouchMesh.NECK, bag.loose, bag.empty)[0] + .045f;
         return bag.point(new Vector3f(left ? -out : out, .215f, .01f));
     }
 
     /** A hand that holds the belly from the side that comes to lie on top. */
     static Vector3f top(Bag bag) {
-        return bag.point(new Vector3f(-.165f, .10f, .02f));
+        return bag.point(new Vector3f(-.165f, .1f, .02f));
     }
 
     /** The left hand carries the pouch, pulls it open, tips it over and lays it aside; it starts and ends at rest. */
     static Vector3f left(float t, Vector3f rest) {
-        if (t < GRAB) return go(rest, neck(bag(GRAB), true), t, 0, GRAB, .10f);
-        if (t < LAID) return neck(bag(t), true).lerp(top(bag(t)), ease(t, OPEN - 20, GRIP + 60));
+        if (t < GRAB) return go(rest, neck(bag(GRAB), true), t, 0, GRAB, .1f);
+        if (t < LAID) return neck(bag(t), true).lerp(top(bag(t)), Ease.soft(t, OPEN - 20, GRIP + 60));
         return go(top(bag(LAID)), rest, t, LAID, READY, .04f);
     }
 
@@ -174,28 +174,26 @@ final class PouchMotion {
 
     /** They get up from the seat to reach the far side of the dice, 0..1. */
     static float rise(float t) {
-        return ease(t, GRAB + 40, SET - 60);
+        return Ease.soft(t, GRAB + 40, SET - 60);
     }
 
     // --- the dice ---
 
     /** Where a die lies in the pouch: few find room at the narrow bottom, the others lie around them in the belly. */
     static Vector3f heap(int i) {
-        float y = i % 4 == 0 ? .047f : i % 4 == 1 ? .076f : .104f, r = i % 4 == 0 ? .020f : .050f;
+        float y = i % 4 == 0 ? .047f : i % 4 == 1 ? .076f : .104f, r = i % 4 == 0 ? .02f : .05f;
         return new Vector3f(r * Mth.cos(2.4f * i), y, r * Mth.sin(2.4f * i));
     }
 
     /** A die in the pouch turns with it. */
     static Quaternionf heaped(Bag bag, int i) {
-        return new Quaternionf(bag.turn).rotateY(.10f * Mth.sin(3 * i)).rotateZ(Mth.HALF_PI);
+        return new Quaternionf(bag.turn).rotateY(.1f * Mth.sin(3 * i)).rotateZ(Mth.HALF_PI);
     }
 
     /** Whether the open mouth lets the dice inside be seen. */
     static boolean visible(Bag bag) {
         return bag.loose > .06f;
     }
-
-    private static final int SLIDE = 90, FLIGHT = 500;
 
     private float start(int i) {
         return POUR + 440f * order[i] / Math.max(1, order.length - 1);
@@ -207,7 +205,7 @@ final class PouchMotion {
     }
 
     static float size(float t, float start) {
-        return Mth.lerp(ease(t, start, start + SLIDE + 160), PACKED, 1);
+        return Mth.lerp(Ease.soft(t, start, start + SLIDE + 160), PACKED, 1);
     }
 
     /** How large this die is drawn. */
@@ -233,7 +231,7 @@ final class PouchMotion {
         float u = Math.min(1, (t - out) / FLIGHT), along = 1 - (1 - u) * (1 - u) * (1 - .35f * u);
         Vector3f p = new Vector3f(from).lerp(rest, along);
         float way = (float) Math.hypot(rest.x - from.x, rest.z - from.z);
-        float angle = (1 - along) * Math.round(way / FarkleSession.DIE + 1) * Mth.HALF_PI, size = size(t, i);
+        float angle = (1 - along) * Math.round(way / Board.DIE + 1) * Mth.HALF_PI, size = size(t, i);
         // It falls, hops once and rolls out.
         float fall = u / .34f, hop = Math.clamp((u - .34f) / .3f, 0, 1);
         float high = fall < 1 ? (from.y - rest.y) * (1 - fall * fall) : .045f * 4 * hop * (1 - hop);
@@ -246,7 +244,8 @@ final class PouchMotion {
     Quaternionf turned(int i, float t, Vector3f rest, Quaternionf lies) {
         float out = left(i);
         if (t <= out) return heaped(bag(t), i);
-        return heaped(bag(out), i).slerp(new Quaternionf(lies).premul(rolling(rest, die(i, t, rest).w)), ease(t, out, out + .4f * FLIGHT));
+        return heaped(bag(out), i).slerp(new Quaternionf(lies).premul(rolling(rest, die(i, t, rest).w)),
+                Ease.soft(t, out, out + .4f * FLIGHT));
     }
 
     /** When this die has left the mouth. */
@@ -262,69 +261,76 @@ final class PouchMotion {
         return new Quaternionf().rotationAxis(-angle, way.z, 0, -way.x);
     }
 
-    /** Hold the house die clear until the other wrist has withdrawn. Undo
-     * retraces the same paths so even a corner-to-corner trade stays readable. */
-    record Exchange(int special,int ordinary,int place,long start,boolean taking) {
-        static final int END=1700;
-        private static final int HOUSE_UP=290, PERSONAL_UP=380, PERSONAL_DOWN=930, HOUSE_DOWN=1400;
+    /**
+     * A die of the pouch changes places with an ordinary one, which is held clear until the other wrist has withdrawn. Taken
+     * back, both go the same ways.
+     */
+    record Exchange(int special, int ordinary, int place, long start, boolean taking) {
+        static final int END = 1700;
+        private static final int HOUSE_UP = 290, PERSONAL_UP = 380, PERSONAL_DOWN = 930, HOUSE_DOWN = 1400;
 
-        // Give a long reach more time while retaining the same contact phases.
+        // A longer reach takes more time.
         int duration() {
-            return 1700+Math.round(420*spot(special).distance(row(place)));
+            return 1700 + Math.round(420 * spot(special).distance(row(place)));
         }
 
-        boolean active(long now) { return now-start<duration(); }
+        boolean active(long now) {
+            return now - start < duration();
+        }
 
-        private int millis(int phase) { return Math.round(phase*(float)duration()/END); }
+        private int millis(int phase) {
+            return Math.round(phase * (float) duration() / END);
+        }
 
         boolean left(boolean personal) {
-            return personal==(spot(special).x<row(place).x);
+            return personal == (spot(special).x < row(place).x);
         }
 
         int pickup(boolean personal) {
-            return millis(taking ? (personal?PERSONAL_UP:HOUSE_UP) : END-(personal?PERSONAL_DOWN:HOUSE_DOWN));
+            return millis(taking ? (personal ? PERSONAL_UP : HOUSE_UP) : END - (personal ? PERSONAL_DOWN : HOUSE_DOWN));
         }
 
         int drop(boolean personal) {
-            return millis(taking ? (personal?PERSONAL_DOWN:HOUSE_DOWN) : END-(personal?PERSONAL_UP:HOUSE_UP));
+            return millis(taking ? (personal ? PERSONAL_DOWN : HOUSE_DOWN) : END - (personal ? PERSONAL_UP : HOUSE_UP));
         }
 
         private int time(long now) {
-            int span=duration();
-            long age=taking ? now-start : start+span-now;
-            return (int)Math.round(age*(double)END/span);
+            int span = duration();
+            long age = taking ? now - start : start + span - now;
+            return (int) Math.round(age * (double) END / span);
         }
 
-        float amount(boolean personal,long now) {
-            int t=time(now);
-            return personal ? ease(t,PERSONAL_UP,PERSONAL_DOWN) : ease(t,720,HOUSE_DOWN);
+        float amount(boolean personal, long now) {
+            int t = time(now);
+            return personal ? Ease.soft(t, PERSONAL_UP, PERSONAL_DOWN) : Ease.soft(t, 720, HOUSE_DOWN);
         }
 
-        Vector3f position(boolean personal,long now) {
-            int t=time(now);
-            float side=left(personal)?-1:1;
-            var top=spot(special);
-            var low=row(place);
+        Vector3f position(boolean personal, long now) {
+            int t = time(now);
+            float side = left(personal) ? -1 : 1;
+            var top = spot(special);
+            var low = row(place);
             if (personal) {
-                float travel=ease(t,PERSONAL_UP+50,PERSONAL_DOWN-50);
-                float rise=ease(t,PERSONAL_UP,PERSONAL_UP+190)*(1-ease(t,PERSONAL_DOWN-190,PERSONAL_DOWN));
-                float arc=4*travel*(1-travel);
-                return top.lerp(low,travel).add(.054f*side*arc,.142f*rise+.048f*arc,0);
+                float travel = Ease.soft(t, PERSONAL_UP + 50, PERSONAL_DOWN - 50);
+                float rise = Ease.soft(t, PERSONAL_UP, PERSONAL_UP + 190)
+                        * (1 - Ease.soft(t, PERSONAL_DOWN - 190, PERSONAL_DOWN));
+                float arc = 4 * travel * (1 - travel);
+                return top.lerp(low, travel).add(.054f * side * arc, .142f * rise + .048f * arc, 0);
             }
-            float rise=ease(t,HOUSE_UP,490)*(1-ease(t,1190,HOUSE_DOWN));
-            float held=ease(t,380,700)*(1-ease(t,830,1220));
-            float advance=ease(t,850,1320);
-            return low.lerp(top,advance)
-                    .add(.152f*side*held,.128f*rise+.047f*4*advance*(1-advance),-.051f*held);
+            float rise = Ease.soft(t, HOUSE_UP, 490) * (1 - Ease.soft(t, 1190, HOUSE_DOWN));
+            float held = Ease.soft(t, 380, 700) * (1 - Ease.soft(t, 830, 1220));
+            float advance = Ease.soft(t, 850, 1320);
+            return low.lerp(top, advance)
+                    .add(.152f * side * held, .128f * rise + .047f * 4 * advance * (1 - advance), -.051f * held);
         }
 
-        Vector3f wrist(boolean personal,long now,Vector3f rest) {
-            boolean left=left(personal);
-            int t=time(now);
-            float w=personal ? ease(t,0,PERSONAL_UP)*(1-ease(t,PERSONAL_DOWN,1400))
-                    : ease(t,0,HOUSE_UP)*(1-ease(t,HOUSE_DOWN,END));
-            Vector3f target=position(personal,now).add(left?-.104f:.104f,.096f,.019f);
-            return new Vector3f(rest).lerp(target,w).add(0,.65f*w*(1-w),0);
+        Vector3f wrist(boolean personal, long now, Vector3f rest) {
+            boolean left = left(personal);
+            int t = time(now);
+            float w = personal ? Ease.soft(t, 0, PERSONAL_UP) * (1 - Ease.soft(t, PERSONAL_DOWN, 1400))
+                    : Ease.soft(t, 0, HOUSE_UP) * (1 - Ease.soft(t, HOUSE_DOWN, END));
+            Vector3f target = position(personal, now).add(left ? -.104f : .104f, .096f, .019f);
+            return new Vector3f(rest).lerp(target, w).add(0, .65f * w * (1 - w), 0);
         }
     }
 }

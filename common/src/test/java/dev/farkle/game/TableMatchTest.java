@@ -2,6 +2,7 @@ package dev.farkle.game;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -19,7 +20,7 @@ class TableMatchTest {
                 assertEquals(FarkleGame.Phase.START, seen.phase);
                 seen.roll(step.faces());
             } else {
-                assertEquals(FarkleGame.BOT, seen.current);
+                assertEquals(FarkleGame.RIVAL, seen.current);
                 seen.select(step.mask());
                 if (step.bank()) {
                     assertTrue(seen.canBank());
@@ -34,7 +35,7 @@ class TableMatchTest {
 
     private static void same(FarkleGame seen, MatchState state) {
         assertEquals(state.totals(), List.of(seen.totals[0], seen.totals[1]));
-        assertEquals(state.dice(), java.util.Arrays.stream(seen.dice).boxed().toList());
+        assertEquals(state.dice(), Arrays.stream(seen.dice).boxed().toList());
         assertEquals(state.kept(), ~seen.freeMask() & 63);
         assertEquals(state.turnScore(), seen.turnScore);
     }

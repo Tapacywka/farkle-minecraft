@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.client.PlayerReach;
+import dev.farkle.client.SeatedModel;
+import dev.farkle.client.Stance;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -20,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Turns the body of somebody of this world to the table and gives it the size the seat is made for. */
 @Mixin(LivingEntityRenderer.class)
 abstract class SeatedBodyMixin {
-    private static final String RENDER =
+    @Unique private static final String farkle$RENDER =
             "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
     @Shadow protected EntityModel<?> model;
     /** The pose before anything is done to it, and where the body looks without a table. */
@@ -28,16 +30,17 @@ abstract class SeatedBodyMixin {
     @Unique private float farkle$yaw;
 
     @Unique
-    private static PlayerReach.Stance farkle$stance(LivingEntity entity) {
+    private static Stance farkle$stance(LivingEntity entity) {
         return entity instanceof AbstractClientPlayer ? null : PlayerReach.of(entity);
     }
 
-    @Inject(method = RENDER, at = @At("HEAD"))
-    private void farkle$remember(LivingEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+    @Inject(method = farkle$RENDER, at = @At("HEAD"))
+    private void farkle$remember(LivingEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers,
+            int light, CallbackInfo ci) {
         farkle$ground = farkle$stance(entity) == null ? null : pose.last().copy();
     }
 
-    @WrapOperation(method = RENDER, at = @At(value = "INVOKE",
+    @WrapOperation(method = farkle$RENDER, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V"))
     private void farkle$faceTable(LivingEntityRenderer<?, ?> self, LivingEntity entity, PoseStack pose, float bob, float bodyYaw,
                                   float partialTick, float scale, Operation<Void> turn) {
@@ -47,12 +50,13 @@ abstract class SeatedBodyMixin {
     }
 
     // After every mod has had its say about the size and the pose.
-    @Inject(method = RENDER, at = @At(value = "INVOKE",
+    @Inject(method = farkle$RENDER, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;isBodyVisible(Lnet/minecraft/world/entity/LivingEntity;)Z"))
-    private void farkle$settle(LivingEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+    private void farkle$settle(LivingEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers,
+    int light, CallbackInfo ci) {
         var stance = farkle$stance(entity);
         if (stance == null || farkle$ground == null || !(model instanceof PlayerModel<?> body)) return;
         stance.settle(farkle$ground, pose.last(), farkle$yaw);
-        PlayerReach.poseAgain(body, stance);
+        SeatedModel.poseAgain(body, stance);
     }
 }

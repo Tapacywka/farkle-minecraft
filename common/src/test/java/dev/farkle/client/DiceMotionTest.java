@@ -6,6 +6,8 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -17,7 +19,7 @@ class DiceMotionTest {
         var first = new DiceMotion(rng, 63, List.of());
         var held = new ArrayList<Vector3f>();
         for (int k = 0; k < 4; k++)
-            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float)FarkleSession.KEPT_ROW));
+            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float) Board.KEPT_ROW));
         var second = new DiceMotion(rng, 3, held);
         var hull = new DieHull();
         for (var track : List.of(first.tracks[1], second.tracks[0])) {
@@ -29,7 +31,7 @@ class DiceMotionTest {
                 float height = track.position(t).y + hull.height;
                 hull.set(b);
                 float drop = height - track.position(t + 34).y - hull.height;
-                assertTrue(drop < .13f * FarkleSession.DIE, "Sudden drop at " + t);
+                assertTrue(drop < .13f * Board.DIE, "Sudden drop at " + t);
             }
         }
     }
@@ -62,7 +64,7 @@ class DiceMotionTest {
         var first = new DiceMotion(rng, 63, List.of());
         var held = new ArrayList<Vector3f>();
         for (int k = 0; k < 4; k++)
-            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float)FarkleSession.KEPT_ROW));
+            held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float) Board.KEPT_ROW));
         var second = new DiceMotion(rng, 3, held);
         assertNotEquals(first.strength, second.strength);
         float peak = 0;
@@ -109,7 +111,7 @@ class DiceMotionTest {
                         float radius = k == axis ? .5f - TableMeshes.CUT : .5f;
                         p.setComponent(k, (signs & (1 << k)) == 0 ? radius : -radius);
                     }
-                    bounds.max(p.mul(FarkleSession.DIE).rotate(rotation));
+                    bounds.max(p.mul(Board.DIE).rotate(rotation));
                 }
             }
             assertEquals(bounds.x, hull.width, 1e-6);
@@ -122,13 +124,13 @@ class DiceMotionTest {
         var a = new DieHull();
         var b = new DieHull();
         var normal = new Vector3f();
-        float side = FarkleSession.DIE;
+        float side = Board.DIE;
         assertFalse(a.contact(b, side + .001f, 0, 0, normal));
         assertTrue(a.contact(b, side - .001f, 0, 0, normal));
         assertEquals(.001f, normal.y, 1e-6);
         assertFalse(a.contact(b, .103f, .103f, .103f, normal));
-        assertTrue(a.contact(b, .100f, .100f, .100f, normal));
-        b.set(new Quaternionf().rotationY((float)Math.PI / 4));
+        assertTrue(a.contact(b, .1f, .1f, .1f, normal));
+        b.set(new Quaternionf().rotationY((float) Math.PI / 4));
         assertTrue(a.contact(b, .12f, 0, 0, normal));
         assertFalse(a.contact(b, .12f, .12f, 0, normal));
         assertFalse(a.contact(b, .12f, 0, .12f, normal));
@@ -140,7 +142,10 @@ class DiceMotionTest {
         var fixedHull = new DieHull();
         var normal = new Vector3f();
         Random repeated = new Random() {
-            @Override protected int next(int bits) { return 0; }
+            @Override
+            protected int next(int bits) {
+                return 0;
+            }
         };
         for (Random rng : List.of(new Random(321), repeated)) {
             for (int n = 0; n < 630; n++) {
@@ -148,7 +153,7 @@ class DiceMotionTest {
                 List<Vector3f> held = new ArrayList<>();
                 for (int k = 0; k < 6 - Integer.bitCount(mask); k++) {
                     held.add(new Vector3f((k - 2) * .17f - .25f, 0,
-                            (float)FarkleSession.KEPT_ROW));
+                            (float) Board.KEPT_ROW));
                 }
                 var motion = new DiceMotion(rng, mask, held);
                 for (int i = 0; i < 6; i++) {
@@ -191,7 +196,7 @@ class DiceMotionTest {
                 // Only a die that nobody pushes on its way there and back shows what the rail does.
                 if (hit.kind() != DiceMotion.Contact.RAIL || motion.impacts.stream().anyMatch(other -> other != hit
                         && other.kind() == DiceMotion.Contact.DIE && Math.abs(other.ms() - t) < 12)) continue;
-                var track = java.util.Arrays.stream(motion.tracks).min(java.util.Comparator.comparingDouble(
+                var track = Arrays.stream(motion.tracks).min(Comparator.comparingDouble(
                         d -> Math.hypot(d.position(t).x - hit.x(), d.position(t).z - hit.z()))).orElseThrow();
                 var p = track.position(t);
                 DieHull hull = new DieHull();

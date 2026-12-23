@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.List;
@@ -7,8 +8,8 @@ import java.util.List;
 /** Carries picked dice to their player's row without passing them through the dice that stay. In table space. */
 final class RowMove {
     /** Two dice whose middles are this far apart do not touch, however they are turned; most need less. */
-    static final float ROOM = 1.4f * FarkleSession.DIE;
-    private static final float PASS = 1.24f * FarkleSession.DIE;
+    static final float ROOM = 1.4f * Board.DIE;
+    private static final float PASS = 1.24f * Board.DIE;
     /** The arc over an empty board, and the one over other dice. */
     static final float LOW = .052f, HIGH = .175f;
 
@@ -34,13 +35,14 @@ final class RowMove {
     }
 
     /** Where a die goes that lies on a place of the row: the nearest free spot, or null if it may stay. */
-    static Vector3f makeRoom(Vector3f die, List<Vector3f> row, List<Vector3f> lying) {
+    static @Nullable Vector3f makeRoom(Vector3f die, List<Vector3f> row, List<Vector3f> lying) {
         if (free(die, row)) return null;
         for (int step = 1; step <= 20; step++) {
             for (int turn = 0; turn < 24; turn++) {
                 double angle = turn * Math.PI / 12;
-                Vector3f p = new Vector3f(die).add(step * .015f * (float) Math.cos(angle), 0, step * .015f * (float) Math.sin(angle));
-                float edge = DiceMotion.EDGE - .72f * FarkleSession.DIE;
+                Vector3f p = new Vector3f(die).add(step * .015f * (float) Math.cos(angle), 0,
+                        step * .015f * (float) Math.sin(angle));
+                float edge = DiceMotion.EDGE - .72f * Board.DIE;
                 if (Math.abs(p.x) <= edge && Math.abs(p.z) <= edge && free(p, row) && free(p, lying)
                         && Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= DiceMotion.CUP_ROOM) return p;
             }

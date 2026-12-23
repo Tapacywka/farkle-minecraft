@@ -17,17 +17,18 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** What is worn by a seated player bends with them; the game attaches it to somebody who stands upright. */
+/** What is worn by a seated player bends with them. */
 @Mixin(LivingEntityRenderer.class)
 abstract class SeatedLayersMixin {
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
     private void farkle$bend(RenderLayer<?, ?> layer, PoseStack pose, MultiBufferSource buffers, int light, Entity entity,
                              float swing, float swingAmount, float partialTick, float age, float headYaw, float headPitch,
                              Operation<Void> draw) {
         var stance = PlayerReach.of(entity);
         boolean seated = stance != null;
-        if (seated && layer instanceof StuckInBodyLayer<?, ?>) return; // arrows would stick where a standing limb is
+        if (seated && layer instanceof StuckInBodyLayer<?, ?>) return; // no arrows in a seated body
         boolean back = seated && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>
                 || layer instanceof ParrotOnShoulderLayer<?>);
         // Before the pose is turned for what hangs on the back.

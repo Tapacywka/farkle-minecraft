@@ -9,7 +9,7 @@ import org.joml.Vector3f;
  * set out early and arrive softly.
  */
 final class Poise {
-    /** The back looks this far ahead, which makes up for its inertia. */
+    /** The back looks this far ahead. */
     static final int LEAD = 220;
     /** The movement of a source is measured over this time. */
     static final int GLANCE = 8;
@@ -92,7 +92,9 @@ final class Poise {
             Vector3f way = between(turn, wanted);
             spin.fma(dt * BACK * BACK, way).mul(1 / (1 + 2 * BACK * dt));
             float angle = spin.length() * dt;
-            if (angle > 1e-7f) turn.premul(new Quaternionf().rotationAxis(angle, new Vector3f(spin).normalize())).normalize();
+            if (angle > 1e-7f) {
+                turn.premul(new Quaternionf().rotationAxis(angle, new Vector3f(spin).normalize())).normalize();
+            }
             for (int i = 0; i < goal.length; i++) {
                 float firm = i == 3 ? BACK : HEAD;
                 speed[i] = (speed[i] + dt * firm * firm * (goal[i] - value[i])) / (1 + 2 * firm * dt);

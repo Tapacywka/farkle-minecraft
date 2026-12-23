@@ -2,53 +2,76 @@ package dev.farkle.client;
 
 import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
+import dev.farkle.game.DieKind;
+import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
-import java.lang.ref.WeakReference;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-/** Client entry points. Only client code touches this class, so a dedicated server never loads it. */
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.WeakHashMap;
+
+/** The entry points of the client. */
 public final class FarkleClient {
-
-    // Kept after the screen closes, so the dice stay on the table and the bot can finish its turn later.
-    private static FarkleSession session;
     static final TableKeys KEYS = new TableKeys();
+    /** Matches of other people, by table. */
+    private static final Map<DiceTableBlockEntity, FarkleSession> WATCHED = new WeakHashMap<>();
+    /** People who are about to play, by table. */
+    private static final Map<DiceTableBlockEntity, TableSetup> SETUPS = new WeakHashMap<>();
+    /** Those who live in this world and play somewhere, found before. */
+    private static final Map<UUID, WeakReference<LivingEntity>> BODIES = new HashMap<>();
+    private static long looked;
+    /** The player's own match and its table, kept after the screen closes. */
+    private static @Nullable FarkleSession session;
+    private static WeakReference<DiceTableBlockEntity> owner = new WeakReference<>(null);
+    /** Whom the player could ask at the table they have been told about last. */
+    private static @Nullable TableNet.Around around;
+    /** The player has used a table since they last left one. An answer may open its screen. */
+    private static boolean wanted;
+
+    private FarkleClient() {
+    }
+
+    /** Another world begins, or none: the tables of the last one are gone. */
+    public static void forget() {
+        WATCHED.clear();
+        SETUPS.clear();
+        BODIES.clear();
+        session = null;
+        owner = new WeakReference<>(null);
+        around = null;
+        wanted = false;
+        PlayerReach.forget();
+        PouchLook.forget();
+    }
+
+    // --- what the player does ---
 
     public static boolean consumeKey(long window, int key, int action) {
         Minecraft mc = Minecraft.getInstance();
         return window == mc.getWindow().getWindow() && KEYS.consume(key, action, Util.getMillis(),
                 mc.screen instanceof FarkleScreen, mc.screen == null && mc.level != null);
     }
-    private static WeakReference<DiceTableBlockEntity> owner = new WeakReference<>(null);
-    /** Matches of other people, by table. */
-    private static final Map<DiceTableBlockEntity, FarkleSession> WATCHED = new WeakHashMap<>();
-    /** People who are about to play, by table. */
-    private static final Map<DiceTableBlockEntity, TableSetup> SETUPS = new WeakHashMap<>();
 
-    /** Whom the player could ask at the table they have been told about last. */
-    private static TableNet.Around around;
-    /** Those who live in this world and play somewhere, so they need not be looked for in every frame. */
-    private static final Map<java.util.UUID, WeakReference<LivingEntity>> BODIES = new java.util.HashMap<>();
-    private static long looked;
-
-    /** The player has used a table since they last left one, so an answer may open its screen. */
-    private static boolean wanted;
-
-    private FarkleClient() {
-    }
-
-    public static void inspectPouch(net.minecraft.world.InteractionHand hand) {
+    public static void inspectPouch(InteractionHand hand) {
         Minecraft.getInstance().setScreen(new PouchScreen(hand));
     }
 
-    /** The player uses a table. The server answers every click, and with a slow connection several are on their way. */
+    /** The player uses a table. The server answers every click. */
     public static void use() {
         wanted = true;
     }
@@ -60,7 +83,22 @@ public final class FarkleClient {
         }
     }
 
-    public static void receive(TableNet.State state) {
+    // --- what the server says ---
+
+    /** Everything a table tells, on the thread of the game. */
+    public static void receive(CustomPacketPayload news) {
+        switch (news) {
+            case TableNet.State state -> receive(state);
+            case TableNet.Steps steps -> receive(steps);
+            case TableNet.Around ask -> receive(ask);
+            case TableNet.Pick pick -> receive(pick);
+            case TableNet.Watch watch -> receive(watch);
+            case TableNet.Look look -> PouchLook.receive(look);
+            default -> throw new IllegalArgumentException("Not a message for the player: " + news.type().id());
+        }
+    }
+
+    private static void receive(TableNet.State state) {
         if (!state.open()) {
             if (follows(state.table())) session.restore(state);
             return;
@@ -75,25 +113,25 @@ public final class FarkleClient {
         at.show();
     }
 
-    public static void receive(TableNet.Around news) {
+    private static void receive(TableNet.Around news) {
         around = news;
         if (news.chosen().isPresent()) wanted = true; // the table opens for the match they have been offered
     }
 
-    static java.util.List<dev.farkle.table.Neighbour> neighbours(BlockPos table) {
-        return around != null && around.table().equals(table) ? around.neighbours() : java.util.List.of();
+    static List<Neighbour> neighbours(BlockPos table) {
+        return around != null && around.table().equals(table) ? around.neighbours() : List.of();
     }
 
     /** The one who has offered the player a match at this table. Told only once. */
-    static java.util.UUID chosen(BlockPos table) {
+    static UUID chosen(BlockPos table) {
         if (around == null || !around.table().equals(table)) return null;
-        java.util.UUID chosen = around.chosen().orElse(null);
-        around = new TableNet.Around(around.table(), around.neighbours(), java.util.Optional.empty());
+        UUID chosen = around.chosen().orElse(null);
+        around = new TableNet.Around(around.table(), around.neighbours(), Optional.empty());
         return chosen;
     }
 
     /** A player or whoever else has this id and is in sight, or null. */
-    static LivingEntity body(java.util.UUID id) {
+    static @Nullable LivingEntity body(UUID id) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return null;
         if (mc.level.getPlayerByUUID(id) instanceof LivingEntity player) return player;
@@ -112,27 +150,26 @@ public final class FarkleClient {
         return null;
     }
 
-    public static void receive(TableNet.Steps steps) {
+    private static void receive(TableNet.Steps steps) {
         FarkleSession at = existing(steps.table());
         if (at != null) at.receive(steps);
     }
 
-    public static void receive(TableNet.Pick pick) {
+    private static void receive(TableNet.Pick pick) {
         FarkleSession at = existing(pick.table());
         if (at != null) at.receive(pick);
     }
 
-    public static void receive(TableNet.Watch watch) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(watch.table()) instanceof DiceTableBlockEntity entity)
-                || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return;
+    private static void receive(TableNet.Watch watch) {
+        DiceTableBlockEntity entity = entity(watch.table());
+        if (entity == null || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return;
         if (watch.shown().isEmpty()) {
             FarkleSession at = WATCHED.get(entity);
             if (at != null) at.unwatch(); // forgotten once the dice are off the table
             return;
         }
         if (owner.get() == entity) {
-            if (mc.screen instanceof FarkleScreen) return;
+            if (Minecraft.getInstance().screen instanceof FarkleScreen) return;
             owner = new WeakReference<>(null); // the player's own match here is over or waits on the server
         }
         FarkleSession at = new FarkleSession(watch.table().immutable(), block.surface());
@@ -140,33 +177,32 @@ public final class FarkleClient {
         WATCHED.put(entity, at);
     }
 
-    public static void receive(TableNet.Look look) {
-        PouchLook.receive(look);
+    private static @Nullable FarkleSession existing(BlockPos table) {
+        return follows(table) ? session : WATCHED.get(entity(table));
     }
 
-    private static FarkleSession existing(BlockPos table) {
-        if (follows(table)) return session;
+    private static @Nullable DiceTableBlockEntity entity(BlockPos table) {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level != null && mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity ? WATCHED.get(entity) : null;
+        return mc != null && mc.level != null && mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity ? entity
+                : null;
     }
 
     // --- before a match ---
 
     /** The others who sit at this table before a match, or null. */
-    static TableSetup setup(DiceTableBlockEntity table) {
+    static @Nullable TableSetup setup(DiceTableBlockEntity table) {
         return table.isRemoved() ? null : SETUPS.get(table);
     }
 
     private static TableSetup setup(BlockPos table) {
-        Minecraft mc = Minecraft.getInstance();
-        return mc != null && mc.level != null && mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity ? setup(entity) : null;
+        DiceTableBlockEntity entity = entity(table);
+        return entity == null ? null : setup(entity);
     }
 
     /** Whether this person looks at the table right now. */
-    static boolean attends(BlockPos table, java.util.UUID player) {
-        Minecraft mc = Minecraft.getInstance();
-        return mc != null && mc.level != null && player != null
-                && mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity && entity.isAttended(player);
+    static boolean attends(BlockPos table, UUID player) {
+        DiceTableBlockEntity entity = player == null ? null : entity(table);
+        return entity != null && entity.isAttended(player);
     }
 
     static boolean laying(BlockPos table) {
@@ -174,35 +210,35 @@ public final class FarkleClient {
         return setup != null && setup.busy(Util.getMillis());
     }
 
-    static boolean setsUp(BlockPos table, java.util.UUID player) {
+    static boolean setsUp(BlockPos table, UUID player) {
         TableSetup setup = setup(table);
         return setup != null && setup.has(player);
     }
 
-    static FarkleSession.PackedDie[] cup(BlockPos table, java.util.UUID player, java.util.List<dev.farkle.game.DieKind> kit) {
+    static PackedDie[] cup(BlockPos table, UUID player, List<DieKind> kit) {
         TableSetup setup = setup(table);
         return setup == null || player == null ? null : setup.cup(player, kit);
     }
 
-    static PouchSpread row(BlockPos table, java.util.UUID player) {
+    static PouchSpread row(BlockPos table, UUID player) {
         TableSetup setup = setup(table);
         return setup == null ? null : setup.row(player);
     }
 
     /** The stranger who comes to the one who puts their pouch away here, handed over to the match that begins, or null. */
-    static Stranger coming(BlockPos table) {
+    static @Nullable Stranger coming(BlockPos table) {
         TableSetup setup = setup(table);
         return setup == null ? null : setup.handOver();
     }
 
-    static net.minecraft.network.chat.Component company(BlockPos table) {
+    static Component company(BlockPos table) {
         TableSetup setup = setup(table);
         var level = Minecraft.getInstance().level;
         var player = setup == null || setup.anyone() == null ? null : level.getPlayerByUUID(setup.anyone());
         return player == null ? null : player.getName();
     }
 
-    static void release(BlockPos table, java.util.UUID player) {
+    static void release(BlockPos table, UUID player) {
         TableSetup setup = setup(table);
         if (setup != null) setup.release(player);
     }
@@ -224,7 +260,7 @@ public final class FarkleClient {
     }
 
     /** How a person playing at one of the tables in sight sits there, or null. */
-    static PlayerReach.Seat seat(LivingEntity player) {
+    static @Nullable PlayerReach.Seat seat(LivingEntity player) {
         for (var setup : SETUPS.entrySet()) {
             if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
             var seat = setup.getValue().seat(player);
@@ -255,17 +291,14 @@ public final class FarkleClient {
         if (at.deserted(table::isAttended)) WATCHED.remove(table);
     }
 
-    // News of a table left behind must not disturb the one in use; sitting down there again brings its state.
+    // Whether this table is the one in use.
     private static boolean follows(BlockPos table) {
         return active(session) && session.table.equals(table);
     }
 
     private static FarkleSession session(BlockPos table) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(table) instanceof DiceTableBlockEntity entity)
-                || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) {
-            return null;
-        }
+        DiceTableBlockEntity entity = entity(table);
+        if (entity == null || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return null;
         WATCHED.remove(entity);
         if (owner.get() != entity) {
             session = new FarkleSession(table.immutable(), block.surface());
@@ -286,11 +319,11 @@ public final class FarkleClient {
     }
 
     public static double zoom(double fov) {
-        return !active(session) ? fov : session.zoom(fov);
+        return !active(session) ? fov : session.camera.zoom(fov, Util.getMillis());
     }
 
     /** Camera override while sitting at the table, or null to keep the vanilla camera. */
-    public static FarkleSession.View cameraView(Vec3 pos, float yaw, float pitch) {
-        return !active(session) ? null : session.view(pos, yaw, pitch);
+    public static @Nullable TableCamera.View cameraView(Vec3 pos, float yaw, float pitch) {
+        return !active(session) ? null : session.view(new TableCamera.View(pos, yaw, pitch));
     }
 }

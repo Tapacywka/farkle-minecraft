@@ -19,7 +19,7 @@ import java.util.List;
 
 import static dev.farkle.game.DieKind.*;
 
-/** A collection takes hours to find, so nothing the player does may lose or duplicate a die. */
+/** Nothing the player does loses or duplicates a die. */
 public class PouchGameTest implements FabricGameTest {
     private static final List<DieKind> FIRST = List.of(LUCKY, WEIGHTED, LUCKY, PIE);
     private static final List<DieKind> SECOND = List.of(ODD, EVEN);

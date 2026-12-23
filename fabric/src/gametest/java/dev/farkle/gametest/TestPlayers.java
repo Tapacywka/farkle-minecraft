@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.UUID;
 
-/** Real server players on a dummy connection, so joining, leaving and dying take the same path as in a game. */
+/** Real server players on a dummy connection. */
 final class TestPlayers {
     private TestPlayers() {
     }

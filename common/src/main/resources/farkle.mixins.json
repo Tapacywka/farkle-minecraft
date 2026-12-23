@@ -5,24 +5,25 @@
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "MobMixin"
+    "MobMixin",
+    "WalkNodeEvaluatorMixin"
   ],
   "client": [
     "CameraMixin",
-    "PouchHandsMixin",
     "DiceItemMixin",
     "GameRendererMixin",
     "HeldItemLayerMixin",
+    "KeyboardHandlerMixin",
     "LivingShadowMixin",
+    "MinecraftMixin",
     "PlayerModelMixin",
     "PlayerRendererMixin",
+    "PouchHandsMixin",
     "SeatedBodyMixin",
     "SeatedGuestMixin",
     "SeatedLayersMixin",
-    "SeatedSightMixin",
-    "KeyboardHandlerMixin"
+    "SeatedSightMixin"
   ],
-  "server": [],
   "injectors": {
     "defaultRequire": 1
   }

@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/** The hands of one who plays are drawn by the table and hold nothing else. */
 @Mixin(ItemInHandRenderer.class)
 abstract class PouchHandsMixin {
     @Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
@@ -27,7 +28,8 @@ abstract class PouchHandsMixin {
     @Inject(method = "renderItem", at = @At("HEAD"), cancellable = true)
     private void farkle$putDown(LivingEntity entity, ItemStack item, ItemDisplayContext place, boolean left, PoseStack pose,
                                 MultiBufferSource buffers, int light, CallbackInfo ci) {
-        boolean inHand = place == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND || place == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        boolean inHand = place == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                || place == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
         if (inHand && PlayerReach.of(entity) != null) ci.cancel();
     }
 }

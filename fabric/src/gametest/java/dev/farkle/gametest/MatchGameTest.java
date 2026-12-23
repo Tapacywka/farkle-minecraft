@@ -3,10 +3,12 @@ package dev.farkle.gametest;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.FarkleRules;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
-import dev.farkle.game.FarkleRules;
 import dev.farkle.game.TurnStep;
+import dev.farkle.table.Pouch;
+import dev.farkle.table.Sitter;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
@@ -24,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,7 +36,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /** Matches as the server runs them: what a player may ask for, and what stays at the table. */
 public class MatchGameTest implements FabricGameTest {
@@ -46,7 +53,9 @@ public class MatchGameTest implements FabricGameTest {
         listening = true;
         var send = TableNet.toPlayer;
         TableNet.toPlayer = (player, payload) -> {
-            if (!(payload instanceof TableNet.Around)) SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
+            if (!(payload instanceof TableNet.Around)) {
+                SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
+            }
             send.accept(player, payload);
         };
     }
@@ -222,7 +231,7 @@ public class MatchGameTest implements FabricGameTest {
         rival(helper, guest, Rival.Phase.INVITED);
         var loaded = new ArrayList<>(PLAIN);
         loaded.set(0, DieKind.LUCKY);
-        duel(helper, guest, 1000, loaded);    // dice the guest does not have
+        duel(helper, guest, 1000, loaded); // dice the guest does not have
         rival(helper, guest, Rival.Phase.INVITED);
         duel(helper, guest, 1000, List.of());
         helper.assertTrue(begun(helper, host).equals(begun(helper, guest)), "the opening throw is the same for both");
@@ -232,7 +241,7 @@ public class MatchGameTest implements FabricGameTest {
         rival(helper, third, Rival.Phase.BUSY);
 
         ServerPlayer[] players = {host, guest};
-        for (int turn = 0; ; turn++) {
+        for (int turn = 0;; turn++) {
             helper.assertTrue(turn < 400, "the duel ends");
             MatchState mine = reopened(helper, host), theirs = reopened(helper, guest);
             helper.assertTrue(mine.dice().equals(theirs.dice()) && mine.current() != theirs.current()
@@ -283,7 +292,8 @@ public class MatchGameTest implements FabricGameTest {
 
         // the offered dice must still be in the pouch when the guest accepts
         var pouch = new ItemStack(FarkleMod.POUCH);
-        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(FarkleMod.DICE.get(DieKind.LUCKY)))));
+        pouch.set(DataComponents.CONTAINER,
+                ItemContainerContents.fromItems(List.of(new ItemStack(FarkleMod.DICE.get(DieKind.LUCKY)))));
         ask(helper, guest, Request.Kind.LEAVE);
         var kit = new ArrayList<>(PLAIN);
         kit.set(4, DieKind.LUCKY);
@@ -304,7 +314,8 @@ public class MatchGameTest implements FabricGameTest {
                 SENT.clear();
             }
         }
-        helper.assertTrue(reopened(helper, host).kit().equals(kit) && reopened(helper, guest).rivalKit().equals(kit), "each plays their own dice");
+        helper.assertTrue(reopened(helper, host).kit().equals(kit) && reopened(helper, guest).rivalKit().equals(kit),
+                "each plays their own dice");
         ask(helper, guest, Request.Kind.GIVE_UP);
         rival(helper, host, Rival.Phase.GONE);
         helper.assertTrue(!SENT.containsKey(guest.getUUID()), "the one who gave up needs no answer");
@@ -334,7 +345,7 @@ public class MatchGameTest implements FabricGameTest {
     }
 
     /** Those who sit here before a match, as the clients around know them. */
-    private static List<dev.farkle.table.Sitter> seats(GameTestHelper helper) {
+    private static List<Sitter> seats(GameTestHelper helper) {
         var table = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
         var access = helper.getLevel().registryAccess();
         var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
@@ -352,16 +363,17 @@ public class MatchGameTest implements FabricGameTest {
     public void othersSeeHowDiceAreChosen(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
-        var bag = new net.minecraft.world.item.ItemStack(dev.farkle.FarkleMod.POUCH);
-        bag.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(
-                java.util.stream.Stream.of(DieKind.LUCKY, DieKind.PIE).map(kind -> new net.minecraft.world.item.ItemStack(dev.farkle.FarkleMod.DICE.get(kind))).toList()));
+        var bag = new ItemStack(FarkleMod.POUCH);
+        bag.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
+                Stream.of(DieKind.LUCKY, DieKind.PIE).map(kind -> new ItemStack(FarkleMod.DICE.get(kind))).toList()));
         host.getInventory().setItem(9, bag);
         helper.assertTrue(seats(helper).isEmpty(), "nobody yet");
         handle(helper, host, TableNet.Handle.Act.OPEN, -1);
         helper.assertTrue(seats(helper).isEmpty(), "not from afar");
         open(helper, host);
         var seat = seats(helper).get(0);
-        helper.assertTrue(seat.player().equals(host.getUUID()) && seat.pouch().isEmpty() && seat.cup().isEmpty(), "sits down: " + seat);
+        helper.assertTrue(seat.player().equals(host.getUUID()) && seat.pouch().isEmpty() && seat.cup().isEmpty(),
+                "sits down: " + seat);
 
         handle(helper, host, TableNet.Handle.Act.OPEN, -1);
         handle(helper, guest, TableNet.Handle.Act.SWAP, 0);
@@ -380,7 +392,7 @@ public class MatchGameTest implements FabricGameTest {
         handle(helper, host, TableNet.Handle.Act.STOW, -1);
         handle(helper, host, TableNet.Handle.Act.SWAP, 0);
         pouch = seats(helper).get(0).pouch().orElseThrow();
-        helper.assertTrue(pouch.end() == dev.farkle.table.Pouch.End.STOW && pouch.slot(0) < 0, "tied up: " + pouch);
+        helper.assertTrue(pouch.end() == Pouch.End.STOW && pouch.slot(0) < 0, "tied up: " + pouch);
         duel(helper, host, 2000, pouch.kit());
         seat = seats(helper).get(0);
         helper.assertTrue(seat.pouch().isEmpty() && seat.cup().equals(pouch.kit()), "waits with the dice in the cup: " + seat);
@@ -416,7 +428,7 @@ public class MatchGameTest implements FabricGameTest {
     private static MatchState shown(GameTestHelper helper, ServerPlayer player, UUID host, UUID guest) {
         var watch = last(helper, player, TableNet.Watch.class);
         helper.assertTrue(watch.shown().isPresent() && watch.shown().get().host().equals(host)
-                && java.util.Objects.equals(watch.shown().get().guest().orElse(null), guest), "shows this match: " + watch);
+                && Objects.equals(watch.shown().get().guest().orElse(null), guest), "shows this match: " + watch);
         return watch.shown().get().match();
     }
 
@@ -430,18 +442,22 @@ public class MatchGameTest implements FabricGameTest {
         far.setNoGravity(true);
         for (var player : List.of(host, guest, onlooker, far)) player.setInvulnerable(true);
         UUID me = host.getUUID(), other = guest.getUUID();
-        // The dummy clients never confirm chunks, so mark them as received.
-        var chunk = new net.minecraft.world.level.ChunkPos(table(helper)).toLong();
+        // Marks the chunks as received by the dummy clients.
+        var chunk = new ChunkPos(table(helper)).toLong();
         Runnable received = () -> {
-            for (var player : List.of(host, guest, onlooker, far)) player.connection.chunkSender.dropChunk(player, new net.minecraft.world.level.ChunkPos(chunk));
+            for (var player : List.of(host, guest, onlooker, far)) {
+                player.connection.chunkSender.dropChunk(player, new ChunkPos(chunk));
+            }
         };
         helper.startSequence().thenIdle(25).thenExecute(() -> {
             received.run();
             open(helper, host);
             start(helper, host);
             var seen = take(onlooker);
-            helper.assertTrue(seen.size() == 2 && seen.get(0) instanceof TableNet.Watch w && w.shown().get().match().move() == 0
-                    && seen.get(1) instanceof TableNet.Steps s && s.steps().getFirst().isThrow(), "sees the opening throw: " + seen);
+            helper.assertTrue(seen.size() == 2 && seen.get(0) instanceof TableNet.Watch w
+                    && w.shown().get().match().move() == 0
+                    && seen.get(1) instanceof TableNet.Steps s && s.steps().getFirst().isThrow(),
+                    "sees the opening throw: " + seen);
             helper.assertTrue(take(far).isEmpty(), "too far to see");
             MatchState state = open(helper, host);
             int free = ~state.kept() & 63;
@@ -475,7 +491,8 @@ public class MatchGameTest implements FabricGameTest {
                 open(helper, host);
                 facing[i] = last(helper, onlooker, TableNet.Watch.class).shown().get().facing();
             }
-            helper.assertValueEqual(Direction.from2DDataValue(facing[0]), Direction.from2DDataValue(facing[1]).getOpposite(), "seat");
+            helper.assertValueEqual(Direction.from2DDataValue(facing[0]), Direction.from2DDataValue(facing[1]).getOpposite(),
+                    "seat");
             ask(helper, host, Request.Kind.GIVE_UP);
             for (var player : List.of(onlooker, guest, far)) take(player);
             duel(helper, host, 1000, List.of());
@@ -486,14 +503,16 @@ public class MatchGameTest implements FabricGameTest {
             duel(helper, guest, 1000, List.of());
             helper.assertTrue(begun(helper, host).equals(begun(helper, guest)), "begins");
             var seen = take(onlooker);
-            helper.assertTrue(seen.size() == 2 && ((TableNet.Watch) seen.get(0)).shown().get().guest().get().equals(other), "sees both");
+            helper.assertTrue(seen.size() == 2 && ((TableNet.Watch) seen.get(0)).shown().get().guest().get().equals(other),
+                    "sees both");
             MatchState state = reopened(helper, host);
             var actor = state.current() == 0 ? host : guest;
             var rival = state.current() == 0 ? guest : host;
             TableNet.receive(actor, Request.of(table(helper), Request.Kind.PICK, state.move(), 5));
             TableNet.receive(rival, Request.of(table(helper), Request.Kind.PICK, state.move(), 7));
             helper.assertTrue(last(helper, rival, TableNet.Pick.class).mask() == 5
-                    && last(helper, onlooker, TableNet.Pick.class).mask() == 5 && take(actor).isEmpty(), "only the one on turn picks");
+                    && last(helper, onlooker, TableNet.Pick.class).mask() == 5 && take(actor).isEmpty(),
+                    "only the one on turn picks");
             ask(helper, rival, Request.Kind.GIVE_UP);
             helper.assertTrue(last(helper, onlooker, TableNet.Watch.class).shown().isEmpty(), "the duel is over");
             for (var player : List.of(host, guest, onlooker, far)) TestPlayers.leave(player);
@@ -510,7 +529,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.assertTrue(begun(helper, host).equals(begun(helper, guest)), "begins");
     }
 
-    private static boolean told(ServerPlayer player, java.util.function.Predicate<CustomPacketPayload> what) {
+    private static boolean told(ServerPlayer player, Predicate<CustomPacketPayload> what) {
         return SENT.getOrDefault(player.getUUID(), List.of()).stream().anyMatch(what);
     }
 
@@ -533,7 +552,8 @@ public class MatchGameTest implements FabricGameTest {
         TableNet.receive(rival, Request.of(table(helper), Request.Kind.EXPIRE, state.move(), 0));
         TableNet.receive(actor, Request.of(table(helper), Request.Kind.EXPIRE, state.move() - 1, 0));
         for (var player : List.of(actor, rival)) {
-            helper.assertTrue(last(helper, player, TableNet.State.class).match().get().move() == state.move(), "nothing has run out");
+            helper.assertTrue(last(helper, player, TableNet.State.class).match().get().move() == state.move(),
+                    "nothing has run out");
         }
         TableNet.receive(actor, Request.of(table(helper), Request.Kind.EXPIRE, state.move(), 0));
         var steps = last(helper, actor, TableNet.Steps.class);
@@ -544,7 +564,8 @@ public class MatchGameTest implements FabricGameTest {
         // One who says nothing at all is not waited for either, though longer than the time they are shown.
         helper.startSequence().thenIdle(20 * 21).thenExecute(() ->
                 helper.assertTrue(!told(host, MatchGameTest::late), "the throw has to be seen first")
-        ).thenWaitUntil(() -> helper.assertTrue(told(host, MatchGameTest::late) && told(guest, MatchGameTest::late), "the server decides")
+        ).thenWaitUntil(() -> helper.assertTrue(told(host, MatchGameTest::late) && told(guest, MatchGameTest::late),
+        "the server decides")
         ).thenExecute(() -> {
             for (var player : List.of(host, guest)) TestPlayers.leave(player);
         }).thenSucceed();
@@ -585,7 +606,8 @@ public class MatchGameTest implements FabricGameTest {
             helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "the match rests");
             reopened(helper, guest);
         }).thenIdle(20 * 62).thenExecute(() -> {
-            helper.assertTrue(told(guest, MatchGameTest::lost) && !told(host, p -> true), "it goes on with the first who returns");
+            helper.assertTrue(told(guest, MatchGameTest::lost) && !told(host, p -> true),
+                    "it goes on with the first who returns");
             for (var player : List.of(host, guest)) TestPlayers.leave(player);
         }).thenSucceed();
     }
@@ -618,7 +640,8 @@ public class MatchGameTest implements FabricGameTest {
         owner.setItemInHand(InteractionHand.OFF_HAND, pouch);
         TableNet.receive(owner, new TableNet.Inspect(true, true, 1, .5f, -.25f));
         helper.assertValueEqual(last(helper, other, TableNet.Look.class),
-                new TableNet.Look(owner.getUUID(), true, 1, java.util.Optional.of(DieKind.ODD), .5f, -.25f), "the die and how it is turned");
+                new TableNet.Look(owner.getUUID(), true, 1, Optional.of(DieKind.ODD), .5f, -.25f),
+                "the die and how it is turned");
         TableNet.receive(owner, new TableNet.Inspect(true, true, 7, 0, 0));
         helper.assertTrue(last(helper, other, TableNet.Look.class).kind().isEmpty(), "there is no such die");
         TableNet.receive(owner, new TableNet.Inspect(false, true, 0, 0, 0));
@@ -648,19 +671,20 @@ public class MatchGameTest implements FabricGameTest {
         travels(helper, Request.CODEC, Request.of(at, Request.Kind.BANK, 5, 63));
         travels(helper, Request.CODEC, Request.pick(at, 5, 63, 4));
         travels(helper, TableNet.Handle.CODEC, new TableNet.Handle(at, TableNet.Handle.Act.TURN, 23, -1.5f, 40));
-        travels(helper, TableNet.State.CODEC, new TableNet.State(at, true, java.util.Optional.of(state),
-                java.util.Optional.of(new Rival(Rival.Phase.PLAYING, "rival", java.util.Optional.of(new UUID(7, -9)), 0, 3))));
-        travels(helper, TableNet.State.CODEC, new TableNet.State(at, false, java.util.Optional.empty(), java.util.Optional.empty()));
+        travels(helper, TableNet.State.CODEC, new TableNet.State(at, true, Optional.of(state),
+                Optional.of(new Rival(Rival.Phase.PLAYING, "rival", Optional.of(new UUID(7, -9)), 0, 3))));
+        travels(helper, TableNet.State.CODEC, new TableNet.State(at, false, Optional.empty(), Optional.empty()));
         travels(helper, TableNet.Steps.CODEC, new TableNet.Steps(at, 9, List.of(
-                new TurnStep(List.of(6, 5, 4, 3, 2, 1), Long.MAX_VALUE - 1, 0, false), new TurnStep(List.of(), 0, 17, true), new TurnStep(List.of(), 0, 0, false, true))));
+                new TurnStep(List.of(6, 5, 4, 3, 2, 1), Long.MAX_VALUE - 1, 0, false), new TurnStep(List.of(), 0, 17, true),
+                new TurnStep(List.of(), 0, 0, false, true))));
         travels(helper, TableNet.Steps.CODEC, new TableNet.Steps(at, 9, List.of()));
         travels(helper, TableNet.Inspect.CODEC, new TableNet.Inspect(true, false, 17, .1f, -9));
-        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), true, 3, java.util.Optional.of(DieKind.PIE), .1f, -9));
-        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), false, -1, java.util.Optional.empty(), 0, 0));
+        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), true, 3, Optional.of(DieKind.PIE), .1f, -9));
+        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), false, -1, Optional.empty(), 0, 0));
         travels(helper, TableNet.Pick.CODEC, new TableNet.Pick(at, 9, 42, 5));
-        travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, java.util.Optional.empty()));
-        for (var guest : List.of(java.util.Optional.<UUID>empty(), java.util.Optional.of(new UUID(1, 2)))) {
-            travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, java.util.Optional.of(
+        travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, Optional.empty()));
+        for (var guest : List.of(Optional.<UUID>empty(), Optional.of(new UUID(1, 2)))) {
+            travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, Optional.of(
                     new TableNet.Shown(state, new UUID(3, 4), guest, 2))));
         }
         helper.succeed();

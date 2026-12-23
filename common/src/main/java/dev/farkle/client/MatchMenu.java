@@ -1,11 +1,15 @@
 package dev.farkle.client;
 
+import dev.farkle.DicePouch;
 import dev.farkle.game.MatchSettings;
+import dev.farkle.game.TableMatch;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -20,9 +24,12 @@ import static org.lwjgl.glfw.GLFW.*;
  */
 final class MatchMenu {
     private enum Opponent { PERSON, NEARBY, STRANGER }
+
     /** As many names fit beside each other. */
     private static final int NAMES = 3;
+
     enum Action { NONE, START, HELP, LEAVE, BACK }
+
     private static final int WIDTH = 300, HEIGHT = 251, STEP = 38, BUTTONS = 212;
     private static final String[] ROWS = {"goal", "opponent", "skill", "style"};
     private static final MatchSettings.Difficulty[] LEVELS = MatchSettings.Difficulty.values();
@@ -35,6 +42,7 @@ final class MatchMenu {
     private int firstName;
     private float scale = 1;
     private int left, top;
+    private static final int NOTICE_BUTTONS = 82;
 
     MatchMenu(MatchSettings settings, Supplier<List<Neighbour>> around) {
         this.around = around;
@@ -47,13 +55,13 @@ final class MatchMenu {
         return new MatchSettings(MatchSettings.TARGETS.get(goal), LEVELS[skill], STYLES[style]);
     }
 
-    /** The opponent will be another player, so skill and style mean nothing. */
+    /** The opponent will be another player. */
     boolean person() {
         return opponent == Opponent.PERSON;
     }
 
     /** The one who will be asked to play, or null when the opponent is another player or the bot. */
-    Neighbour neighbour() {
+    @Nullable Neighbour neighbour() {
         List<Neighbour> all = around.get();
         if (opponent != Opponent.NEARBY || all.isEmpty()) return null;
         return all.get(place(all));
@@ -151,7 +159,7 @@ final class MatchMenu {
         if (row == 1) return named(opponents().get(i));
         if (row == 3) return named(STYLES[i]);
         return opponent == Opponent.STRANGER ? named(LEVELS[i])
-                : Component.literal(FarkleScreen.shortName(font, around.get().get(i).name(), width - 6));
+                : Component.literal(Hud.shortName(font, around.get().get(i).name(), width - 6));
     }
 
     private static boolean inside(double x, double y, int l, int t, int w) {
@@ -179,35 +187,33 @@ final class MatchMenu {
 
     // The board both the menu and the notices are drawn on. Leaves the pose scaled for the caller to pop.
     private void frame(GuiGraphics g, Font font, int width, int height, int guiScale, int tall) {
-        int pixels = Math.max(1, (int)(guiScale * Math.min(width / 336f, height / (HEIGHT + 11f))));
-        scale = pixels / (float)guiScale;
+        int pixels = Math.max(1, (int) (guiScale * Math.min(width / 336f, height / (HEIGHT + 11f))));
+        scale = pixels / (float) guiScale;
         left = Math.round((width - WIDTH * scale) / 2);
         top = Math.round((height - tall * scale) / 2);
         g.fill(0, 0, width, height, 0x81080604);
         g.pose().pushPose();
         g.pose().translate(left, top, 0);
         g.pose().scale(scale, scale, 1);
-        FarkleScreen.panel(g, -4, -2, WIDTH + 8, tall + 4);
-        g.fill(-5, -4, WIDTH+5, tall+4, 0xC217110C);
-        g.fill(-5, -5, WIDTH+5, -4, 0xFFAF8849);
-        g.fill(-5, tall+4, WIDTH+5, tall+5, 0xFFAF8849);
+        Hud.panel(g, -4, -2, WIDTH + 8, tall + 4);
+        g.fill(-5, -4, WIDTH + 5, tall + 4, 0xC217110C);
+        g.fill(-5, -5, WIDTH + 5, -4, 0xFFAF8849);
+        g.fill(-5, tall + 4, WIDTH + 5, tall + 5, 0xFFAF8849);
         RulesPages.die(g, 5, 6, 1, 16);
-        RulesPages.die(g, WIDTH-21, 6, 5, 16);
+        RulesPages.die(g, WIDTH - 21, 6, 5, 16);
         g.pose().pushPose();
         g.pose().scale(2, 2, 1);
-        g.drawCenteredString(font, text("title"), WIDTH/4, 3, 0xFFF2E1B0);
+        g.drawCenteredString(font, text("title"), WIDTH / 4, 3, 0xFFF2E1B0);
         g.pose().popPose();
     }
-
-    private static final int NOTICE_BUTTONS = 82;
 
     void renderNotice(GuiGraphics g, Font font, int width, int height, int guiScale, int mx, int my, TableNet.Rival rival) {
         frame(g, font, width, height, guiScale, 112);
         float x = (mx - left) / scale, y = (my - top) / scale;
         String key = rival.phase().name().toLowerCase(Locale.ROOT);
-        String name = FarkleScreen.shortName(font, rival.name(), 170);
-        g.drawCenteredString(font, Component.translatable("farkle.rival." + key, name), 150, 38, FarkleScreen.TEXT);
-        g.drawCenteredString(font, Component.translatable("farkle.rival." + key + ".more", rival.target()), 150, 54, 0xFFD4C19E);
+        String name = Hud.shortName(font, rival.name(), 170);
+        g.drawCenteredString(font, Component.translatable("farkle.rival." + key, name), 150, 38, Hud.TEXT);
+        g.drawCenteredString(font, Component.translatable("farkle.rival." + key + ".more", rival.target()), 150, 54, Hud.NOTE);
         if (rival.phase() == TableNet.Rival.Phase.INVITED) {
             button(g, font, startLabel(), 2, NOTICE_BUTTONS, 200, 0xFF325A3C, inside(x, y, 2, NOTICE_BUTTONS, 200));
             button(g, font, text("leave"), 210, NOTICE_BUTTONS, 88, 0, inside(x, y, 210, NOTICE_BUTTONS, 88));
@@ -235,7 +241,7 @@ final class MatchMenu {
     }
 
     private static Component startLabel() {
-        boolean hasDice = !dev.farkle.DicePouch.atTable(net.minecraft.client.Minecraft.getInstance().player).isEmpty();
+        boolean hasDice = !DicePouch.atTable(Minecraft.getInstance().player).isEmpty();
         return hasDice ? Component.translatable("farkle.pouch.open") : text("start");
     }
 
@@ -248,30 +254,33 @@ final class MatchMenu {
         for (int row = 0; row < rows(); row++) {
             int step = WIDTH / shown(row), ty = 45 + row * STEP;
             Component title = text(row == 2 && neighbour != null ? "neighbour" : ROWS[row]);
-            g.drawString(font, title, 3, ty - 12, FarkleScreen.GOLD);
+            g.drawString(font, title, 3, ty - 12, Hud.GOLD);
             if (focus == row) {
                 int start = 10 + font.width(title);
-                g.fill(start, ty-9, WIDTH-3, ty-8, 0x558D753D);
-                g.fill(start, ty-9, start+28, ty-8, 0xFFEAC675);
+                g.fill(start, ty - 9, WIDTH - 3, ty - 8, 0x558D753D);
+                g.fill(start, ty - 9, start + 28, ty - 8, 0xFFEAC675);
             }
             for (int i = 0; i < shown(row); i++) {
-                int l = step*i + 2, option = first(row) + i;
-                button(g, font, label(font, row, option, step-4), l, ty, step-4, chosen(row) == option ? 0xFF745125 : 0,
-                        inside(x, y, l, ty, step-4));
+                int l = step * i + 2, option = first(row) + i;
+                button(g, font, label(font, row, option, step - 4), l, ty, step - 4, chosen(row) == option ? 0xFF745125 : 0,
+                        inside(x, y, l, ty, step - 4));
             }
         }
         if (person()) {
-            g.drawCenteredString(font, text("person_desc"), 150, 136, FarkleScreen.TEXT);
-            g.drawCenteredString(font, text("person_desc2"), 150, 148, 0xFFD4C19E);
-            g.drawCenteredString(font, Component.translatable("farkle.setup.person_desc3", dev.farkle.game.TableMatch.DECISION_SECONDS), 150, 160, 0xFFD4C19E);
+            g.drawCenteredString(font, text("person_desc"), 150, 136, Hud.TEXT);
+            g.drawCenteredString(font, text("person_desc2"), 150, 148, Hud.NOTE);
+            g.drawCenteredString(font, Component.translatable("farkle.setup.person_desc3", TableMatch.DECISION_SECONDS), 150, 160,
+                    Hud.NOTE);
         } else if (neighbour != null) {
             // Their own skill and temper, the same whenever one meets them.
-            g.drawCenteredString(font, Component.translatable("farkle.setup.character", FarkleScreen.shortName(font, neighbour.name(), 120),
-                    named(neighbour.difficulty()), named(neighbour.style())), 150, 185, FarkleScreen.TEXT);
-            g.drawCenteredString(font, text(neighbour.style().name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, 0xFFD4C19E);
+            g.drawCenteredString(font,
+                    Component.translatable("farkle.setup.character", Hud.shortName(font, neighbour.name(), 120),
+                    named(neighbour.difficulty()), named(neighbour.style())), 150, 185, Hud.TEXT);
+            g.drawCenteredString(font, text(neighbour.style().name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, Hud.NOTE);
         } else {
-            g.drawCenteredString(font, text(LEVELS[skill].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 185, FarkleScreen.TEXT);
-            g.drawCenteredString(font, text(STYLES[style].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, 0xFFD4C19E);
+            g.drawCenteredString(font, text(LEVELS[skill].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 185,
+                    Hud.TEXT);
+            g.drawCenteredString(font, text(STYLES[style].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, Hud.NOTE);
         }
         button(g, font, text("help"), 2, BUTTONS, 74, 0, inside(x, y, 2, BUTTONS, 74));
         button(g, font, startLabel(), 80, BUTTONS, 140, 0xFF325A3C, inside(x, y, 80, BUTTONS, 140));
@@ -283,8 +292,8 @@ final class MatchMenu {
     private static void button(GuiGraphics g, Font font, Component label, int x, int y, int w, int fill, boolean hover) {
         int edge = hover ? 0xFFFFF3CE : fill == 0 ? 0xFF635543 : fill == 0xFF325A3C ? 0xFF88B780 : 0xFFEAC675;
         g.fill(x, y, x + w, y + 20, edge);
-        g.fill(x+1, y+1, x+w-1, y+19, fill == 0 ? 0xFF2C251E : fill);
-        if (hover) g.fill(x+1, y+1, x+w-1, y+19, 0x22FFFFFF);
-        g.drawCenteredString(font, label, x+w/2, y+6, FarkleScreen.TEXT);
+        g.fill(x + 1, y + 1, x + w - 1, y + 19, fill == 0 ? 0xFF2C251E : fill);
+        if (hover) g.fill(x + 1, y + 1, x + w - 1, y + 19, 0x22FFFFFF);
+        g.drawCenteredString(font, label, x + w / 2, y + 6, Hud.TEXT);
     }
 }

@@ -1,6 +1,7 @@
 package dev.farkle.game;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,29 +16,14 @@ public final class TableMatch {
      * of this world waits as long for the player they play with, but then only goes away.
      */
     public static final int DECISION_SECONDS = 20, RETURN_SECONDS = 60;
-
     private final FarkleGame game;
     private final List<List<DieKind>> kits;
     private final boolean duel;
     private long seed;
     private int move;
 
-    /** Against the bot, whose dice are ordinary. */
-    public TableMatch(MatchSettings settings, List<DieKind> kit, Random random) {
-        this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HUMAN, random);
-    }
-
-    /** Against somebody of this world, with the skill and style of the settings; the first throw belongs to a random one. */
-    public static TableMatch guest(MatchSettings settings, List<DieKind> kit, Random random) {
-        return new TableMatch(settings, kit, FarkleGame.ORDINARY, false, random.nextInt(2), random);
-    }
-
-    /** Between two people; the first throw belongs to a random one. */
-    public static TableMatch duel(MatchSettings settings, List<DieKind> first, List<DieKind> second, Random random) {
-        return new TableMatch(settings, first, second, true, random.nextInt(2), random);
-    }
-
-    private TableMatch(MatchSettings settings, List<DieKind> kit, List<DieKind> rivalKit, boolean duel, int starts, Random random) {
+    private TableMatch(MatchSettings settings, List<DieKind> kit, List<DieKind> rivalKit, boolean duel, int starts,
+            Random random) {
         kits = List.of(List.copyOf(kit), List.copyOf(rivalKit));
         this.duel = duel;
         game = new FarkleGame(random, settings, kit, rivalKit);
@@ -52,6 +38,21 @@ public final class TableMatch {
         move = state.move();
     }
 
+    /** Against the bot, whose dice are ordinary. */
+    public TableMatch(MatchSettings settings, List<DieKind> kit, Random random) {
+        this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HOST, random);
+    }
+
+    /** Against somebody of this world, with the skill and style of the settings; the first throw belongs to a random one. */
+    public static TableMatch guest(MatchSettings settings, List<DieKind> kit, Random random) {
+        return new TableMatch(settings, kit, FarkleGame.ORDINARY, false, random.nextInt(2), random);
+    }
+
+    /** Between two people; the first throw belongs to a random one. */
+    public static TableMatch duel(MatchSettings settings, List<DieKind> first, List<DieKind> second, Random random) {
+        return new TableMatch(settings, first, second, true, random.nextInt(2), random);
+    }
+
     public MatchState state() {
         return state(0);
     }
@@ -59,7 +60,7 @@ public final class TableMatch {
     /** The match as seen from a seat: 0 for the player who set it up, 1 for the opponent. */
     public MatchState state(int seat) {
         return new MatchState(game.settings, kits.get(seat), List.of(game.totals[seat], game.totals[1 - seat]),
-                java.util.Arrays.stream(game.dice).map(face -> Math.max(1, face)).boxed().toList(),
+                Arrays.stream(game.dice).map(face -> Math.max(1, face)).boxed().toList(),
                 ~game.freeMask() & 63, game.turnScore, seed, move, duel, kits.get(1 - seat), game.current ^ seat);
     }
 
@@ -67,7 +68,7 @@ public final class TableMatch {
         return game.phase == FarkleGame.Phase.OVER;
     }
 
-    /** Counts the decisions, so a late or repeated request is never applied to newer dice. */
+    /** Counts the decisions. A request for an earlier one is refused. */
     public int move() {
         return move;
     }
@@ -87,9 +88,7 @@ public final class TableMatch {
 
     /** Scores the picked dice and throws the rest, or banks. Returns null and changes nothing if the rules forbid it. */
     public List<TurnStep> play(int seat, int expectedMove, int mask, boolean bank) {
-        if (!considers(seat, expectedMove, mask)) {
-            return null;
-        }
+        if (!considers(seat, expectedMove, mask)) return null;
         game.select(mask);
         if (bank ? !game.canBank() : !game.canRoll()) {
             game.select(0);
@@ -130,12 +129,12 @@ public final class TableMatch {
             switch (game.phase) {
                 case START -> {
                     game.roll();
-                    seed = ThreadLocalRandom.current().nextLong(); // must not reveal the state of the dice generator
+                    seed = ThreadLocalRandom.current().nextLong(); // apart from the dice generator
                     steps.add(TurnStep.thrown(game.dice, seed));
                 }
                 case FARKLE -> game.pass();
                 case CHOOSING -> {
-                    if (duel || game.current == FarkleGame.HUMAN) return steps;
+                    if (duel || game.current == FarkleGame.HOST) return steps;
                     game.botChoose();
                     boolean bank = game.botWantsToBank();
                     steps.add(TurnStep.picked(game.selectedMask(), bank));

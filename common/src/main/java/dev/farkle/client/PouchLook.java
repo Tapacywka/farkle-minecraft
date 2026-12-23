@@ -6,7 +6,9 @@ import dev.farkle.table.TableNet;
 import net.minecraft.Util;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Pose;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -39,9 +41,13 @@ public final class PouchLook {
         drawn = heard = now;
     }
 
+    static void forget() {
+        LOOKS.clear();
+    }
+
     static void receive(TableNet.Look look) {
         long now = Util.getMillis();
-        LOOKS.values().removeIf(old -> old.clock.done(now));
+        LOOKS.values().removeIf(old -> old.clock.done(now) || now - old.heard > 2 * SILENCE);
         PouchLook at = LOOKS.get(look.player());
         if (look.open() && (at == null || at.clock.closing())) LOOKS.put(look.player(), at = new PouchLook(look, now));
         if (at != null) at.follow(look, now);
@@ -55,14 +61,14 @@ public final class PouchLook {
         }
         toYaw = look.yaw();
         toPitch = look.pitch();
-        // The place in the pouch tells one draw from the next even when both dice are alike.
+        // The place in the pouch tells one draw from the next.
         if (look.die() != number) clock.draw(now);
         number = look.die();
         next = look.kind().orElse(null);
     }
 
     /** What this person is looking at, or null. */
-    private static PouchLook of(AbstractClientPlayer player, long now) {
+    private static @Nullable PouchLook of(AbstractClientPlayer player, long now) {
         PouchLook look = LOOKS.get(player.getUUID());
         if (look == null) return null;
         if (now - look.heard > SILENCE) look.clock.close(now);
@@ -70,7 +76,8 @@ public final class PouchLook {
             LOOKS.remove(player.getUUID());
             return null;
         }
-        return player.isAlive() && player.getPose() == Pose.STANDING && !player.isPassenger() && !player.isInvisible() ? look : null;
+        return player.isAlive() && player.getPose() == Pose.STANDING && !player.isPassenger() && !player.isInvisible() ? look
+                : null;
     }
 
     private PouchGrip grip(long now) {
@@ -87,7 +94,7 @@ public final class PouchLook {
     }
 
     /** How they stand, or null when they do nothing of that kind. */
-    static PlayerReach.Stance stance(AbstractClientPlayer player) {
+    static @Nullable Stance stance(AbstractClientPlayer player) {
         long now = Util.getMillis();
         PouchLook look = of(player, now);
         if (look == null) return null;
@@ -95,7 +102,7 @@ public final class PouchLook {
         float up = look.clock.rise(now);
         Vector3f left = hold(grip, new Vector3f(grip.bag()).add(-.17f, -.075f, .03f));
         Vector3f right = look.die == null ? null : hold(grip, grip.fist());
-        return PlayerReach.standing(player, left, right, up, new Vector3f(PLACE).add(.10f, .06f, 0));
+        return PlayerReach.standing(player, left, right, up, new Vector3f(PLACE).add(.1f, .06f, 0));
     }
 
     /** Draws the pouch and the die. The pose is that of the player's model. */
@@ -108,20 +115,20 @@ public final class PouchLook {
         pose.pushPose();
         PlayerReach.toTable(pose, player);
         // It comes out from behind the hip, like at a table.
-        pose.translate(-.16f * (1 - up), -.42f * (1 - up), .30f * (1 - up));
+        pose.translate(-.16f * (1 - up), -.42f * (1 - up), .3f * (1 - up));
         float size = SIZE * Math.min(1, up * 1.6f);
         pose.pushPose();
         pose.translate(PLACE.x, PLACE.y, PLACE.z);
         pose.mulPose(grip.tilt());
         pose.scale(.46f * size, .374f * size, .449f * size);
-        DiceTableRenderer.bag(true, pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        Props.pouch(true, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
         if (look.die != null && !look.clock.emptyHanded(now)) {
             Vector3f at = hold(grip, grip.die());
             pose.translate(at.x, at.y, at.z);
             pose.mulPose(new Quaternionf(grip.wrist()).mul(grip.spin()));
             pose.scale(PouchGrip.SIZE * size, PouchGrip.SIZE * size, PouchGrip.SIZE * size);
-            DiceTableRenderer.die(look.die, pose, buffers, light);
+            Props.die(look.die, pose, buffers, light);
         }
         pose.popPose();
     }
