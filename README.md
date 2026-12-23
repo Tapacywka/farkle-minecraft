@@ -22,7 +22,7 @@
   <a href="#backstage">Backstage</a>
 </p>
 
-<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1"><b>0.2.0-beta.1</b></a></p>
+<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2"><b>0.2.0-beta.2</b></a></p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -289,27 +289,14 @@ Lay the board on grass, on a floor, or on four barrels standing together. The ru
 
 You need Minecraft 1.21.1 and Java 21. For multiplayer, both the server and every player need the mod.
 
-| Version | What is in it | How to get it |
-|---|---|---|
-| **[0.2.0-beta.1](https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1)**, the latest | Everything on this page | Build it from the tag, as shown below |
-| **[0.1.0](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.1.0)** | Matches against the bot, the pouch, the special dice and the portable board. No matches between two players, onlookers or saved matches | Ready-made files on the release page |
-
-To build the latest version, point `JAVA_HOME` at JDK 21 and run in PowerShell:
-
-```powershell
-git clone --branch v0.2.0-beta.1 https://github.com/Tapacywka/farkle-minecraft.git
-cd farkle-minecraft
-.\gradlew.bat build
-```
-
-Then put the file for your loader in your `mods` folder.
+Download the file for your loader from the [0.2.0-beta.2 release](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2) and put it in your `mods` folder.
 
 | Loader | File | Also required |
 |---|---|---|
-| **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
-| **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 or newer for 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-fabric-1.21.1-0.2.0-beta.2.jar) | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-neoforge-1.21.1-0.2.0-beta.2.jar) | NeoForge 21.1.80 or newer for 1.21.1 |
 
-The `main` branch also has one fix made since that version: with a slow connection, clicking a table several times no longer makes you look as if you had left it. To build with the fix, leave out `--branch v0.2.0-beta.1`.
+This is a beta: everything on this page is in it, but save a copy of a world you care about before you add the mod.
 
 In Creative mode the table, board, pouch and dice are in the Functional Blocks tab. You can also use `/give @s farkle:dice_table`, or `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
@@ -326,9 +313,11 @@ In Creative mode the table, board, pouch and dice are in the Functional Blocks t
 
 <br>
 
-Point `JAVA_HOME` at JDK 21 and run in PowerShell:
+To build the mod yourself, point `JAVA_HOME` at JDK 21 and run in PowerShell:
 
 ```powershell
+git clone https://github.com/Tapacywka/farkle-minecraft.git
+cd farkle-minecraft
 .\gradlew.bat build
 ```
 
@@ -440,7 +429,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
   <a href="#ru-backstage">За кулисами</a>
 </p>
 
-<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1"><b>0.2.0-beta.1</b></a></p>
+<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2"><b>0.2.0-beta.2</b></a></p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -707,27 +696,14 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 Понадобятся Minecraft 1.21.1 и Java 21. Для сетевой игры мод нужен и серверу, и каждому игроку.
 
-| Версия | Что в ней есть | Как получить |
-|---|---|---|
-| **[0.2.0-beta.1](https://github.com/Tapacywka/farkle-minecraft/tree/v0.2.0-beta.1)**, самая новая | Всё, что описано на этой странице | Собрать по тегу, как показано ниже |
-| **[0.1.0](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.1.0)** | Партия с ботом, мешочек, особые кости и переносная доска. Без игры вдвоём, зрителей и сохранения партии | Готовые файлы на странице релиза |
-
-Чтобы собрать самую новую версию, укажите JDK 21 в `JAVA_HOME` и выполните в PowerShell:
-
-```powershell
-git clone --branch v0.2.0-beta.1 https://github.com/Tapacywka/farkle-minecraft.git
-cd farkle-minecraft
-.\gradlew.bat build
-```
-
-Затем положите файл для своего загрузчика в папку `mods`.
+Скачайте файл для своего загрузчика со страницы [релиза 0.2.0-beta.2](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2) и положите его в папку `mods`.
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
-| **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 или новее для 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-fabric-1.21.1-0.2.0-beta.2.jar) | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-neoforge-1.21.1-0.2.0-beta.2.jar) | NeoForge 21.1.80 или новее для 1.21.1 |
 
-В ветке `main` есть ещё одно исправление, сделанное после этой версии: при медленном соединении несколько щелчков по столу больше не заставляют вас выглядеть ушедшим. Чтобы собрать мод вместе с ним, уберите из команды `--branch v0.2.0-beta.1`.
+Это бета: в ней есть всё, что описано на этой странице, но перед установкой сделайте копию мира, который вам дорог.
 
 В творческом режиме стол, доска, мешочек и кости лежат во вкладке функциональных блоков. Команды для выдачи: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
@@ -744,9 +720,11 @@ cd farkle-minecraft
 
 <br>
 
-Укажите JDK 21 в `JAVA_HOME` и выполните в PowerShell:
+Чтобы собрать мод самому, укажите JDK 21 в `JAVA_HOME` и выполните в PowerShell:
 
 ```powershell
+git clone https://github.com/Tapacywka/farkle-minecraft.git
+cd farkle-minecraft
 .\gradlew.bat build
 ```
 
