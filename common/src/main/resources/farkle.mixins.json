@@ -4,7 +4,9 @@
   "package": "dev.farkle.mixin",
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "MobMixin"
+  ],
   "client": [
     "CameraMixin",
     "PouchHandsMixin",
@@ -14,6 +16,8 @@
     "LivingShadowMixin",
     "PlayerModelMixin",
     "PlayerRendererMixin",
+    "SeatedBodyMixin",
+    "SeatedGuestMixin",
     "SeatedLayersMixin",
     "SeatedSightMixin",
     "KeyboardHandlerMixin"

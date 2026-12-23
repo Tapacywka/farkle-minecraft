@@ -36,7 +36,7 @@ public class FarkleScreen extends Screen {
     private static final int MARGIN = 10; // screen edge to the content of a block
     private static final int ROW = 17;    // one action line: key cap, hold bar, gap
     static final int SCORE_H = 50;
-    private static final int NAME_MAX = 56;
+    static final int NAME_MAX = 62;
     private static final float TAN = (float) Math.tan(Math.toRadians(35)); // the table camera's FOV is 70
     /** Passing and giving up are held, not tapped, as in the reference. */
     private static final long HOLD_MS = 600;
@@ -86,7 +86,10 @@ public class FarkleScreen extends Screen {
     FarkleScreen(FarkleSession session) {
         super(Component.translatable("farkle.title"));
         this.session = session;
-        menu = new MatchMenu(session.game.settings);
+        menu = new MatchMenu(session.game.settings, () -> FarkleClient.neighbours(session.table));
+        java.util.UUID chosen = FarkleClient.chosen(session.table);
+        if (chosen != null) menu.ask(chosen);
+        else if (session.partner() != null) menu.ask(session.partner());
     }
 
     private boolean pendingPouch;
@@ -108,12 +111,13 @@ public class FarkleScreen extends Screen {
         if (!rulesSeen) showRules();
     }
 
-    /** Against the bot, or with the person who made or gets the offer. */
+    /** Against the bot, with somebody nearby, or with the person who made or gets the offer. */
     private void begin(java.util.List<dev.farkle.game.DieKind> kit) {
         if (session.invited()) {
             session.playPerson(new MatchSettings(session.rival.target(), MatchSettings.DEFAULT.difficulty(),
                     MatchSettings.DEFAULT.style()), kit);
         } else if (menu.person()) session.playPerson(menu.settings(), kit);
+        else if (menu.neighbour() != null) session.playNeighbour(menu.settings(), kit, menu.neighbour().id());
         else if (session.selection != null) session.beginKit(menu.settings(), session.selection.pouch());
         else session.newGame(menu.settings());
     }
@@ -258,7 +262,7 @@ public class FarkleScreen extends Screen {
         if (session.configuring && rulesPage == 0) {
             session.hovered = -1;
             hints = List.of();
-            if (session.unloading()) return;
+            if (session.unloading() || session.asking) return;
             Component guest = session.company();
             if (guest != null) {
                 // The table stays in sight while the one across chooses their dice.
@@ -501,6 +505,9 @@ public class FarkleScreen extends Screen {
         if (game.phase == FarkleGame.Phase.FARKLE) {
             return Component.translatable(session.late ? "farkle.late" : "farkle.farkle");
         }
+        if (session.guestAway()) {
+            return Component.translatable(session.fresh() ? "farkle.guest.coming" : "farkle.guest.away", session.rival.name());
+        }
         long away = session.awayLeft(session.frameTime());
         if (away >= 0 && !session.humanChoosing()) {
             return Component.translatable("farkle.rival.away", session.rival.name(), (away + 999) / 1000);
@@ -532,7 +539,7 @@ public class FarkleScreen extends Screen {
             return false;
         }
         if (session.configuring && rulesPage == 0) {
-            if (session.company() != null || session.unloading()) return true;
+            if (session.company() != null || session.unloading() || session.asking) return true;
             return menuAction(session.hasNotice() ? menu.clickNotice(mouseX, mouseY, session.rival) : menu.click(mouseX, mouseY));
         }
         Hint h = hintAt(mouseX, mouseY);
@@ -576,10 +583,10 @@ public class FarkleScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (session.selection != null) {
-            session.selection.key(keyCode, session.invited() || menu.person());
+            session.selection.key(keyCode, session.invited() || menu.person() || menu.neighbour() != null);
             return true;
         }
-        if (session.configuring && rulesPage == 0 && session.unloading() && keyCode != GLFW.GLFW_KEY_ESCAPE) return true;
+        if (session.configuring && rulesPage == 0 && (session.unloading() || session.asking) && keyCode != GLFW.GLFW_KEY_ESCAPE) return true;
         if (session.configuring && rulesPage == 0) return menuAction(session.hasNotice() ? MatchMenu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
         if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
             turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);

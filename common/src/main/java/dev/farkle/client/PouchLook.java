@@ -114,7 +114,7 @@ public final class PouchLook {
         pose.translate(PLACE.x, PLACE.y, PLACE.z);
         pose.mulPose(grip.tilt());
         pose.scale(.46f * size, .374f * size, .449f * size);
-        DiceTableRenderer.bag(pose, buffers, light);
+        DiceTableRenderer.bag(true, pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         pose.popPose();
         if (look.die != null && !look.clock.emptyHanded(now)) {
             Vector3f at = hold(grip, grip.die());

@@ -11,6 +11,8 @@ import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
 import dev.farkle.game.TableMatch;
 import dev.farkle.game.TurnStep;
+import dev.farkle.table.Guest;
+import dev.farkle.table.Neighbour;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Sitter;
 import dev.farkle.table.TableNet;
@@ -26,7 +28,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -49,7 +53,8 @@ import java.util.UUID;
 
 /**
  * Keeps the matches played at this table. On the client it only gives the dice renderer a place to draw.
- * One person at a time plays the bot or sets up a match; a match between two people takes the whole table.
+ * One person at a time plays the bot or somebody who stands nearby, or sets up a match; a match between two people
+ * takes the whole table.
  */
 public class DiceTableBlockEntity extends BlockEntity {
 
@@ -61,10 +66,23 @@ public class DiceTableBlockEntity extends BlockEntity {
     // Seeds of java.util.Random can be worked out from a few throws.
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private record Saved(UUID player, MatchState match) {
+    /** Somebody of this world who plays a match, wherever they are at the moment. */
+    private record Partner(UUID id, String name) {
+        static final Codec<Partner> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("id").forGetter(Partner::id),
+                Codec.STRING.fieldOf("name").forGetter(Partner::name)
+        ).apply(i, Partner::new));
+    }
+
+    /** A match of one player. Without a partner the opponent is the bot. */
+    private record Solo(TableMatch match, Optional<Partner> partner) {
+    }
+
+    private record Saved(UUID player, MatchState match, Optional<Partner> partner) {
         static final Codec<List<Saved>> CODEC = RecordCodecBuilder.<Saved>create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("player").forGetter(Saved::player),
-                TableNet.MATCH.fieldOf("match").forGetter(Saved::match)
+                TableNet.MATCH.fieldOf("match").forGetter(Saved::match),
+                Partner.CODEC.optionalFieldOf("partner").forGetter(Saved::partner)
         ).apply(i, Saved::new)).listOf();
     }
 
@@ -92,8 +110,20 @@ public class DiceTableBlockEntity extends BlockEntity {
         }
     }
 
-    /** Unfinished matches against the bot wait here for their players, the oldest first. */
-    private final Map<UUID, TableMatch> matches = new LinkedHashMap<>();
+    /** Unfinished matches of single players wait here for them, the oldest first. */
+    private final Map<UUID, Solo> matches = new LinkedHashMap<>();
+    /** The one who has been asked to come and play, on the way or in their seat. */
+    private  Guest guest;
+    /** How long their host has been away, in ticks, and when somebody who had to go may be asked again. */
+    private int alone;
+    private long askAgain;
+    /** Whom the players at a menu could ask, as they have been told. */
+    private final Map<UUID, List<Neighbour>> neighbours = new HashMap<>();
+    /** A player and somebody who has asked them for a match, about to be brought to the menu. */
+    private  Invitation invitation;
+
+    private record Invitation(UUID player, UUID from, long due) {
+    }
     private @Nullable UUID seated;
     private int seatedFacing;
     private @Nullable Offer offer;
@@ -136,9 +166,9 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     // --- who is here ---
 
-    /** Whether this player is looking at the table right now, on either side of the connection. */
+    /** Whether this player looks at the table right now, or this guest sits at it, on either side of the connection. */
     public boolean isAttended(UUID player) {
-        return atTable.contains(player);
+        return atTable.contains(player) || guest != null && guest.sits() && guest.id().equals(player);
     }
 
     /** Those who sit here before a match, on either side of the connection. */
@@ -153,6 +183,10 @@ public class DiceTableBlockEntity extends BlockEntity {
         UUID first = offer != null ? offer.host().player() : seated;
         int facing = offer != null ? offer.host().facing() : seatedFacing;
         if (choosing(first)) seats.add(sitter(first, facing, offer != null ? offer.kit() : null));
+        // One who has played here stays in their seat while the player thinks about another match.
+        if (guest != null && guest.sits() && soloOf(guest.host()) == null) {
+            seats.add(new Sitter(guest.id(), guest.facing(), FarkleGame.ORDINARY, Optional.empty()));
+        }
         if (offer == null) return seats;
         for (UUID id : atTable) {
             if (id.equals(first) || !choosing(id)) continue;
@@ -175,13 +209,22 @@ public class DiceTableBlockEntity extends BlockEntity {
         return new Sitter(id, facing, cup, Optional.ofNullable(pouches.get(id)));
     }
 
+    /** Everybody who is at the table right now, whatever they are. */
+    private Set<UUID> attending() {
+        if (guest == null || !guest.sits()) return atTable;
+        Set<UUID> all = new LinkedHashSet<>(atTable);
+        all.add(guest.id());
+        return all;
+    }
+
     /** Lets everybody around know who sits here and what they do before a match. */
     private void tellSeats() {
         pouches.keySet().removeIf(id -> !choosing(id));
         List<Sitter> now = seats();
-        if (now.equals(sitters) && atTable.equals(told)) return;
+        Set<UUID> here = attending();
+        if (now.equals(sitters) && here.equals(told)) return;
         sitters = List.copyOf(now);
-        told = Set.copyOf(atTable);
+        told = Set.copyOf(here);
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
@@ -210,7 +253,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
-        save(tag, "attended", UUIDUtil.CODEC.listOf(), List.copyOf(atTable));
+        save(tag, "attended", UUIDUtil.CODEC.listOf(), List.copyOf(attending()));
         save(tag, "sitters", Sitter.CODEC.listOf(), sitters);
         return tag;
     }
@@ -223,14 +266,149 @@ public class DiceTableBlockEntity extends BlockEntity {
     // --- onlookers ---
 
     void tick() {
+        seeToGuest();
         if (level.getGameTime() % BEAT != 0) return;
         atTable.removeIf(id -> present(id) == null);
         if (duel != null) watchClocks();
+        bringInvited();
+        askAround();
         tellSeats();
         showMatch();
         if (shown == null) return;
         onlookers.removeIf(player -> !canSee(player));
         inviteOnlookers();
+    }
+
+    // --- somebody of this world ---
+
+    private  Solo soloOf( UUID player) {
+        return player == null || duel != null || offer != null ? null : matches.get(player);
+    }
+
+    private void dismiss() {
+        if (guest != null) guest.leave();
+        guest = null;
+        alone = 0;
+    }
+
+    /** Asks for the partner of the match at hand, begins it when they have sat down and lets them go in the end. */
+    private void seeToGuest() {
+        Solo solo = soloOf(seated);
+        Partner partner = solo == null ? null : solo.partner().orElse(null);
+        if (guest != null) {
+            boolean own = matches.get(guest.host()) != null
+                    && matches.get(guest.host()).partner().filter(p -> p.id().equals(guest.id())).isPresent();
+            alone = atTable.contains(guest.host()) ? 0 : alone + 1;
+            boolean stranger = seated != null && !seated.equals(guest.host())
+                    || solo != null && (partner == null || !partner.id().equals(guest.id()));
+            if (duel != null || offer != null || stranger || alone > (own ? 20 * TableMatch.RETURN_SECONDS : 40)) {
+                dismiss();
+                tellSeats();
+            } else {
+                boolean sat = guest.sits();
+                if (!guest.tick()) {
+                    guest = null;
+                    askAgain = level.getGameTime() + 200;
+                    if (partner != null && solo.match().move() == 0) callOff(partner);
+                    tellSeats();
+                } else if (guest.sits() != sat) tellSeats();
+            }
+        }
+        if (partner == null || !atTable.contains(seated)) return;
+        if (guest == null) {
+            if (level.getGameTime() >= askAgain) ask(partner);
+        } else if (guest.sits() && solo.match().move() == 0) {
+            List<TurnStep> steps = solo.match().begin();
+            setChanged();
+            if (present(seated) instanceof ServerPlayer player) sendSteps(player, solo.match(), steps);
+            tellOnlookers(steps(solo.match(), steps));
+        }
+    }
+
+    private boolean ask(Partner partner) {
+        if (guest != null && guest.id().equals(partner.id())) return true;
+        if (!(((ServerLevel) level).getEntity(partner.id()) instanceof Mob mob)
+                || Neighbour.around((ServerLevel) level, worldPosition).stream().noneMatch(m -> m == mob)) {
+            askAgain = level.getGameTime() + BEAT;
+            return false;
+        }
+        dismiss();
+        guest = new Guest(mob, seated, worldPosition, opposite(seatedFacing));
+        return true;
+    }
+
+    /** The match has not begun and its partner cannot come. */
+    private void callOff(Partner partner) {
+        UUID id = seated;
+        matches.remove(id);
+        setChanged();
+        if (!(present(id) instanceof ServerPlayer player)) return;
+        player.displayClientMessage(Component.translatable("farkle.guest.no_way", partner.name()), true);
+        send(player, false);
+        showMatch();
+    }
+
+    /** Whether the one the player plays with is here to play. Against the bot that is always so. */
+    private boolean partnerSits(Solo solo) {
+        return solo.partner().isEmpty() || guest != null && guest.sits() && guest.id().equals(solo.partner().get().id());
+    }
+
+    /** Players at a menu see whom they could ask. */
+    private void askAround() {
+        neighbours.keySet().removeIf(id -> !choosing(id));
+        if (duel != null || offer != null) return;
+        for (UUID id : menus.keySet()) {
+            if (id.equals(seated) && present(id) instanceof ServerPlayer player) tellNeighbours(player, Optional.empty());
+        }
+    }
+
+    private void tellNeighbours(ServerPlayer player, Optional<UUID> chosen) {
+        List<Neighbour> now = Neighbour.around((ServerLevel) level, worldPosition).stream().map(Neighbour::of).toList();
+        List<Neighbour> before = neighbours.put(player.getUUID(), now);
+        if (chosen.isPresent() || !now.equals(before == null ? List.of() : before)) {
+            TableNet.toPlayer.accept(player, new TableNet.Around(worldPosition, now, chosen));
+        }
+    }
+
+    /**
+     * Somebody nearby has offered the player a match. The menu opens in a moment, when whatever screen they talked in is
+     * closed for sure.
+     */
+    public void invite(ServerPlayer player, Mob from) {
+        player.closeContainer();
+        invitation = new Invitation(player.getUUID(), from.getUUID(), level.getGameTime() + 4);
+    }
+
+    private void bringInvited() {
+        if (invitation == null || level.getGameTime() < invitation.due()) return;
+        ServerPlayer player = present(invitation.player());
+        UUID from = invitation.from();
+        invitation = null;
+        if (player == null) return;
+        dropStaleOffer();
+        if (takenBy(player) == null && duel == null && offer == null) tellNeighbours(player, Optional.of(from));
+        open(player);
+    }
+
+    /** The nearest table both of them are at, or null. */
+    public static  DiceTableBlockEntity shared(ServerPlayer player, Mob mob) {
+        DiceTableBlockEntity best = null;
+        ChunkPos at = mob.chunkPosition();
+        for (int x = at.x - 1; x <= at.x + 1; x++) for (int z = at.z - 1; z <= at.z + 1; z++) {
+            if (!player.serverLevel().hasChunk(x, z)) continue;
+            for (BlockEntity entity : player.serverLevel().getChunk(x, z).getBlockEntities().values()) {
+                if (!(entity instanceof DiceTableBlockEntity table) || !table.near(player)
+                        || Neighbour.around(player.serverLevel(), table.worldPosition).stream().noneMatch(m -> m == mob)) continue;
+                if (best == null || table.worldPosition.distSqr(mob.blockPosition()) < best.worldPosition.distSqr(mob.blockPosition())) best = table;
+            }
+        }
+        return best;
+    }
+
+
+    public void setRemoved() {
+        super.setRemoved();
+        dismiss();
     }
 
     // --- time ---
@@ -298,14 +476,16 @@ public class DiceTableBlockEntity extends BlockEntity {
     private TableNet.Watch watch() {
         if (shown == null) return new TableNet.Watch(worldPosition, Optional.empty());
         UUID host = duel != null ? duel.seats().get(0).player() : seated;
-        Optional<UUID> guest = duel != null ? Optional.of(duel.seats().get(1).player()) : Optional.empty();
+        Optional<UUID> other = duel != null ? Optional.of(duel.seats().get(1).player())
+                : Optional.ofNullable(matches.get(seated)).flatMap(Solo::partner).map(Partner::id);
         int facing = duel != null ? duel.seats().get(0).facing() : seatedFacing;
-        return new TableNet.Watch(worldPosition, Optional.of(new TableNet.Shown(shown.state(), host, guest, facing)));
+        return new TableNet.Watch(worldPosition, Optional.of(new TableNet.Shown(shown.state(), host, other, facing)));
     }
 
     /** Follows who plays here now: a match left waiting disappears from sight until its player returns. */
     private void showMatch() {
-        TableMatch now = duel != null ? duel.match() : present(seated) == null ? null : matches.get(seated);
+        Solo solo = present(seated) == null ? null : matches.get(seated);
+        TableMatch now = duel != null ? duel.match() : solo == null ? null : solo.match();
         if (now == shown) return;
         shown = now;
         if (now == null) tellOnlookers(watch());
@@ -376,7 +556,12 @@ public class DiceTableBlockEntity extends BlockEntity {
             rival = new Rival(host ? Rival.Phase.WAITING : Rival.Phase.INVITED, offer.host().name(),
                     Optional.empty(), offer.settings().target(), host ? facing : opposite(facing));
         } else if (matches.containsKey(id)) {
-            match = matches.get(id).state();
+            Solo solo = matches.get(id);
+            match = solo.match().state();
+            if (solo.partner().isPresent()) {
+                Partner partner = solo.partner().get();
+                rival = new Rival(Rival.Phase.PLAYING, partner.name(), Optional.of(partner.id()), 0, seatedFacing);
+            }
         }
         return new TableNet.State(worldPosition, open, Optional.ofNullable(match), Optional.ofNullable(rival));
     }
@@ -411,7 +596,11 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (request.kind() == TableNet.Request.Kind.LEAVE) {
             menus.remove(id);
             atTable.remove(id);
-            if (id.equals(seated)) seated = null;
+            if (id.equals(seated)) {
+                seated = null;
+                Solo solo = matches.get(id);
+                if (solo != null && solo.match().move() == 0) matches.remove(id); // nobody has come to it yet
+            }
             if (offer != null && offer.host().player().equals(id)) offer = null;
             updateMenus();
             tellSeats();
@@ -447,7 +636,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** The match this player is in at the moment, or null. */
     private @Nullable TableMatch playing(UUID id) {
         if (duel != null) return duel.seat(id) >= 0 ? duel.match() : null;
-        return offer == null && id.equals(seated) ? matches.get(id) : null;
+        return offer == null && id.equals(seated) && matches.containsKey(id) ? matches.get(id).match() : null;
     }
 
     private void pick(ServerPlayer player, TableNet.Request request) {
@@ -499,8 +688,9 @@ public class DiceTableBlockEntity extends BlockEntity {
             return false; // answered with the state of waiting
         }
         if (matches.size() >= MAX_WAITING) matches.remove(matches.keySet().iterator().next());
+        if (request.neighbour().isPresent()) return startWith(player, request);
         TableMatch match = new TableMatch(request.settings(), request.kit(), RANDOM);
-        matches.put(id, match);
+        matches.put(id, new Solo(match, Optional.empty()));
         menus.remove(id);
         showMatch();
         List<TurnStep> steps = match.begin();
@@ -510,8 +700,24 @@ public class DiceTableBlockEntity extends BlockEntity {
         return true;
     }
 
+    /** The match exists from now on, but its first throw waits until the one who has been asked sits at the table. */
+    private boolean startWith(ServerPlayer player, TableNet.Request request) {
+        UUID asked = request.neighbour().get();
+        Neighbour other = ((ServerLevel) level).getEntity(asked) instanceof Mob mob ? Neighbour.of(mob) : null;
+        Partner partner = new Partner(asked, other == null ? "?" : other.name());
+        if (other == null || !ask(partner)) {
+            player.displayClientMessage(Component.translatable("farkle.guest.busy", partner.name()), true);
+            return false;
+        }
+        MatchSettings settings = new MatchSettings(request.settings().target(), other.difficulty(), other.style());
+        matches.put(player.getUUID(), new Solo(TableMatch.guest(settings, request.kit(), RANDOM), Optional.of(partner)));
+        setChanged();
+        return false; // answered with the state of the match
+    }
+
     private boolean play(ServerPlayer player, TableNet.Request request) {
         UUID id = player.getUUID();
+        if (duel == null && matches.containsKey(id) && !partnerSits(matches.get(id))) return false;
         boolean bank = request.kind() == TableNet.Request.Kind.BANK;
         TableMatch match = playing(id);
         if (match == null) return false;
@@ -571,6 +777,7 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     /** The table is taken away or destroyed, and with it whatever is played here. */
     void broken() {
+        dismiss();
         Set<UUID> players = new LinkedHashSet<>();
         if (duel != null) duel.seats().forEach(seat -> players.add(seat.player()));
         for (UUID id : atTable) if (matches.containsKey(id)) players.add(id);
@@ -601,7 +808,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         if (!matches.isEmpty()) {
             save(tag, "matches", Saved.CODEC, matches.entrySet().stream()
-                    .map(e -> new Saved(e.getKey(), e.getValue().state())).toList());
+                    .map(e -> new Saved(e.getKey(), e.getValue().match().state(), e.getValue().partner())).toList());
         }
         if (duel != null) save(tag, "duel", Duel.CODEC, duel);
     }
@@ -624,7 +831,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         load(tag, "sitters", Sitter.CODEC.listOf()).ifPresent(seats -> sitters = List.copyOf(seats));
         matches.clear();
         load(tag, "matches", Saved.CODEC)
-                .ifPresent(list -> list.forEach(s -> matches.put(s.player(), new TableMatch(s.match(), RANDOM))));
+                .ifPresent(list -> list.forEach(s -> matches.put(s.player(), new Solo(new TableMatch(s.match(), RANDOM), s.partner()))));
         duel = load(tag, "duel", Duel.CODEC).orElse(null);
     }
 }

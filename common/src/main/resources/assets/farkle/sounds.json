@@ -63,14 +63,6 @@
       "farkle:table/clack4"
     ]
   },
-  "table.roll": {
-    "sounds": [
-      "farkle:table/roll1",
-      "farkle:table/roll2",
-      "farkle:table/roll3",
-      "farkle:table/roll4"
-    ]
-  },
   "table.slide": {
     "sounds": [
       "farkle:table/slide1",

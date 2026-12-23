@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -27,7 +28,24 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
 
     private static final ResourceLocation DIE_TEXTURE = FarkleMod.id("textures/entity/carved_die.png");
     private static final ResourceLocation CUP_TEXTURE = FarkleMod.id("textures/entity/leather_beaker.png");
+    private static final ResourceLocation GHOST_CUP = FarkleMod.id("textures/entity/ghost_cup.png"), GHOST_DIE = FarkleMod.id("textures/entity/ghost_die.png");
+    private static final ResourceLocation POUCH = FarkleMod.id("textures/entity/pouch_leather.png");
+    private static final Sack TIED = new Sack(0, 0), OPEN = new Sack(1, 0);
     private static final ResourceLocation SHADOW = FarkleMod.id("textures/entity/contact.png");
+
+    /**
+     * Whose cup and dice these are. Those of the stranger have their own colours, and come and go with their owner.
+     *
+     * @param shown how much of them is here, 0..1
+     */
+    record Make(boolean ghostly, float shown) {
+        static final Make SOLID = new Make(false, 1);
+
+        private void draw(TableMeshes mesh, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light) {
+            var type = shown < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutout(texture);
+            mesh.draw(pose.last(), buffers.getBuffer(type), light, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color(Math.round(255 * shown), 0xFFFFFF));
+        }
+    }
 
     public DiceTableRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -56,10 +74,15 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         long now = session.frameTime();
         if (session.configuring) {
             session.renderChoice(toClip, pose, buffers, topLight);
+            session.stranger.renderAlone(now, pose, buffers, topLight); // on their way in or out
             return;
         }
         // The match begins on the board only once the pouches are off it.
-        if (setup != null && setup.busy(now) && session.game.phase == dev.farkle.game.FarkleGame.Phase.START) return;
+        if (setup != null && setup.busy(now) && session.game.phase == dev.farkle.game.FarkleGame.Phase.START) {
+            session.stranger.renderAlone(now, pose, buffers, topLight);
+            return;
+        }
+        Make make = session.make(false);
         for (int i = 0; i < 6; i++) {
             FarkleSession.Die die = session.dice[i];
             if (!session.isVisible(i, now)) {
@@ -68,7 +91,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             }
             Vec3 p = session.position(i, now);
             pose.pushPose();
-            if (!session.inCup(i, now)) shadow(pose, buffers, p, FarkleSession.DIE, topLight, session.surface());
+            if (!session.inCup(i, now)) shadow(pose, buffers, p, FarkleSession.DIE, topLight, session.surface(), make);
             if (session.game.selected[i]) {
                 Vector4f rest = toClip.transform(pose.last().pose().transform(new Vector4f(
                         (float)die.rest.x, (float)die.rest.y, (float)die.rest.z, 1)));
@@ -80,19 +103,19 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             project(toClip, pose, die);
             pose.mulPose(session.rotation(i, now));
             pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-            die(session.visibleKind(i), pose, buffers, topLight);
+            die(session.visibleKind(i), make, pose, buffers, topLight);
             pose.popPose();
         }
         float fade = session.fade(now);
         if (fade > 0) for (var ghost : session.ghosts) {
             float size = FarkleSession.DIE * fade;
             Vec3 p = ghost.at().subtract(0, (FarkleSession.DIE - size) / 2, 0);
-            shadow(pose, buffers, p, size, topLight, session.surface());
+            shadow(pose, buffers, p, size, topLight, session.surface(), ghost.make());
             pose.pushPose();
             pose.translate(p.x, p.y, p.z);
             pose.mulPose(ghost.turn());
             pose.scale(size, size, size);
-            die(ghost.kind(), pose, buffers, topLight);
+            die(ghost.kind(), ghost.make(), pose, buffers, topLight);
             pose.popPose();
         }
         Matrix4f cup = session.cup(now);
@@ -103,29 +126,32 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         if (cup != null || left != null || right != null) {
             renderHands(session, cup, left, right, pose, buffers, topLight);
         }
+        // Last, because everything else can be seen through them.
+        session.stranger.render(now, pose, buffers, topLight);
     }
 
     private static void parked(FarkleSession session, boolean opposite, PoseStack pose, MultiBufferSource buffers, int light) {
         Vector3f center = new Vector3f(CupThrow.REST);
         if (opposite) center.mul(-1,1,-1);
         Vec3 at = session.fromTable(center);
-        shadow(pose,buffers,at,CupThrow.CUP_W * session.cups(session.frameTime()),light,session.surface());
+        Make make = session.make(opposite);
+        shadow(pose,buffers,at,CupThrow.CUP_W * session.cupSize(),light,session.surface(),make);
         pose.pushPose();
         pose.translate(at.x,at.y,at.z);
         var facing = session.tableRotation();
         if (opposite) facing.rotateY(net.minecraft.util.Mth.PI);
         pose.mulPose(facing);
-        float size = session.cups(session.frameTime());
+        float size = session.cupSize();
         pose.translate(0, (size - 1) * CupThrow.CUP_H / 2, 0);
         pose.scale(size, size, size);
         var stored = session.parkedLoad(opposite);
-        filledCup(stored,stored == null ? 0 : stored.length,pose,buffers,light);
+        filledCup(stored,stored == null ? 0 : stored.length,make,pose,buffers,light);
         pose.popPose();
     }
 
-    private static void cupMesh(PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void cupMesh(Make make, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-        TableMeshes.CUP.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(CUP_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
+        make.draw(TableMeshes.CUP, make.ghostly ? GHOST_CUP : CUP_TEXTURE, pose, buffers, light);
     }
 
     // Cup and forearm are posed in table space (see CupThrow): origin at the middle of the table top.
@@ -133,7 +159,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
                                     PoseStack pose, MultiBufferSource buffers, int light) {
         if (cup != null) {
             Vector3f center = cup.getTranslation(new Vector3f());
-            if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light, session.surface());
+            if (center.z < 0.9f) shadow(pose, buffers, session.fromTable(center), CupThrow.CUP_W, light, session.surface(), session.make(false));
         }
         Vec3 top = session.fromTable(new Vector3f());
         pose.pushPose();
@@ -141,7 +167,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         pose.mulPose(session.tableRotation());
 
         // Another person reaches with the arms of their own body (see PlayerReach).
-        if (session.otherHands() == null) arms(left, arm, pose, buffers, light);
+        if (!session.otherHands()) arms(left, arm, pose, buffers, light);
         if (cup != null) {
             pose.pushPose();
             pose.mulPose(cup);
@@ -151,59 +177,61 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
                 pose.pushPose();
                 pose.mulPose(inside);
                 pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-                die(session.loadedKind(i), pose, buffers, light);
+                die(session.loadedKind(i), session.make(false), pose, buffers, light);
                 pose.popPose();
             }
-            cupMesh(pose,buffers,light);
+            cupMesh(session.make(false),pose,buffers,light);
             pose.popPose();
         }
         pose.popPose();
     }
 
-    static void bag(PoseStack pose, MultiBufferSource buffers, int light) {
-        bag(pose, buffers, light, OverlayTexture.NO_OVERLAY);
+    /**
+     * The pouch as a thing, in a cube of one block around the origin.
+     *
+     * @param open with its neck loose, for the hand that takes dice out of it
+     */
+    public static void bag(boolean open, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        pose.pushPose();
+        pose.translate(0, -.45, 0);
+        pose.scale(3.3f, 3.3f, 3.3f);
+        bag(open ? OPEN : TIED, pose, buffers, light, overlay);
+        pose.popPose();
     }
 
-    public static void bag(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        TableMeshes.BAG.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(
-                FarkleMod.id("textures/entity/pouch_leather.png"))), light, overlay);
-    }
-
-    /** @param pull where the ends of the cord are drawn to */
-    static void leather(Leather leather, Vector3f pull, PoseStack pose, MultiBufferSource buffers, int light) {
-        // The dice may have asked for other textures since, so every buffer is fetched right before it is filled.
-        leather.drawSkin(pose.last(), buffers.getBuffer(RenderType.entityCutout(
-                FarkleMod.id("textures/entity/pouch_leather.png"))), light);
-        leather.drawCord(pose.last(), buffers.getBuffer(RenderType.entityCutout(
-                FarkleMod.id("textures/entity/pouch_leather.png"))), light, pull);
-        leather.drawLining(pose.last(), buffers.getBuffer(RenderType.entityCutout(
-                FarkleMod.id("textures/entity/pouch_lining.png"))), light);
+    static void bag(Sack sack, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        sack.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(POUCH)), light, overlay);
     }
 
     /** A cup in table space with the first of these dice in it. */
     static void cup(PouchSpread.Side side, Matrix4f cup, FarkleSession.PackedDie[] dice, int count,
                     PoseStack pose, MultiBufferSource buffers, int light) {
+        cup(side, cup, dice, count, Make.SOLID, pose, buffers, light);
+    }
+
+    static void cup(PouchSpread.Side side, Matrix4f cup, FarkleSession.PackedDie[] dice, int count, Make make,
+                    PoseStack pose, MultiBufferSource buffers, int light) {
         Vec3 at = side.at(cup.getTranslation(new Vector3f()));
-        shadow(pose,buffers,at,CupThrow.CUP_W,light,(float)side.middle().y);
+        shadow(pose,buffers,at,CupThrow.CUP_W,light,(float)side.middle().y,make);
         pose.pushPose();
         pose.translate(side.middle().x,side.middle().y,side.middle().z);
         pose.mulPose(side.turn());
         pose.mulPose(cup);
-        filledCup(dice,count,pose,buffers,light);
+        filledCup(dice,count,make,pose,buffers,light);
         pose.popPose();
     }
 
-    private static void filledCup(FarkleSession.PackedDie[] dice, int count, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void filledCup(FarkleSession.PackedDie[] dice, int count, Make make, PoseStack pose, MultiBufferSource buffers, int light) {
         for (int i=0; i<count; i++) {
             var atRest = CupLoad.rest(i,dice.length);
             pose.pushPose();
             pose.translate(atRest.x,atRest.y,atRest.z);
             pose.mulPose(dice[i].rotation());
             pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
-            die(dice[i].kind(),pose,buffers,light);
+            die(dice[i].kind(),make,pose,buffers,light);
             pose.popPose();
         }
-        cupMesh(pose,buffers,light);
+        cupMesh(make,pose,buffers,light);
     }
 
     static void stool(PoseStack pose, MultiBufferSource buffers, int light) {
@@ -222,6 +250,14 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
 
     public static void die(dev.farkle.game.DieKind kind, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         TableMeshes.DIE.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(dieTexture(kind))), light, overlay);
+    }
+
+    private static void die(dev.farkle.game.DieKind kind, Make make, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!make.ghostly) {
+            die(kind, pose, buffers, light);
+            return;
+        }
+        make.draw(TableMeshes.DIE, GHOST_DIE, pose, buffers, light);
     }
 
     static void arms(Matrix4f left, Matrix4f arm, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -256,8 +292,12 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
     }
 
     static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light, float floor) {
+        shadow(pose, buffers, p, size, light, floor, Make.SOLID);
+    }
+
+    private static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 p, float size, int light, float floor, Make make) {
         float height = Math.max(0, (float)p.y - floor - size/2);
-        int alpha = Math.round(245 * Math.max(0, 1 - height * 2.4f));
+        int alpha = Math.round(245 * make.shown * Math.max(0, 1 - height * 2.4f));
         if (alpha == 0) return;
         float r = size * 0.96f + height * 0.12f;
         // Shadows lie in one plane: this type leaves the depth alone, so they blend instead of flickering.

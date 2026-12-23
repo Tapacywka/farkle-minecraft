@@ -1,55 +1,139 @@
 package dev.farkle.client;
 
 import dev.farkle.game.MatchSettings;
+import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.lwjgl.glfw.GLFW.*;
 
-/** Edits a draft, leaving the previous match untouched until Start. The first of the opponents is a person. */
+/**
+ * Edits a draft, leaving the previous match untouched until Start. The opponent is a person, somebody who stands near
+ * the table, if there is anyone, or the stranger with the chosen skill and style.
+ */
 final class MatchMenu {
+    private enum Opponent { PERSON, NEARBY, STRANGER }
+    /** As many names fit beside each other. */
+    private static final int NAMES = 3;
     enum Action { NONE, START, HELP, LEAVE, BACK }
-    private static final int WIDTH = 300, HEIGHT = 222, STEP = 42;
-    private static final String[] ROWS = {"goal", "difficulty", "style"};
+    private static final int WIDTH = 300, HEIGHT = 251, STEP = 38, BUTTONS = 212;
+    private static final String[] ROWS = {"goal", "opponent", "skill", "style"};
     private static final MatchSettings.Difficulty[] LEVELS = MatchSettings.Difficulty.values();
     private static final MatchSettings.Style[] STYLES = MatchSettings.Style.values();
-    private static final int[] SIZES = {MatchSettings.TARGETS.size(), LEVELS.length + 1, STYLES.length};
-    private final int[] choice;
-    private int focus;
+    private final Supplier<List<Neighbour>> around;
+    private Opponent opponent = Opponent.STRANGER;
+    private int goal, skill, style, focus;
+    /** The one who is asked, even when they are out of sight for a moment, and the first name on show. */
+    private UUID asked;
+    private int firstName;
     private float scale = 1;
     private int left, top;
 
-    MatchMenu(MatchSettings settings) {
-        choice = new int[]{MatchSettings.TARGETS.indexOf(settings.target()),
-                settings.difficulty().ordinal() + 1, settings.style().ordinal()};
+    MatchMenu(MatchSettings settings, Supplier<List<Neighbour>> around) {
+        this.around = around;
+        goal = MatchSettings.TARGETS.indexOf(settings.target());
+        skill = settings.difficulty().ordinal();
+        style = settings.style().ordinal();
     }
 
     MatchSettings settings() {
-        return new MatchSettings(MatchSettings.TARGETS.get(choice[0]), LEVELS[person() ? 1 : choice[1] - 1], STYLES[choice[2]]);
+        return new MatchSettings(MatchSettings.TARGETS.get(goal), LEVELS[skill], STYLES[style]);
     }
 
     /** The opponent will be another player, so skill and style mean nothing. */
     boolean person() {
-        return choice[1] == 0;
+        return opponent == Opponent.PERSON;
+    }
+
+    /** The one who will be asked to play, or null when the opponent is another player or the bot. */
+    Neighbour neighbour() {
+        List<Neighbour> all = around.get();
+        if (opponent != Opponent.NEARBY || all.isEmpty()) return null;
+        return all.get(place(all));
+    }
+
+    private int place(List<Neighbour> all) {
+        for (int i = 0; i < all.size(); i++) if (all.get(i).id().equals(asked)) return i;
+        return 0;
+    }
+
+    /** Somebody has offered a match: the menu opens with them. */
+    void ask(UUID neighbour) {
+        asked = neighbour;
+        opponent = Opponent.NEARBY;
+    }
+
+    private List<Opponent> opponents() {
+        return around.get().isEmpty() ? List.of(Opponent.PERSON, Opponent.STRANGER) : List.of(Opponent.values());
     }
 
     private int rows() {
-        return person() ? 2 : 3;
+        return switch (opponent) {
+            case PERSON -> 2;
+            case NEARBY -> 3;
+            case STRANGER -> 4;
+        };
+    }
+
+    private int size(int row) {
+        return row == 0 ? MatchSettings.TARGETS.size() : row == 1 ? opponents().size() : row == 3 ? STYLES.length
+                : opponent == Opponent.NEARBY ? around.get().size() : LEVELS.length;
+    }
+
+    private int chosen(int row) {
+        return row == 0 ? goal : row == 1 ? opponents().indexOf(opponent) : row == 3 ? style
+                : opponent == Opponent.NEARBY ? place(around.get()) : skill;
+    }
+
+    private void choose(int row, int i) {
+        switch (row) {
+            case 0 -> goal = i;
+            case 1 -> opponent = opponents().get(i);
+            case 2 -> {
+                if (opponent == Opponent.NEARBY) asked = around.get().get(i).id();
+                else skill = i;
+            }
+            default -> style = i;
+        }
+    }
+
+    // Whoever was chosen may have gone away since.
+    private void follow() {
+        List<Neighbour> all = around.get();
+        if (opponent == Opponent.NEARBY && all.isEmpty()) opponent = Opponent.STRANGER;
+        if (opponent != Opponent.NEARBY) return;
+        int at = place(all);
+        if (asked == null) asked = all.get(at).id();
+        firstName = Math.clamp(firstName, Math.max(0, at - NAMES + 1), at);
+        firstName = Math.clamp(firstName, 0, Math.max(0, all.size() - NAMES));
+    }
+
+    /** The first of the buttons of this row that are on show, and how many are. */
+    private int first(int row) {
+        return row == 2 && opponent == Opponent.NEARBY ? firstName : 0;
+    }
+
+    private int shown(int row) {
+        return row == 2 && opponent == Opponent.NEARBY ? Math.min(NAMES, size(row)) : size(row);
     }
 
     Action key(int key) {
+        follow();
         switch (key) {
             case GLFW_KEY_ESCAPE -> { return Action.LEAVE; }
             case GLFW_KEY_T -> { return Action.HELP; }
             case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> { return Action.START; }
             case GLFW_KEY_UP, GLFW_KEY_W -> focus = Math.floorMod(focus - 1, rows());
             case GLFW_KEY_DOWN, GLFW_KEY_S, GLFW_KEY_TAB -> focus = (focus + 1) % rows();
-            case GLFW_KEY_LEFT, GLFW_KEY_A -> choice[focus] = Math.floorMod(choice[focus] - 1, SIZES[focus]);
-            case GLFW_KEY_RIGHT, GLFW_KEY_D -> choice[focus] = (choice[focus] + 1) % SIZES[focus];
+            case GLFW_KEY_LEFT, GLFW_KEY_A -> choose(focus, Math.floorMod(chosen(focus) - 1, size(focus)));
+            case GLFW_KEY_RIGHT, GLFW_KEY_D -> choose(focus, (chosen(focus) + 1) % size(focus));
         }
         return Action.NONE;
     }
@@ -58,10 +142,16 @@ final class MatchMenu {
         return Component.translatable("farkle.setup." + key);
     }
 
-    private static Component label(int row, int i) {
+    private static Component named(Enum<?> value) {
+        return text(value.name().toLowerCase(Locale.ROOT));
+    }
+
+    private Component label(Font font, int row, int i, int width) {
         if (row == 0) return Component.literal(MatchSettings.TARGETS.get(i).toString());
-        if (row == 1 && i == 0) return text("person");
-        return text((row == 1 ? LEVELS[i - 1].name() : STYLES[i].name()).toLowerCase(Locale.ROOT));
+        if (row == 1) return named(opponents().get(i));
+        if (row == 3) return named(STYLES[i]);
+        return opponent == Opponent.STRANGER ? named(LEVELS[i])
+                : Component.literal(FarkleScreen.shortName(font, around.get().get(i).name(), width - 6));
     }
 
     private static boolean inside(double x, double y, int l, int t, int w) {
@@ -70,25 +160,26 @@ final class MatchMenu {
 
     Action click(double mouseX, double mouseY) {
         double x = (mouseX - left) / scale, y = (mouseY - top) / scale;
+        follow();
         for (int row = 0; row < rows(); row++) {
-            int step = WIDTH / SIZES[row];
-            for (int i = 0; i < SIZES[row]; i++) {
+            int step = WIDTH / shown(row);
+            for (int i = 0; i < shown(row); i++) {
                 if (inside(x, y, i * step + 2, 45 + row * STEP, step - 4)) {
                     focus = row;
-                    choice[row] = i;
+                    choose(row, first(row) + i);
                     return Action.NONE;
                 }
             }
         }
-        if (inside(x, y, 2, 183, 74)) return Action.HELP;
-        if (inside(x, y, 80, 183, 140)) return Action.START;
-        if (inside(x, y, 224, 183, 74)) return Action.LEAVE;
+        if (inside(x, y, 2, BUTTONS, 74)) return Action.HELP;
+        if (inside(x, y, 80, BUTTONS, 140)) return Action.START;
+        if (inside(x, y, 224, BUTTONS, 74)) return Action.LEAVE;
         return Action.NONE;
     }
 
     // The board both the menu and the notices are drawn on. Leaves the pose scaled for the caller to pop.
     private void frame(GuiGraphics g, Font font, int width, int height, int guiScale, int tall) {
-        int pixels = Math.max(1, (int)(guiScale * Math.min(width / 336f, height / 244f)));
+        int pixels = Math.max(1, (int)(guiScale * Math.min(width / 336f, height / (HEIGHT + 11f))));
         scale = pixels / (float)guiScale;
         left = Math.round((width - WIDTH * scale) / 2);
         top = Math.round((height - tall * scale) / 2);
@@ -150,31 +241,42 @@ final class MatchMenu {
 
     void render(GuiGraphics g, Font font, int width, int height, int guiScale, int mx, int my) {
         frame(g, font, width, height, guiScale, HEIGHT);
+        follow();
+        focus = Math.min(focus, rows() - 1);
         float x = (mx - left) / scale, y = (my - top) / scale;
+        Neighbour neighbour = neighbour();
         for (int row = 0; row < rows(); row++) {
-            int step = WIDTH / SIZES[row], ty = 45 + row * STEP;
-            g.drawString(font, text(ROWS[row]), 3, ty - 12, FarkleScreen.GOLD);
+            int step = WIDTH / shown(row), ty = 45 + row * STEP;
+            Component title = text(row == 2 && neighbour != null ? "neighbour" : ROWS[row]);
+            g.drawString(font, title, 3, ty - 12, FarkleScreen.GOLD);
             if (focus == row) {
-                int start = 10 + font.width(text(ROWS[row]));
+                int start = 10 + font.width(title);
                 g.fill(start, ty-9, WIDTH-3, ty-8, 0x558D753D);
                 g.fill(start, ty-9, start+28, ty-8, 0xFFEAC675);
             }
-            for (int i = 0; i < SIZES[row]; i++) {
-                int l = step*i + 2;
-                button(g, font, label(row, i), l, ty, step-4, choice[row] == i ? 0xFF745125 : 0,
+            for (int i = 0; i < shown(row); i++) {
+                int l = step*i + 2, option = first(row) + i;
+                button(g, font, label(font, row, option, step-4), l, ty, step-4, chosen(row) == option ? 0xFF745125 : 0,
                         inside(x, y, l, ty, step-4));
             }
         }
         if (person()) {
-            g.drawCenteredString(font, text("person_desc"), 150, 133, FarkleScreen.TEXT);
-            g.drawCenteredString(font, text("person_desc2"), 150, 145, 0xFFD4C19E);
-            g.drawCenteredString(font, Component.translatable("farkle.setup.person_desc3", dev.farkle.game.TableMatch.DECISION_SECONDS), 150, 157, 0xFFD4C19E);
-        } else g.drawCenteredString(font, text(LEVELS[choice[1] - 1].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 156, FarkleScreen.TEXT);
-        if (!person()) g.drawCenteredString(font, text(STYLES[choice[2]].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 168, 0xFFD4C19E);
-        button(g, font, text("help"), 2, 183, 74, 0, inside(x, y, 2, 183, 74));
-        button(g, font, startLabel(), 80, 183, 140, 0xFF325A3C, inside(x, y, 80, 183, 140));
-        button(g, font, text("leave"), 224, 183, 74, 0, inside(x, y, 224, 183, 74));
-        g.drawCenteredString(font, text("controls"), 150, 210, 0xFFC1B49D);
+            g.drawCenteredString(font, text("person_desc"), 150, 136, FarkleScreen.TEXT);
+            g.drawCenteredString(font, text("person_desc2"), 150, 148, 0xFFD4C19E);
+            g.drawCenteredString(font, Component.translatable("farkle.setup.person_desc3", dev.farkle.game.TableMatch.DECISION_SECONDS), 150, 160, 0xFFD4C19E);
+        } else if (neighbour != null) {
+            // Their own skill and temper, the same whenever one meets them.
+            g.drawCenteredString(font, Component.translatable("farkle.setup.character", FarkleScreen.shortName(font, neighbour.name(), 120),
+                    named(neighbour.difficulty()), named(neighbour.style())), 150, 185, FarkleScreen.TEXT);
+            g.drawCenteredString(font, text(neighbour.style().name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, 0xFFD4C19E);
+        } else {
+            g.drawCenteredString(font, text(LEVELS[skill].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 185, FarkleScreen.TEXT);
+            g.drawCenteredString(font, text(STYLES[style].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 197, 0xFFD4C19E);
+        }
+        button(g, font, text("help"), 2, BUTTONS, 74, 0, inside(x, y, 2, BUTTONS, 74));
+        button(g, font, startLabel(), 80, BUTTONS, 140, 0xFF325A3C, inside(x, y, 80, BUTTONS, 140));
+        button(g, font, text("leave"), 224, BUTTONS, 74, 0, inside(x, y, 224, BUTTONS, 74));
+        g.drawCenteredString(font, text("controls"), 150, BUTTONS + 26, 0xFFC1B49D);
         g.pose().popPose();
     }
 

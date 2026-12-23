@@ -38,7 +38,7 @@ import java.util.UUID;
 /** Matches as the server runs them: what a player may ask for, and what stays at the table. */
 public class MatchGameTest implements FabricGameTest {
     private static final List<DieKind> PLAIN = Collections.nCopies(6, DieKind.ORDINARY);
-    private static final Map<UUID, List<CustomPacketPayload>> SENT = new HashMap<>();
+    static final Map<UUID, List<CustomPacketPayload>> SENT = new HashMap<>();
     private static boolean listening;
 
     private static void listen() {
@@ -46,7 +46,7 @@ public class MatchGameTest implements FabricGameTest {
         listening = true;
         var send = TableNet.toPlayer;
         TableNet.toPlayer = (player, payload) -> {
-            SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
+            if (!(payload instanceof TableNet.Around)) SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
             send.accept(player, payload);
         };
     }
@@ -62,7 +62,7 @@ public class MatchGameTest implements FabricGameTest {
         return helper.absolutePos(TableGameTest.ORIGIN);
     }
 
-    private static ServerPlayer atTable(GameTestHelper helper) {
+    static ServerPlayer atTable(GameTestHelper helper) {
         listen();
         var player = TestPlayers.join(helper, "gambler");
         TableGameTest.floor(helper, Blocks.STONE);
@@ -71,7 +71,7 @@ public class MatchGameTest implements FabricGameTest {
         return player;
     }
 
-    private static void use(GameTestHelper helper, ServerPlayer player) {
+    static void use(GameTestHelper helper, ServerPlayer player) {
         BlockPos at = helper.absolutePos(TableGameTest.part(3));
         player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
@@ -200,7 +200,7 @@ public class MatchGameTest implements FabricGameTest {
         return state;
     }
 
-    private static void reload(GameTestHelper helper) {
+    static void reload(GameTestHelper helper) {
         var old = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
         var access = helper.getLevel().registryAccess();
         var copy = new DiceTableBlockEntity(old.getBlockPos(), old.getBlockState());
@@ -630,7 +630,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    private static <T> void travels(GameTestHelper helper, StreamCodec<ByteBuf, T> codec, T value) {
+    static <T> void travels(GameTestHelper helper, StreamCodec<ByteBuf, T> codec, T value) {
         ByteBuf buffer = Unpooled.buffer();
         codec.encode(buffer, value);
         helper.assertTrue(codec.decode(buffer).equals(value), "changed on the way: " + value);

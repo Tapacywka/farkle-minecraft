@@ -7,7 +7,9 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerModel.class)
 abstract class PlayerModelMixin extends HumanoidModel<LivingEntity> {
+    @Shadow @Final private boolean slim;
     @Unique private PlayerReach.Stance farkle$seat;
 
     protected PlayerModelMixin(ModelPart root) { super(root); }
@@ -33,7 +36,7 @@ abstract class PlayerModelMixin extends HumanoidModel<LivingEntity> {
 
     @Inject(method = SETUP, at = @At("TAIL"))
     private void farkle$sit(LivingEntity player, float swing, float swingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
-        if (farkle$seat != null) PlayerReach.pose(this, farkle$seat);
+        if (farkle$seat != null) PlayerReach.pose(this, slim, farkle$seat);
     }
 
     @Override

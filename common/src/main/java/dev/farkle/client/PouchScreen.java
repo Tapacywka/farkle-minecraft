@@ -125,7 +125,7 @@ public final class PouchScreen extends Screen {
         p.translate(center.x,center.y,center.z);
         p.mulPose(tilt);
         p.scale(.46f,.374f,.449f);
-        DiceTableRenderer.bag(p,buffers,light);
+        DiceTableRenderer.bag(true,p,buffers,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         p.popPose();
         if (!dice.isEmpty() && !clock.emptyHanded(now)) {
             p.pushPose();

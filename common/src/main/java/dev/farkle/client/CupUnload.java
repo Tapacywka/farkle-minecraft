@@ -34,7 +34,7 @@ final class CupUnload implements Handwork {
         start = now;
         audio.pickup(at(TAKE), side.at(CupThrow.REST));
         for (int i = 0; i < dice.length; i++) audio.placed(at(landing(i)), side.at(palm(landing(i))), dice.length);
-        audio.drawstring(at(CAUGHT + 430), side.at(CATCH));
+        audio.pouch(at(CAUGHT + 430), side.at(CATCH), .19f);
         audio.putAway(at(DOWN), side.at(CupThrow.REST));
     }
 

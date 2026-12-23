@@ -120,7 +120,8 @@ final class PouchSelection {
             turnedAt = now;
             tell(Handle.Act.TURN, -1);
         }
-        return spread.done(now);
+        // The dice stay where they are until the one across the table is there to see them thrown.
+        return spread.done(now) && (pouch().end() != Pouch.End.THROW || session.stranger.settled(now));
     }
 
     void hud(GuiGraphics g, Font font, int w, int h, int x, int y, boolean shift, long now) {
@@ -148,15 +149,18 @@ final class PouchSelection {
 
     void render(long now, Matrix4f clip, PoseStack pose, MultiBufferSource buffers, int light) {
         spread.render(now, clip, hits, pose, buffers, light);
-        // The hands come into the picture as the viewer bends over the table, and leave it with them.
-        float away = spread.gathering(now) != null ? 0 : .94f * (1 - PickingHands.smooth((session.leanAmount(now) - .28f) / .72f));
+        // The hands come into the picture as the viewer bends over the table. While they put the pouch away they stay in
+        // it, although the viewer looks up already.
+        float away = spread.gathering(now) != null ? 0 : .94f * (spread.closing() ? spread.leaving(now)
+                : 1 - PickingHands.smooth((session.leanAmount(now) - .28f) / .72f));
         if (away >= .94f) return;
         var side = session.ownSide();
         pose.pushPose();
         pose.translate(side.middle().x, side.middle().y, side.middle().z);
         pose.mulPose(side.turn());
         pose.translate(0, 0, away);
-        DiceTableRenderer.arms(spread.arm(true, now), spread.arm(false, now), pose, buffers, light);
+        float up = spread.closing() ? 1 - session.leanAmount(now) : 0;
+        DiceTableRenderer.arms(spread.arm(true, now, up), spread.arm(false, now, up), pose, buffers, light);
         pose.popPose();
     }
 }

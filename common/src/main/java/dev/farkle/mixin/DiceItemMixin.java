@@ -23,7 +23,7 @@ abstract class DiceItemMixin {
         // Vanilla has applied the item's display transform relative to the unit cube.
         pose.pushPose();
         pose.translate(.5, .5, .5);
-        if (kind == null) DiceTableRenderer.bag(pose, buffers, light, overlay);
+        if (kind == null) DiceTableRenderer.bag(false, pose, buffers, light, overlay);
         else DiceTableRenderer.die(kind, pose, buffers, light, overlay);
         pose.popPose();
         ci.cancel();

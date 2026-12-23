@@ -248,7 +248,7 @@ class CupThrowTest {
             boolean stowing = n % 2 == 0;
             var sources = new Vector3f[6];
             var yaw = new float[6];
-            var thrown = new DiceMotion(new java.util.Random(n), stowing ? 63 : 1 + rng.nextInt(63), true, java.util.List.of());
+            var thrown = new DiceMotion(new java.util.Random(n), stowing ? 63 : 1 + rng.nextInt(63), java.util.List.of());
             for (int i = 0; i < 6; i++) {
                 if (thrown.tracks[i] != null) sources[i] = thrown.tracks[i].position(thrown.duration).add(0, FarkleSession.DIE / 2, 0);
                 if (n == 0) sources[i] = PouchMotion.row(i);

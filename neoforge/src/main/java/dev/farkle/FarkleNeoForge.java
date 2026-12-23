@@ -1,6 +1,7 @@
 package dev.farkle;
 
 import dev.farkle.client.FarkleClient;
+import dev.farkle.compat.EasyNpc;
 import dev.farkle.table.TableNet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,10 +25,11 @@ public class FarkleNeoForge {
         TableNet.toPlayer = PacketDistributor::sendToPlayer;
         TableNet.toServer = PacketDistributor::sendToServer;
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::addDice);
+        EasyNpc.register();
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
                 .playToServer(TableNet.Request.TYPE, TableNet.Request.CODEC,
                         (request, context) -> TableNet.receive((ServerPlayer) context.player(), request))
                 .playToServer(TableNet.Handle.TYPE, TableNet.Handle.CODEC,
@@ -37,6 +39,7 @@ public class FarkleNeoForge {
                 .playToClient(TableNet.Look.TYPE, TableNet.Look.CODEC, (look, context) -> FarkleClient.receive(look))
                 .playToClient(TableNet.State.TYPE, TableNet.State.CODEC, (state, context) -> FarkleClient.receive(state))
                 .playToClient(TableNet.Steps.TYPE, TableNet.Steps.CODEC, (steps, context) -> FarkleClient.receive(steps))
+                .playToClient(TableNet.Around.TYPE, TableNet.Around.CODEC, (around, context) -> FarkleClient.receive(around))
                 .playToClient(TableNet.Pick.TYPE, TableNet.Pick.CODEC, (pick, context) -> FarkleClient.receive(pick))
                 .playToClient(TableNet.Watch.TYPE, TableNet.Watch.CODEC, (watch, context) -> FarkleClient.receive(watch));
     }

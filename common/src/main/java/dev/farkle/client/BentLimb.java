@@ -6,7 +6,11 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** One continuous vanilla limb strip. The two halves share all four joint vertices. */
-record BentLimb(int u, int v, int width, float extra, int height) {
+record BentLimb(int u, int v, int width, float extra, int height, int across) {
+    BentLimb(int u, int v, int width, float extra, int height) {
+        this(u, v, width, extra, height, 64);
+    }
+
     // Coordinates in model space, after converting the player's table-space axes.
     record Bend(Vector3f start, Vector3f joint, Vector3f end,
                 Quaternionf upper, Quaternionf middle, Quaternionf lower) {
@@ -33,7 +37,7 @@ record BentLimb(int u, int v, int width, float extra, int height) {
         Vector3f[] top = ring(bend.start,bend.upper,-(1+extra)/16,mirror);
         Vector3f[] mid = ring(bend.joint,bend.middle,0,mirror);
         Vector3f[] bottom = ring(bend.end,bend.lower,(1+extra)/16,mirror);
-        var mesh = new Surface(pose,out,light,overlay,color,mirror,height);
+        var mesh = new Surface(pose,out,light,overlay,color,mirror,height,across);
         mesh.quad(top[2],top[1],top[0],top[3],u+4,v,u+4+width,v+4);
         mesh.quad(bottom[3],bottom[0],bottom[1],bottom[2],u+4+width,v+4,u+4+2*width,v);
         // West, north, east, south in the order of the unfolded Minecraft texture.
@@ -48,7 +52,7 @@ record BentLimb(int u, int v, int width, float extra, int height) {
     }
 
     private record Surface(PoseStack.Pose pose, VertexConsumer out, int light, int overlay,
-                           int color, boolean mirror, int height) {
+                           int color, boolean mirror, int height, int across) {
         void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, int u, int v, int right, int bottom) {
             Vector3f n = new Vector3f(c).sub(a).cross(new Vector3f(d).sub(b)).normalize();
             if (mirror) {
@@ -60,7 +64,7 @@ record BentLimb(int u, int v, int width, float extra, int height) {
         }
 
         void point(Vector3f p, int x, int y, Vector3f normal) {
-            out.addVertex(pose,p).setColor(color).setUv(x/64f,y/(float)height)
+            out.addVertex(pose,p).setColor(color).setUv(x/(float)across,y/(float)height)
                     .setOverlay(overlay).setLight(light).setNormal(pose,normal.x,normal.y,normal.z);
         }
     }

@@ -73,7 +73,7 @@ This mod puts a real table into Minecraft. The dice lie on the wood, not in an i
   <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa turns her cup over, and the dice tumble out, knock against each other and come to rest" width="85%">
 </p>
 
-- Play **against the bot** or **another player**, to 1,000, 2,000, 4,000 or 10,000 points.
+- Play against **a ghost in a hood**, **another player** or **somebody who lives nearby**, to 1,000, 2,000, 4,000 or 10,000 points.
 - Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch. They also see you look through a pouch in your hands.
 - Six special dice hidden in the chests of the world, and a pouch to keep them in.
 - A large table for the tavern and a board you can take with you.
@@ -152,9 +152,15 @@ Choose a person as your opponent and the table will wait. The second player righ
 
 Stools appear beneath the players. Each reaches for their own dice, takes them by hand, shakes their own cup. Passers-by see and hear the very same match: the same dice, the same throws, at the same moment.
 
-### The bot
+### The stranger
 
-The bot takes its seat without a body: the cup rises, and the dice lay themselves out in a row. It can count, though.
+If there is nobody to play with, choose **Stranger** and lay out your pouch. While the dice you leave behind go back into it, smoke gathers across the table, and something takes shape in it, slowly, together with the cup in front of it.
+
+It needs no stool. Its shroud ends in rags that never touch the floor, and cold mist creeps underneath. There is no face in the hood, only the dark and two lights that wander over your dice. The room shows through it, and the dice show through its hands.
+
+It brings a cup and dice of its own, made like yours but cold and blue. Where a one should be, a skull looks up at you. It counts as a one all the same. When the match is over and you get up, it leaves the way it came. If the table stands against a wall, it leans out of the wall.
+
+This is the bot, and it can count.
 
 | Skill | How it plays |
 |---|---|
@@ -162,13 +168,30 @@ The bot takes its seat without a body: the cup rises, and the dice lay themselve
 | Regular | Remembers how many dice are left |
 | Expert | Weighs combinations and their odds |
 
-It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the bot's dice are ordinary and honest.
+It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the stranger's dice may be ghostly, but they are honest.
+
+### The locals
+
+Some evenings the stool across from you is taken by somebody who lives here. When people of **[Easy NPC](https://modrinth.com/mod/easy-npc)** or villagers of **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)** stand within ten blocks of the table, the menu offers you **Nearby**. Choose a name, and they leave whatever they were doing, walk up, sit down and reach for a cup of their own.
+
+Each of them plays in their own way, today and a year from now. The menu tells you beforehand whom you are about to face: a cautious novice or a bold expert. Strike one of them in the middle of a match and they will jump up, but the dice stay where they are until they come back. Get up yourself, and they will wait for a minute. The mod works without either of the two.
+
+<details>
+<summary><b>For those who build taverns</b></summary>
+
+<br>
+
+- **An invitation in a dialog.** In Easy NPC, give a dialog button a *Custom Action* and write `farkle:play`. It opens the nearest table with this NPC as the opponent.
+- **A character of your choice.** Scoreboard tags set the skill (`farkle.easy`, `farkle.normal`, `farkle.hard`) and the temper (`farkle.cautious`, `farkle.balanced`, `farkle.bold`): `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Somebody with `farkle.none` is never asked.
+- **Who can play.** The entity type tag `farkle:dice_players` lists them, and a data pack can add others whose body is that of a player.
+
+</details>
 
 ### If a match is cut short
 
 The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup.
 
-Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The bot is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
+Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The stranger is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -189,7 +212,7 @@ Between two people nobody waits forever. Each decision has **20 seconds**; when 
   </tr>
 </table>
 
-Before a match your character takes the pouch from the belt, sets it on the table, loosens the cord with both hands and spreads the leather flat. Click a die and it takes its place among your six. Once you have chosen, the pouch is tied and goes back to the belt. A match never uses up your collection, and ordinary dice fill any empty places.
+It is sewn from the same leather as your cup. Before a match your character takes it from the belt, sets it on the table and pulls its neck open with both hands. Then the left hand tips it over, the dice pour out onto the board, two short shakes bring out the last of them, and the empty pouch stays lying beside them. Click a die and it takes its place among your six. Once you have chosen, the palm sweeps the rest back in, the cord is drawn tight, and the pouch goes back to the belt. A match never uses up your collection, and ordinary dice fill any empty places.
 
 **Making a pouch.** Three pieces of leather and two pieces of string. The recipe appears in the book once you have found leather.
 
@@ -482,7 +505,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
   <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают" width="85%">
 </p>
 
-- Партия **с ботом** или **с другим игроком**, до 1000, 2000, 4000 или 10 000 очков.
+- Партия **с призраком в капюшоне**, **с другим игроком** или **с тем, кто живёт поблизости**, до 1000, 2000, 4000 или 10 000 очков.
 - Всё, что вы делаете за столом, видно и слышно остальным: бросок, выбор костей, раскрытый мешочек. Видно и то, как вы перебираете кости в мешочке, который держите в руках.
 - Шесть особых костей, которые прячутся в сундуках мира, и мешочек, чтобы их хранить.
 - Большой стол для таверны и доска, которую можно взять с собой.
@@ -561,9 +584,15 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 Под игроками появляются табуреты. Каждый тянется к своим костям, берёт их рукой, трясёт свой стаканчик. Прохожие видят и слышат ту же партию: те же кости, те же броски, в то же время.
 
-### Бот
+### Незнакомец
 
-Бот садится за стол без тела: стаканчик поднимается, кости сами ложатся в ряд. Считать он при этом умеет.
+Если играть не с кем, выберите «Незнакомца» и выложите мешочек. Пока лишние кости возвращаются в него, по ту сторону стола сгущается дым, и в дыму кто-то медленно проступает вместе со стаканом перед собой.
+
+Табурет ему не нужен. Саван внизу расходится лохмотьями и до пола не достаёт, а под ним стелется холодный туман. Лица под капюшоном нет: там темнота и два огонька, которые блуждают по вашим костям. Сквозь него видно комнату, сквозь ладони — кубики.
+
+Стакан и кости у него свои: такие же, как у вас, только холодные и синие. А там, где должна быть единица, на вас смотрит череп. Считается он всё равно за единицу. Кончится партия, вы встанете, и он уйдёт так же, как пришёл. Если стол стоит вплотную к стене, он высунется прямо из неё.
+
+Это бот, и считать он умеет.
 
 | Мастерство | Как играет |
 |---|---|
@@ -571,13 +600,30 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 | Бывалый | Помнит, сколько костей осталось |
 | Мастер | Сравнивает комбинации и шансы на успех |
 
-Характер у него тоже есть: **осторожный** бережёт набранное, **уравновешенный** соизмеряет риск и выигрыш, **азартный** идёт до последнего. Ни мастерство, ни характер не меняют вероятности: кости у бота обычные и честные.
+Характер у него тоже есть: **осторожный** бережёт набранное, **уравновешенный** соизмеряет риск и выигрыш, **азартный** идёт до последнего. Ни мастерство, ни характер не меняют вероятности: кости у незнакомца хоть и призрачные, но честные.
+
+### Местные
+
+Бывает, что табурет напротив занимает тот, кто здесь живёт. Если рядом со столом, не дальше десяти блоков, есть люди из **[Easy NPC](https://modrinth.com/mod/easy-npc)** или жители **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)**, в меню появляется «Кто рядом». Выберите имя — и человек бросит свои дела, подойдёт, сядет и возьмётся за собственный стаканчик.
+
+Каждый из них играет по-своему, и сегодня, и через год. Меню заранее скажет, кто перед вами: осторожный новичок или азартный мастер. Ударьте такого соперника посреди партии — он вскочит, но кости останутся лежать, пока он не вернётся. Встанете сами — он подождёт минуту. Без этих двух модов всё тоже работает.
+
+<details>
+<summary><b>Тем, кто строит таверны</b></summary>
+
+<br>
+
+- **Приглашение в разговоре.** В Easy NPC назначьте кнопке диалога действие *Custom Action* и впишите `farkle:play`. Откроется ближайший стол, а соперником станет этот NPC.
+- **Характер по выбору.** Метки задают мастерство (`farkle.easy`, `farkle.normal`, `farkle.hard`) и нрав (`farkle.cautious`, `farkle.balanced`, `farkle.bold`): `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Того, у кого есть метка `farkle.none`, играть не позовут.
+- **Кто умеет играть.** Их перечисляет тег существ `farkle:dice_players`. Набор данных может добавить и других, если тело у них как у игрока.
+
+</details>
 
 ### Если партия прервалась
 
 Партию ведёт сервер, и она хранится вместе со столом. Вышли из игры посреди хода — вернитесь к столу и нажмите ПКМ: всё лежит так, как вы оставили. Если ушёл соперник, его кости подождут в стаканчике.
 
-Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Бот никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
+Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Незнакомец никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -598,7 +644,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
   </tr>
 </table>
 
-Перед партией персонаж снимает мешочек с пояса, ставит на стол, двумя руками распускает шнурок и расправляет кожу. Нажмите на кость, и она займёт место в вашей шестёрке. Когда выбор сделан, мешочек завязывается и возвращается на пояс. Партия коллекцию не расходует, а свободные места занимают обычные кости.
+Он сшит из той же кожи, что и ваш стаканчик. Перед партией персонаж снимает мешочек с пояса, ставит на стол и двумя руками растягивает горловину. Потом левая рука наклоняет его, кости высыпаются на доску, два коротких встряхивания — и пустой мешочек ложится рядом. Нажмите на кость, и она займёт место в вашей шестёрке. Когда выбор сделан, ладонь сгребает остальные обратно, шнурок затягивается, и мешочек возвращается на пояс. Партия коллекцию не расходует, а свободные места занимают обычные кости.
 
 **Как сшить.** Три куска кожи и две нити; рецепт появится в книге, когда вы добудете кожу.
 

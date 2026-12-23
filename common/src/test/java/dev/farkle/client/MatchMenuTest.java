@@ -1,7 +1,12 @@
 package dev.farkle.client;
 
 import dev.farkle.game.MatchSettings;
+import dev.farkle.table.Neighbour;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import static dev.farkle.client.MatchMenu.Action.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,10 +14,11 @@ import static org.lwjgl.glfw.GLFW.*;
 
 class MatchMenuTest {
     @Test void arrowsAndWasdChangeOnlyTheDraft() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
         assertEquals(4000, menu.settings().target());
         menu.key(GLFW_KEY_LEFT);
         menu.key(GLFW_KEY_A);
+        menu.key(GLFW_KEY_DOWN);
         menu.key(GLFW_KEY_DOWN);
         menu.key(GLFW_KEY_D);
         menu.key(GLFW_KEY_S);
@@ -25,28 +31,69 @@ class MatchMenuTest {
     }
 
     @Test void aPersonHasNeitherSkillNorStyle() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT);
-        assertFalse(menu.person());
-        menu.click(38, 96);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
+        assertFalse(menu.person(), "the stranger always has time");
+        menu.click(38, 92);
         assertTrue(menu.person());
-        menu.click(38, 133); // the row of styles is gone
+        menu.click(38, 130); // the rows below are gone
+        menu.click(38, 168);
         menu.key(GLFW_KEY_DOWN);
         menu.key(GLFW_KEY_RIGHT);
         assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED), menu.settings());
-        menu.click(112, 96);
+        menu.click(200, 92);
         assertFalse(menu.person());
+        menu.click(38, 130);
         assertEquals(MatchSettings.Difficulty.EASY, menu.settings().difficulty());
     }
 
+    private static Neighbour neighbour(int id) {
+        return new Neighbour(new UUID(0, id), "N" + id, MatchSettings.Difficulty.EASY, MatchSettings.Style.BOLD);
+    }
+
+    @Test void whoeverStandsNearbyCanBeAsked() {
+        var around = new ArrayList<Neighbour>();
+        var menu = new MatchMenu(MatchSettings.DEFAULT, () -> around);
+        menu.key(GLFW_KEY_DOWN);
+        menu.key(GLFW_KEY_LEFT);
+        assertTrue(menu.person(), "nobody is there between the stranger and a person");
+        for (int i = 0; i < 5; i++) around.add(neighbour(i));
+        menu.key(GLFW_KEY_RIGHT);
+        assertEquals(neighbour(0), menu.neighbour());
+        menu.key(GLFW_KEY_DOWN);
+        for (int i = 0; i < 4; i++) menu.key(GLFW_KEY_RIGHT);
+        assertEquals(neighbour(4), menu.neighbour(), "also those who do not fit on the board at once");
+        menu.click(50, 130);
+        assertEquals(neighbour(2), menu.neighbour(), "the first of the three names on show");
+        around.removeFirst();
+        menu.key(GLFW_KEY_UP);
+        assertEquals(neighbour(2), menu.neighbour(), "the same one when others come and go");
+        around.clear();
+        assertNull(menu.neighbour());
+        menu.key(GLFW_KEY_ENTER);
+        assertFalse(menu.person());
+        assertEquals(MatchSettings.Difficulty.NORMAL, menu.settings().difficulty(), "the stranger plays when everybody has gone");
+    }
+
+    @Test void anInvitationOpensTheMenuWithItsAuthor() {
+        var menu = new MatchMenu(MatchSettings.DEFAULT, () -> List.of(neighbour(1), neighbour(2)));
+        menu.ask(new UUID(0, 2));
+        assertEquals(neighbour(2), menu.neighbour());
+        assertEquals(START, menu.key(GLFW_KEY_ENTER));
+        menu.key(GLFW_KEY_DOWN);
+        menu.key(GLFW_KEY_RIGHT);
+        assertNull(menu.neighbour(), "another opponent can still be chosen");
+        assertFalse(menu.person());
+    }
+
     @Test void clicksAndKeyboardUseTheSameOptions() {
-        var menu = new MatchMenu(MatchSettings.DEFAULT);
+        var menu = new MatchMenu(MatchSettings.DEFAULT, java.util.List::of);
         menu.click(265, 55);
-        menu.click(112, 96);
-        menu.click(38, 133);
+        menu.click(38, 130);
+        menu.click(38, 168);
         assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.EASY, MatchSettings.Style.CAUTIOUS), menu.settings());
-        assertEquals(HELP, menu.click(22, 190));
-        assertEquals(START, menu.click(152, 190));
-        assertEquals(LEAVE, menu.click(258, 190));
-        assertEquals(NONE, menu.click(152, 170));
+        assertEquals(HELP, menu.click(22, 220));
+        assertEquals(START, menu.click(152, 220));
+        assertEquals(LEAVE, menu.click(258, 220));
+        assertEquals(NONE, menu.click(152, 200));
     }
 }

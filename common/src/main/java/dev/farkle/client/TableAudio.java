@@ -71,7 +71,6 @@ final class TableAudio {
 
     void impacts(long start, DiceMotion motion, int count, Function<Vector3f, Vec3> toBoard) {
         float load = 1f / (float)Math.sqrt(1 + .30f * (count - 1));
-        boolean rolling = false;
         for (var hit : motion.impacts) {
             float gain = switch (hit.kind()) {
                 case BOARD -> .42f;
@@ -80,17 +79,17 @@ final class TableAudio {
             };
             float volume = Math.min(.54f, gain * hit.speed()) * load;
             Vec3 point = toBoard.apply(new Vector3f(hit.x(), FarkleSession.DIE / 2, hit.z()));
-            // Only one rolling tail, triggered by the first softer rebound.
-            if (!motion.fromCup && !rolling && hit.kind() == DiceMotion.Contact.BOARD && hit.speed() < 1.6f) {
-                add(start + hit.ms(), "roll", point, .12f + count * .018f);
-                rolling = true;
-            }
             add(start + hit.ms(), "clack", point, volume);
         }
     }
 
-    void drawstring(long time, Vec3 point) {
-        add(time, "leather", point, .19f);
+    void pouch(long time, Vec3 point, float volume) {
+        add(time, "leather", point, volume);
+    }
+
+    /** Dice pour out of the pouch. */
+    void pour(long time, Vec3 point, int count) {
+        add(time, "spill", point, .16f + .012f * count);
     }
 
     void touch(long time, Vec3 point, boolean selecting) {

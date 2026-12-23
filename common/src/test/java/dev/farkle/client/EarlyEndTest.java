@@ -54,23 +54,27 @@ class EarlyEndTest {
         assertTrue(session.deserted(id -> false));
     }
 
-    /** The bot throws without a cup, and the match may stop right then. */
+    /** The stranger is always there to throw, and the match may stop right then. */
     @Test void diceInTheAirLandFirst() throws InterruptedException {
         var session = underWay(Optional.empty());
         session.receive(new TableNet.Steps(BlockPos.ZERO, 4, List.of(new TurnStep(List.of(), 0, 0, false, true),
                 new TurnStep(List.of(1, 1, 3, 4, 6, 6), 5, 0, false))));
-        for (int i = 0; i < 200 && (session.game.current == FarkleGame.HUMAN || onBoard(session) == 0); i++) session.tick();
-        assertEquals(6, onBoard(session), "thrown");
+        for (int i = 0; i < 400 && (session.game.current == FarkleGame.HUMAN || onBoard(session) == 0); i++) {
+            Thread.sleep(20);
+            session.tick();
+        }
+        assertEquals(6, onBoard(session), "thrown from the cup");
         session.unwatch();
         session.tick();
         assertFalse(session.over());
         assertEquals(6, onBoard(session), "nothing fades in the air");
-        for (int i = 0; i < 100 && !session.over(); i++) {
+        for (int i = 0; i < 200 && !session.over(); i++) {
             Thread.sleep(50);
             session.tick();
         }
         assertTrue(session.over());
-        assertEquals(6, session.ghosts.size());
+        assertEquals(0, onBoard(session));
+        assertEquals(0, session.fade(Util.getMillis()), "their owner has put them away");
     }
 
     @Test void aLostTurnGoesToTheOtherOne() {

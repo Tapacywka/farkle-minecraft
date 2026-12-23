@@ -47,7 +47,7 @@ public record Pouch(List<DieKind> dice, List<Integer> row, int held, float yaw, 
         return new Pouch(List.copyOf(dice), List.of(-1, -1, -1, -1, -1, -1), -1, 0, 0, End.OPEN, time);
     }
 
-    /** The place in the row of a die of the pouch, or -1 while it lies on the leather. */
+    /** The place in the row of a die of the pouch, or -1 while it lies on the board. */
     public int slot(int die) {
         return row.indexOf(die);
     }

@@ -12,11 +12,11 @@ import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -35,8 +35,6 @@ public final class FarkleSession implements Handwork {
     // Inside the 28-unit board, each rail takes 1.5 model units.
     static final double FIELD_EDGE = (14 - 1.5) / 16.0;
     static final double KEPT_ROW = FIELD_EDGE - 0.07;
-    /** Picked dice hop to their row in this time when a new throw is asked for. */
-    private static final long SET_ASIDE_MS = 500;
     private static final int NUDGE_MS = 140;
     static final int LEAN_MS = 580;
     static final float PICK_PITCH = 70;
@@ -58,12 +56,11 @@ public final class FarkleSession implements Handwork {
     static final class Die {
         boolean onTable;        // drawn at all; dice going back into the cup are taken off the table
         Vec3 rest = Vec3.ZERO;  // where it lies after the roll, relative to the block origin
-        Vec3 from = Vec3.ZERO;  // where it leaves the cup or the bot's hand
+        Vec3 from = Vec3.ZERO;  // where it leaves the cup
         Vec3 shown = Vec3.ZERO; // drawn position, eased towards its target
         long rollStart = Long.MIN_VALUE / 2;
         long lastFrame;
         int duration;
-        boolean fromCup;
         float yaw;
         DiceMotion.Track track;
         DiceMotion.Recoil recoil;
@@ -102,6 +99,7 @@ public final class FarkleSession implements Handwork {
     void beginKit(MatchSettings settings, Pouch draft) {
         selection = null;
         rival = null;
+        byGuest = false;
         reset(new FarkleGame(new Random(), settings, draft.kit()));
         TableNet.toServer.accept(Request.start(table, settings, draft.kit(), false));
         throwRow(draft, Util.getMillis());
@@ -110,9 +108,11 @@ public final class FarkleSession implements Handwork {
     // The dice chosen from a pouch go from their row into the cup and are thrown at once.
     private void throwRow(Pouch draft, long now) {
         packed[actor] = null;
+        armsFrom = now;
+        // They look down at the row again, as they do at any dice they gather.
+        leanFrom = leanAmount(now);
+        leanStart = now;
         leaning = true;
-        leanStart = now - LEAN_MS;
-        leanFrom = 1;
         Vector3f[] sources = new Vector3f[6];
         for (int i = 0; i < 6; i++) {
             sources[i] = PouchMotion.row(i);
@@ -139,13 +139,13 @@ public final class FarkleSession implements Handwork {
     /** Received from the server but not shown yet. */
     private final Queue<TurnStep> steps = new ArrayDeque<>();
     private int move;
-    /** The other person at the table; null against the bot. */
+    /** The other person at the table; null against the stranger. */
     Rival rival;
     /** What the server has said last about the match and the other person. */
     private TableNet.State told;
     /** An onlooker's copy: both sides are played by others, and the first of them is the "human" here. */
     private TableNet.Shown watched;
-    /** Whose throw is on the table. Their side is the near one in table space, unless it is the bot, who has no hands. */
+    /** Whose throw is on the table. Their side is the near one in table space. */
     private int actor = FarkleGame.HUMAN;
     private int pickMove = -1, pickMask, pickHover = -1; // what the person on turn has picked so far and points at
     private int toldHover = -1;
@@ -156,7 +156,7 @@ public final class FarkleSession implements Handwork {
     private Vec3 forward = new Vec3(0, 0, 1);            // from the player's side towards the far edge
     private int wait;
     final TableAudio audio = new TableAudio();
-    private boolean botPicked;
+    private boolean readyToAct; // the one across has picked their dice
     private boolean showing;
     // Sample once when Minecraft sets up the camera. The board and its audio
     // must use the same pose even when drawing the world takes a long frame.
@@ -191,11 +191,22 @@ public final class FarkleSession implements Handwork {
     private long awayFrom = -1;
     /** The turn has ended because its time was up. */
     boolean late;
+    Stranger stranger;
+    /** The arms of the viewer come into the picture from here on, to sweep up the row they have chosen. */
+    private long armsFrom = Long.MIN_VALUE / 2;
+    /** The other side is played by somebody of this world. What they decide is known at once, so it is only acted out. */
+    private boolean byGuest;
+    private java.util.UUID partner;
+    /** The die such a one thinks about before taking the first one, or -1, and whether they have thought already. */
+    private int considered = -1;
+    private boolean decided;
+    /** The server has yet to say whether the one the viewer has asked will come. */
+    boolean asking;
     /** The viewer has got up from a match that was over. There is no need to show its end again. */
     private boolean resultSeen;
 
     /** A die that nobody is there to take away. It becomes smaller until it is gone. */
-    record Ghost(Vec3 at, Quaternionf turn, DieKind kind) {}
+    record Ghost(Vec3 at, Quaternionf turn, DieKind kind, DiceTableRenderer.Make make) {}
     private static final int FADE_MS = 340;
     final java.util.List<Ghost> ghosts = new java.util.ArrayList<>();
     private long fadeStart = Long.MIN_VALUE / 2, cupsSeen = Long.MIN_VALUE / 2;
@@ -214,8 +225,7 @@ public final class FarkleSession implements Handwork {
     }
 
     PackedDie[] parkedLoad(boolean opposite) {
-        int side = hasHands(actor) ? actor : FarkleGame.HUMAN;
-        return packed[opposite ? 1-side : side];
+        return packed[opposite ? 1-actor : actor];
     }
 
     private boolean stowing() {
@@ -239,11 +249,15 @@ public final class FarkleSession implements Handwork {
             dice[i] = new Die();
         }
         game = new FarkleGame(new Random());
+        stranger = new Stranger(table);
+        stranger.follow(this::strangerPlays, this::strangerSeat);
     }
 
     void newGame(MatchSettings settings) {
         rival = null;
+        byGuest = false;
         reset(new FarkleGame(new Random(), settings));
+        wait = 60; // somebody is just coming out of the smoke
         TableNet.toServer.accept(Request.start(table, settings, java.util.List.of(), false));
     }
 
@@ -252,6 +266,14 @@ public final class FarkleSession implements Handwork {
         stowed = selection == null ? null : selection.spread.packed();
         selection = null;
         TableNet.toServer.accept(Request.start(table, settings, kit, true));
+    }
+
+    /** Asks somebody nearby. They come to the table first; the dice wait in the cup until then. */
+    void playNeighbour(MatchSettings settings, java.util.List<DieKind> kit, java.util.UUID neighbour) {
+        stowed = selection == null ? null : selection.spread.packed();
+        selection = null;
+        asking = true;
+        TableNet.toServer.accept(Request.ask(table, settings, kit, neighbour));
     }
 
     /** Asks for a new match, or takes back an offer. */
@@ -277,12 +299,27 @@ public final class FarkleSession implements Handwork {
 
     /** The opponent is a person, who does not wait while the help is read. */
     boolean playsPerson() {
-        return !configuring && rival != null;
+        return !configuring && rival != null && !byGuest;
+    }
+
+    /** The one the viewer plays with has not sat down yet or has got up again. The match waits. */
+    boolean guestAway() {
+        return byGuest && !configuring && watched == null && awayFrom >= 0 && game.phase != FarkleGame.Phase.OVER;
+    }
+
+    /** The one of this world the viewer has played with last at this table, or null. */
+    java.util.UUID partner() {
+        return partner;
+    }
+
+    /** Nothing has been thrown yet in this match. */
+    boolean fresh() {
+        return move == 0;
     }
 
     private void reset(FarkleGame next) {
         game = next;
-        for (int side = 0; side < 2; side++) packed[side] = hasHands(side) ? readyCup(side) : null;
+        for (int side = 0; side < 2; side++) packed[side] = readyCup(side);
         actor = next.current;
         pickMove = -1;
         touched = -1;
@@ -296,11 +333,13 @@ public final class FarkleSession implements Handwork {
         withdrawAt = leanStart = Long.MIN_VALUE / 2;
         leaning = false;
         leanFrom = 0;
-        botPicked = false;
+        readyToAct = false;
         steps.clear();
         move = 0;
         endsFor = awaited = overdue = -1;
         awayFrom = -1;
+        considered = -1;
+        decided = false;
         late = resultSeen = false;
         clearTable();
     }
@@ -313,6 +352,10 @@ public final class FarkleSession implements Handwork {
         face(Direction.from2DDataValue(shown.facing()));
         restore(new TableNet.State(table, false, java.util.Optional.of(shown.match()), java.util.Optional.empty()));
         row = move == 0 ? FarkleClient.row(table, shown.host()) : null;
+        Stranger coming = FarkleClient.coming(table);
+        if (coming == null) return;
+        stranger = coming; // they have seen them come already
+        stranger.follow(this::strangerPlays, this::strangerSeat);
     }
 
     boolean watching() {
@@ -340,8 +383,8 @@ public final class FarkleSession implements Handwork {
 
     /** The die the hands of the one on turn are drawn to, in their table space, or null. */
     private Vector3f pointedAt() {
-        int die = remote(actor) ? pickHover : hovered;
-        boolean chooses = remote(actor) ? pickMove == move && steps.isEmpty() && throwStart < 0
+        int die = !remote(actor) ? hovered : foreseen(actor) ? considered : pickHover;
+        boolean chooses = remote(actor) ? (foreseen(actor) || pickMove == move && steps.isEmpty()) && throwStart < 0
                 && game.current == actor && game.phase == FarkleGame.Phase.CHOOSING && dice[Math.max(0, die)].slot < 0
                 : humanChoosing() && die >= 0 && pickable(die);
         return die >= 0 && chooses ? local(dice[die].shown) : null;
@@ -359,9 +402,20 @@ public final class FarkleSession implements Handwork {
         return others[actor].point(left, pointedAt(), now);
     }
 
-    /** Whether a person with hands and a cup plays this side, not the bot. */
-    private boolean hasHands(int side) {
-        return side == FarkleGame.HUMAN || (watched != null ? watched.guest().isPresent() : rival != null);
+    /** The bot plays this side: a hooded stranger who belongs to nobody's world. */
+    private boolean strange(int side) {
+        return side == FarkleGame.BOT && !configuring && (watched != null ? watched.guest().isEmpty() : rival == null);
+    }
+
+    /** Whether the stranger is to be seen now. They come with a match and do not stay at a table their opponent has left. */
+    private boolean strangerPlays() {
+        if (selection != null) return selection.spread.hiding(Util.getMillis());
+        return strange(FarkleGame.BOT) && (watched == null ? showing : !over() || FarkleClient.attends(table, watched.host()));
+    }
+
+    /** What the one of this side decides has been known since the last throw of their opponent. */
+    private boolean foreseen(int side) {
+        return side == FarkleGame.BOT && (byGuest || strange(side));
     }
 
     /** Whether the server tells what this side does. */
@@ -375,27 +429,29 @@ public final class FarkleSession implements Handwork {
         return side == FarkleGame.HUMAN || rival == null ? null : rival.id().orElse(null);
     }
 
-    /** The person whose hands are over the table, or null when they are the viewer's own or their owner is away. */
-    AbstractClientPlayer otherHands() {
-        return configuring || !remote(actor) || !hasHands(actor) ? null : person(actor);
+    /** Whether the hands over the table are not the viewer's own, and their owner is there. */
+    boolean otherHands() {
+        return !configuring && remote(actor) && canAct(actor);
     }
 
     /** The other person of this side if they are around, or null. */
-    private AbstractClientPlayer person(int side) {
+    private LivingEntity person(int side) {
         java.util.UUID id = playerOf(side);
-        var mc = Minecraft.getInstance();
-        return id != null && mc != null && mc.level != null && mc.level.getPlayerByUUID(id) instanceof AbstractClientPlayer player
-                && player.isAlive() && player.distanceToSqr(Vec3.atLowerCornerOf(table).add(center)) < 81 ? player : null;
+        // Those who live here do nothing at the table unless they sit at it.
+        if (id == null || byGuest && side == FarkleGame.BOT && !FarkleClient.attends(table, id)) return null;
+        LivingEntity body = FarkleClient.body(id);
+        return body != null && body.isAlive() && body.distanceToSqr(Vec3.atLowerCornerOf(table).add(center)) < 81 ? body : null;
     }
 
     /** Whether somebody is there whose hands can do what this side does. Dice and cup never move by themselves. */
     private boolean canAct(int side) {
-        return !hasHands(side) || (remote(side) ? person(side) != null : showing);
+        if (strange(side)) return watched != null || showing;
+        return remote(side) ? person(side) != null : showing;
     }
 
     /** Whether they also look at the table, ready to begin something new. */
     private boolean ready(int side) {
-        return canAct(side) && (!hasHands(side) || !remote(side) || FarkleClient.attends(table, playerOf(side)));
+        return canAct(side) && (!remote(side) || strange(side) || FarkleClient.attends(table, playerOf(side)));
     }
 
     // --- while somebody is away ---
@@ -426,14 +482,15 @@ public final class FarkleSession implements Handwork {
         load = null;
         TurnStep step = steps.remove();
         game.roll(step.faces());
-        scatter(step.seed(), true, now - 60_000);
+        scatter(step.seed(), now - 60_000);
         wait = 30;
     }
 
     /** What they did before they went is simply done, without hands. */
     private void catchUp(long now) {
         TurnStep step = steps.remove();
-        botPicked = false;
+        readyToAct = decided = false;
+        considered = -1;
         game.select(step.mask());
         if (step.bank() || step.late()) {
             packed[actor] = fresh(kit(actor));
@@ -487,21 +544,30 @@ public final class FarkleSession implements Handwork {
      *
      * @param present whether they still look at the table; one who has turned away only finishes the move under way
      */
-    PlayerReach.Seat seat(AbstractClientPlayer player, boolean present) {
+    PlayerReach.Seat seat(LivingEntity player, boolean present) {
         int side = sideOf(player.getUUID());
         if (side < 0) return null;
         sample();
-        boolean hands = side == actor && otherHands() == player;
+        boolean hands = side == actor && otherHands() && person(actor) == player;
         if (!present && !(hands && (isThrowing() || !steps.isEmpty() || endsFor >= 0))) return null;
+        return seat(player, side, hands);
+    }
+
+    private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands) {
         Quaternionf turn = side == FarkleGame.HUMAN ? seatRotation() : seatRotation().rotateY(Mth.PI);
         boolean active = hands && (stowing() || game.phase != FarkleGame.Phase.OVER);
-        return new PlayerReach.Seat(player, active ? this : null, Vec3.atLowerCornerOf(table).add(center), turn);
+        return new PlayerReach.Seat(body, active ? this : null, Vec3.atLowerCornerOf(table).add(center), turn);
+    }
+
+    /** The seat of the stranger, who is drawn here a little longer than they play. */
+    private PlayerReach.Seat strangerSeat(LivingEntity body) {
+        return seat(body, FarkleGame.BOT, strange(FarkleGame.BOT) && actor == FarkleGame.BOT && otherHands());
     }
 
     /** An onlooker has seen everything and those who played have left the table. */
     boolean deserted(java.util.function.Predicate<java.util.UUID> present) {
         long now = Util.getMillis();
-        return watched != null && over() && fade(now) <= 0 && cups(now) <= 0
+        return watched != null && over() && fade(now) <= 0 && cups(now) <= 0 && stranger.gone(now)
                 && !present.test(watched.host()) && watched.guest().filter(present).isEmpty();
     }
 
@@ -529,12 +595,12 @@ public final class FarkleSession implements Handwork {
     }
 
     private boolean handsVisible() {
-        return hasHands(actor) && (remote(actor) ? otherHands() != null : showing);
+        return remote(actor) ? otherHands() : showing;
     }
 
-    /** Runs a match nobody looks at through the table screen: for onlookers, and while the player is away from a duel. */
+    /** Runs a match nobody looks at through the table screen: for onlookers, and while the player has got up from it. */
     void tickAlone() {
-        if (showing || watched == null && !playsPerson()) return;
+        if (showing || watched == null && (configuring || rival == null)) return;
         sample();
         tick();
         audio.playDue(frameTime, table);
@@ -562,6 +628,7 @@ public final class FarkleSession implements Handwork {
         // The table was clicked more than once: this answer is older than anything done on the screen since.
         if (showing && sameNews(update)) return false;
         told = update;
+        asking = false;
         MatchState state = update.match().orElse(null);
         boolean keep = !configuring && (state == null
                 ? update.rival().isEmpty() && (game.phase == FarkleGame.Phase.OVER && !resultSeen || !steps.isEmpty())
@@ -577,6 +644,7 @@ public final class FarkleSession implements Handwork {
     /** Shows the server's state at once, without animating how it came about. */
     void restore(TableNet.State update) {
         told = update;
+        asking = false;
         MatchState state = update.match().orElse(null);
         Rival other = update.rival().orElse(null);
         if (other != null && other.phase().ended()) {
@@ -585,8 +653,14 @@ public final class FarkleSession implements Handwork {
             endEarly(FarkleGame.HUMAN);
             return;
         }
-        if (state == null && !configuring) fadeOut(Util.getMillis());
+        if (state == null && !configuring) {
+            // Whoever was asked cannot come: the viewer's own dice are still in the cup.
+            if (byGuest && move == 0 && !dev.farkle.DicePouch.atTable(Minecraft.getInstance().player).isEmpty()) stowed = packed[FarkleGame.HUMAN];
+            fadeOut(Util.getMillis());
+        }
         rival = other;
+        byGuest = state != null && !state.duel() && (watched != null ? watched.guest().isPresent() : rival != null);
+        if (byGuest && watched == null) partner = rival.id().orElse(null);
         if (rival != null) sit();
         dropChoice();
         reset(state == null ? new FarkleGame(new Random(), game.settings) : FarkleGame.resume(new Random(), state));
@@ -604,7 +678,7 @@ public final class FarkleSession implements Handwork {
         for (int i = 0; i < 6; i++) {
             if (game.kept[i]) placeInRow(dice[i]);
         }
-        scatter(state.seed(), hasHands(actor), Util.getMillis() - 60_000);
+        scatter(state.seed(), Util.getMillis() - 60_000);
     }
 
     // The table has changed while the viewer was choosing dice.
@@ -692,9 +766,10 @@ public final class FarkleSession implements Handwork {
         unload = null;
         audio.clear();
         showing = false;
-        if (!configuring && throwStart >= 0 && !released && !remote(actor)) holdThrow(); // the hands are gone too
+        // The hands are gone too, and with their opponent the stranger.
+        if (!configuring && throwStart >= 0 && !released && (!remote(actor) || strange(actor))) holdThrow();
         hiddenAt = Util.getMillis();
-        if (stowing() && !remote(actor)) fadeOut(hiddenAt);
+        if (stowing() && (!remote(actor) || strange(actor))) fadeOut(hiddenAt);
         FarkleClient.KEYS.leaving(hiddenAt);
         FarkleClient.leave(table);
     }
@@ -751,7 +826,8 @@ public final class FarkleSession implements Handwork {
     // Lean over the table once the dice have settled and there is something to choose from;
     // stay there while picked dice are being set aside.
     private boolean leanTarget(long now) {
-        if (selection != null) return !selection.spread.loaded(now);
+        // The viewer looks up when somebody comes while the pouch goes back to the belt.
+        if (selection != null) return !selection.spread.loaded(now) && !selection.spread.lifted(now);
         if (now < setAsideUntil) {
             return leaning;
         }
@@ -776,7 +852,7 @@ public final class FarkleSession implements Handwork {
     void tick() {
         if (configuring) return;
         long now = Util.getMillis();
-        if (playsPerson() && watched == null) {
+        if (rival != null && watched == null) {
             if (FarkleClient.attends(table, playerOf(FarkleGame.BOT))) awayFrom = -1;
             else if (awayFrom < 0) awayFrom = now;
         }
@@ -806,7 +882,7 @@ public final class FarkleSession implements Handwork {
             // render clock, not the next 20 Hz tick, controls the reveal.
             if (!released && t >= CupThrow.REVEAL - 0.05f) {
                 released = true;
-                roll(true);
+                roll();
             }
             // Let the player see the uncovered dice before the overhead cut.
             if (t >= CupThrow.DURATION + 0.75f) {
@@ -815,7 +891,7 @@ public final class FarkleSession implements Handwork {
             return;
         }
         if (endsFor >= 0) {
-            if (!rolling(now)) finish(now); // what the bot has thrown lands as well
+            if (!rolling(now)) finish(now); // what has just been thrown lands as well
             return;
         }
         if (wait > 0) {
@@ -828,7 +904,7 @@ public final class FarkleSession implements Handwork {
                 collectTurn(now);
                 game.pass();
                 late = false;
-                botPicked = false;
+                readyToAct = false;
                 wait = stowing() ? 3 : 15;
             }
             case START -> {
@@ -839,53 +915,20 @@ public final class FarkleSession implements Handwork {
                     if (steps.size() > 1) layOut(now);
                     return;
                 }
-                if (hasHands(game.current)) {
-                    throwCup(now, false);
-                } else {
-                    actor = game.current;
-                    roll(false);
-                }
+                throwCup(now, false);
             }
             case CHOOSING -> {
                 if (!remote(game.current)) {
                     if (!steps.isEmpty() && steps.peek().late()) timeUp();
                     else if (playsPerson()) hurry(now);
-                } else if (hasHands(game.current)) {
-                    personStep(now);
-                } else {
-                    botStep(now);
-                }
+                } else personStep(now);
             }
             default -> {
             }
         }
     }
 
-    private void botStep(long now) {
-        if (!botPicked) {
-            if (steps.isEmpty()) return;
-            game.select(steps.peek().mask()); // show the pick for a moment before acting on it
-            for (int i = 0; i < dice.length; i++) {
-                if (game.selected[i]) audio.touch(now + i * 19, dice[i].rest, false);
-            }
-            botPicked = true;
-            wait = 22;
-            return;
-        }
-        botPicked = false;
-        if (steps.remove().bank()) {
-            audio.gather(now, center.add(forward.scale(0.52)), 3);
-            fadeOut(now);
-            game.bank();
-            wait = 25;
-        } else {
-            game.setAside(); // the bot's picks hop to its row, then the view goes back to the seat for its throw
-            setAsideOnTable(now);
-            wait = (int) ((SET_ASIDE_MS + LEAN_MS) / 50) + 2;
-        }
-    }
-
-    /** Another person picks dice and acts, as fast as their hands can follow. */
+    /** The one across picks dice and acts, as fast as their hands can follow. */
     private void personStep(long now) {
         if (!canAct(actor)) {
             awaited = -1; // they get all the time again when they are back
@@ -902,13 +945,23 @@ public final class FarkleSession implements Handwork {
             timeUp();
             return;
         }
+        if (foreseen(actor) && !decided) {
+            // They look the dice over, with a hand above the one they like.
+            int wanted = steps.peek().mask() & game.freeMask();
+            boolean first = considered < 0;
+            considered = wanted == 0 ? 0 : Integer.numberOfTrailingZeros(wanted);
+            decided = !first;
+            wait = first ? 8 + java.util.concurrent.ThreadLocalRandom.current().nextInt(16) : 0;
+            if (first) return;
+        }
         if (pickTowards(steps.peek().mask(), now)) return;
-        if (!botPicked) {
-            botPicked = true;
+        if (!readyToAct) {
+            readyToAct = true;
             wait = 6;
             return;
         }
-        botPicked = false;
+        readyToAct = decided = false;
+        considered = -1;
         if (steps.remove().bank()) bankDice(now);
         else throwCup(now, true);
     }
@@ -918,6 +971,7 @@ public final class FarkleSession implements Handwork {
         int wrong = (mask ^ game.selectedMask()) & game.freeMask();
         if (wrong == 0) return false;
         int die = Integer.numberOfTrailingZeros(wrong);
+        if (foreseen(actor)) considered = die;
         pick(die, now);
         // One after the other: the hand has drawn this one into its place by then.
         wait = (int) (dice[die].contactAt + dice[die].slideTime - now) / 50;
@@ -944,7 +998,7 @@ public final class FarkleSession implements Handwork {
         steps.remove();
         game.expire();
         late = true;
-        botPicked = false;
+        readyToAct = false;
         wait = 32;
     }
 
@@ -981,7 +1035,7 @@ public final class FarkleSession implements Handwork {
         if (java.util.Arrays.stream(dice).allMatch(d -> d.onTable)) {
             collectTurn(now);
         } else {
-            if (hasHands(actor)) packed[actor] = fresh(kit(actor));
+            packed[actor] = fresh(kit(actor));
             fadeOut(now);
         }
         game.end(endsFor);
@@ -1001,7 +1055,7 @@ public final class FarkleSession implements Handwork {
 
     private void fadeOut(long now) {
         var left = new java.util.ArrayList<Ghost>();
-        for (int i = 0; i < 6; i++) if (isVisible(i, now)) left.add(new Ghost(position(i, now), rotation(i, now), visibleKind(i)));
+        for (int i = 0; i < 6; i++) if (isVisible(i, now)) left.add(new Ghost(position(i, now), rotation(i, now), visibleKind(i), make(false)));
         clearTable();
         if (left.isEmpty()) return;
         ghosts.clear();
@@ -1015,7 +1069,8 @@ public final class FarkleSession implements Handwork {
     }
 
     private boolean humanCanAct() {
-        return !configuring && watched == null && endsFor < 0 && overdue != move && game.current == FarkleGame.HUMAN && throwStart < 0 && wait == 0;
+        return !configuring && watched == null && endsFor < 0 && overdue != move && !guestAway()
+                && game.current == FarkleGame.HUMAN && throwStart < 0 && wait == 0;
     }
 
     boolean canHumanRoll() {
@@ -1082,8 +1137,8 @@ public final class FarkleSession implements Handwork {
 
     // Keep the outgoing kit, orientation and row in actor space even after game.current changes.
     private void collectTurn(long now) {
-        if (!hasHands(actor) || !canAct(actor)) {
-            if (hasHands(actor)) packed[actor] = fresh(kit(actor));
+        if (!canAct(actor)) {
+            packed[actor] = fresh(kit(actor));
             fadeOut(now);
             return;
         }
@@ -1116,7 +1171,7 @@ public final class FarkleSession implements Handwork {
     }
 
     private boolean behind() {
-        return steps.stream().filter(step -> !step.isThrow()).count() > (game.phase == FarkleGame.Phase.CHOOSING ? 1 : 0);
+        return !foreseen(actor) && steps.stream().filter(step -> !step.isThrow()).count() > (game.phase == FarkleGame.Phase.CHOOSING ? 1 : 0);
     }
 
     // How long picked dice are taken up, carried to their row and let go.
@@ -1146,7 +1201,7 @@ public final class FarkleSession implements Handwork {
         d.slideFrom = d.slide;
         d.slideTo = game.selected[die] ? slideLimit(die) : 0;
         // Others are shown a little faster once they have made up their mind.
-        float pace = !remote(actor) ? PickingHands.PACE : steps.isEmpty() ? 1 : behind() ? .62f : .8f;
+        float pace = !remote(actor) ? PickingHands.PACE : steps.isEmpty() || foreseen(actor) ? 1 : behind() ? .62f : .8f;
         int reach = remote(actor) ? others[actor].touch(local(d.shown), d.slideTo - d.slide, pace, now)
                 : hands.touch(local(d.shown), d.slideTo - d.slide, now);
         d.slideTime = Math.round(QuietHands.DRAW * pace);
@@ -1178,8 +1233,7 @@ public final class FarkleSession implements Handwork {
 
     /** Turns table space (x right, +z towards the one who throws) into the world. */
     Quaternionf tableRotation() {
-        boolean across = actor != FarkleGame.HUMAN && hasHands(actor);
-        return across ? seatRotation().rotateY(Mth.PI) : seatRotation();
+        return actor == FarkleGame.HUMAN ? seatRotation() : seatRotation().rotateY(Mth.PI);
     }
 
     private Quaternionf seatRotation() {
@@ -1199,20 +1253,17 @@ public final class FarkleSession implements Handwork {
 
     // The row settles before the hand collects the remaining dice.
     private void setAsideOnTable(long now) {
-        boolean human = hasHands(actor);
         Vector3f[] sources = new Vector3f[dice.length];
         handPace = !remote(actor) ? PickingHands.PACE : behind() ? .72f : 1;
-        setAsideUntil = now + (human ? takeMs() + carryMs() + leaveMs() : SET_ASIDE_MS);
+        setAsideUntil = now + takeMs() + carryMs() + leaveMs();
         int first = nextSlot;
         boolean anyKept = false;
         for (int i = 0; i < 6; i++) {
             Die d = dice[i];
             if (!game.kept[i]) {
-                if (human) {
-                    sources[i] = local(d.shown);
-                    if (d.slot >= 0) d.yaw = Math.round(d.yawFrom / Mth.HALF_PI) * Mth.HALF_PI;
-                }
-                d.onTable = human;
+                sources[i] = local(d.shown);
+                if (d.slot >= 0) d.yaw = Math.round(d.yawFrom / Mth.HALF_PI) * Mth.HALF_PI;
+                d.onTable = true;
                 d.slot = -1;
                 d.nudge = null;
                 continue;
@@ -1227,7 +1278,7 @@ public final class FarkleSession implements Handwork {
                 d.yawFrom = d.yaw;
             }
         }
-        if (human && nextSlot > first) {
+        if (nextSlot > first) {
             // Order the new row left to right so the two wrists don't cross.
             Die[] batch = java.util.Arrays.stream(dice).filter(d -> d.slot >= first)
                     .sorted(java.util.Comparator.comparingDouble(d -> local(d.moveFrom).x)).toArray(Die[]::new);
@@ -1258,9 +1309,9 @@ public final class FarkleSession implements Handwork {
             }
         }
         int count = nextSlot - first;
-        long landing = now + (human ? takeMs() + carryMs() : SET_ASIDE_MS);
+        long landing = now + takeMs() + carryMs();
         if (count > 0) {
-            audio.gather(now + (human ? takeMs() : 0), keptSlot(first), count);
+            audio.gather(now + takeMs(), keptSlot(first), count);
             for (Die d : dice) {
                 if (d.slot < first) continue;
                 int stagger = (d.slot - first) * 14;
@@ -1268,44 +1319,38 @@ public final class FarkleSession implements Handwork {
                 audio.placed(landing + stagger, keptSlot(d.slot), count);
             }
         }
-        if (!anyKept) {
-            if (!human) audio.gather(now, center, 6);
-            nextSlot = 0;
-        }
-        if (human) {
-            gather = new DiceGather(now + (anyKept ? takeMs() + carryMs() + leaveMs() : 450), sources, false, calm());
-            setAsideUntil = gather.at(gather.withdraw);
-            int free = Integer.bitCount(game.freeMask());
-            audio.gather(gather.at(gather.contact(gather.first())), fromTable(sources[gather.first()]), free);
-            audio.load(gather, this::fromTable);
-            audio.pickup(gather.at(gather.leave), fromTable(CupThrow.REST));
-        }
+        if (!anyKept) nextSlot = 0;
+        gather = new DiceGather(now + (anyKept ? takeMs() + carryMs() + leaveMs() : 450), sources, false, calm());
+        setAsideUntil = gather.at(gather.withdraw);
+        int free = Integer.bitCount(game.freeMask());
+        audio.gather(gather.at(gather.contact(gather.first())), fromTable(sources[gather.first()]), free);
+        audio.load(gather, this::fromTable);
+        audio.pickup(gather.at(gather.leave), fromTable(CupThrow.REST));
     }
 
     /**
-     * Rolls the free dice. From the cup they come out from under it as it is lifted and settle in a heap around
-     * where it stood, as in the reference; the bot's dice come from its edge of the table.
+     * Rolls the free dice. They come out from under the cup as it is lifted and settle in a heap around where it stood,
+     * as in the reference.
      */
-    private void roll(boolean fromCup) {
+    private void roll() {
         packed[actor] = null;
         gather = null;
         load = null;
         TurnStep step = steps.remove();
         game.roll(step.faces());
-        long now = Util.getMillis();
-        long start = fromCup ? throwStart + Math.round(CupThrow.SPILL_START * 1000) : now;
-        DiceMotion motion = scatter(step.seed(), fromCup, start);
+        long start = throwStart + Math.round(CupThrow.SPILL_START * 1000);
+        DiceMotion motion = scatter(step.seed(), start);
         audio.impacts(start, motion, Integer.bitCount(game.freeMask()), this::fromTable);
-        wait = game.phase == FarkleGame.Phase.FARKLE ? (fromCup ? 35 : 60) : (fromCup ? 7 : 30);
+        wait = game.phase == FarkleGame.Phase.FARKLE ? 35 : 7;
     }
 
     /** Lays out the free dice with the tumble of this seed, beginning at the given time. */
-    private DiceMotion scatter(long seed, boolean fromCup, long start) {
+    private DiceMotion scatter(long seed, long start) {
         int mask = game.freeMask();
         // In the order of their places: which die took which place may differ for one who joined later.
         Die[] row = java.util.Arrays.stream(dice).filter(d -> d.slot >= 0)
                 .sorted(java.util.Comparator.comparingInt(d -> d.slot)).toArray(Die[]::new);
-        DiceMotion motion = new DiceMotion(new Random(seed), mask, fromCup,
+        DiceMotion motion = new DiceMotion(new Random(seed), mask,
                 java.util.Arrays.stream(row).map(d -> local(keptSlot(d.slot))).toList());
         for (int i = 0; i < row.length; i++) {
             row[i].recoil = motion.row[i];
@@ -1316,7 +1361,6 @@ public final class FarkleSession implements Handwork {
             Die d = dice[i];
             d.track = motion.tracks[i];
             d.recoil = null;
-            d.fromCup = fromCup;
             d.duration = motion.duration;
             d.rollStart = start;
             d.onTable = true;
@@ -1350,7 +1394,7 @@ public final class FarkleSession implements Handwork {
             }
         }
         float beside = CupThrow.REST.x - p.x, room = DiceMotion.CUP_ROOM;
-        if (hasHands(actor) && Math.abs(beside) < room && p.z < CupThrow.REST.z) {
+        if (Math.abs(beside) < room && p.z < CupThrow.REST.z) {
             shift = Math.min(shift, CupThrow.REST.z - p.z - (float)Math.sqrt(room * room - beside * beside));
         }
         return Math.max(0, shift);
@@ -1359,7 +1403,8 @@ public final class FarkleSession implements Handwork {
     Matrix4f pickingArm(boolean left, long now) {
         if (!handsVisible() || throwTime(now) >= 0) return null;
         if (gather != null && gather.active(gatherTime(now))) {
-            return gather.arm(left, gatherTime(now)).translateLocal(hands.away(left, now));
+            float coming = 1 - PickingHands.smooth((now - armsFrom) / 320f);
+            return gather.arm(left, gatherTime(now)).translateLocal(hands.away(left, now)).translateLocal(0, -.1f * coming, .8f * coming);
         }
         float presence = PickingHands.smooth((leanAmount(now) - 0.28f) / 0.72f);
         if (game.current != actor || (game.phase != FarkleGame.Phase.CHOOSING && throwStart < 0)) {
@@ -1393,11 +1438,20 @@ public final class FarkleSession implements Handwork {
     }
 
     boolean parkedCup(boolean opposite) {
-        if (configuring || cups(frameTime) <= 0) return false;
-        int nearSide = actor != FarkleGame.HUMAN && hasHands(actor) ? actor : FarkleGame.HUMAN;
-        int side = opposite ? 1-nearSide : nearSide;
+        if (configuring || cupSize() <= 0 || make(opposite).shown() <= 0) return false;
+        int side = opposite ? 1-actor : actor;
         // Somebody who sets up another match already has their cup in front of them.
-        return hasHands(side) && !FarkleClient.setsUp(table, playerOf(side));
+        return !FarkleClient.setsUp(table, playerOf(side));
+    }
+
+    /** The size of a cup that stands on the board. */
+    float cupSize() {
+        return cups(frameTime);
+    }
+
+    /** What the dice and the cup of this side are made of. Those of the stranger come and go with them. */
+    DiceTableRenderer.Make make(boolean opposite) {
+        return strange(opposite ? 1-actor : actor) ? new DiceTableRenderer.Make(true, stranger.presence(frameTime)) : DiceTableRenderer.Make.SOLID;
     }
 
     @Override
@@ -1432,7 +1486,7 @@ public final class FarkleSession implements Handwork {
     boolean isVisible(int die, long now) {
         Die d = dice[die];
         if (gather != null && d.slot < 0) return gather.visible(die, gatherTime(now));
-        return d.onTable && (now >= d.rollStart || d.fromCup && throwStart >= 0
+        return d.onTable && (now >= d.rollStart || throwStart >= 0
                 && now >= throwStart + Math.round(CupThrow.REVEAL * 1000));
     }
 
@@ -1442,11 +1496,7 @@ public final class FarkleSession implements Handwork {
     }
 
     private float gatherProgress(Die d, long now) {
-        if (hasHands(actor)) {
-            float t = (now - d.moveStart - takeMs()) / (float) carryMs();
-            return PouchMotion.ease(t, 0, 1);
-        }
-        return PickingHands.smooth((now - d.moveStart) / (float)SET_ASIDE_MS);
+        return PouchMotion.ease((now - d.moveStart - takeMs()) / (float) carryMs(), 0, 1);
     }
 
     Vec3 position(int die, long now) {
@@ -1459,7 +1509,7 @@ public final class FarkleSession implements Handwork {
         if (d.slot >= 0) {
             // Set aside: a short hop from where it lay to its place in the row.
             float t = gatherProgress(d, now);
-            double rise = hasHands(actor) ? RowMove.height(t, d.over) : 0.12 * Mth.sin(t * Mth.PI);
+            double rise = RowMove.height(t, d.over);
             d.shown = d.moveFrom.lerp(keptSlot(d.slot), t).add(0, rise, 0);
             if (d.recoil != null && now >= d.recoilStart) {
                 Vector3f delta = tableRotation().transform(d.recoil.offset(now - d.recoilStart));
@@ -1485,8 +1535,7 @@ public final class FarkleSession implements Handwork {
         }
         float drawn = (now - d.contactAt) / (float) d.slideTime;
         d.slide = Mth.lerp(PouchMotion.ease(drawn, 0, 1), d.slideFrom, d.slideTo);
-        double lift = !hasHands(actor) && game.selected[die] ? 0.032
-                : hovered == die && humanChoosing() ? 0.009 : 0;
+        double lift = hovered == die && humanChoosing() ? 0.009 : 0;
         double height = d.lastFrame < d.rollStart + d.duration ? d.rest.y
                 : Mth.lerp(1 - Math.exp(-(now - d.lastFrame) / 65.0), d.shown.y, d.rest.y + lift);
         Vector3f slide = tableRotation().transform(new Vector3f(0, 0, d.slide));
@@ -1513,7 +1562,7 @@ public final class FarkleSession implements Handwork {
     // Dice set aside this turn line up along the current player's edge of the table, left of the cup.
     private Vec3 keptSlot(int slot) {
         // at most five are ever kept (six means hot dice)
-        return fromTable(new Vector3f((slot - 2) * 0.17f - 0.25f, DIE / 2, (float) (hasHands(actor) ? KEPT_ROW : -KEPT_ROW)));
+        return fromTable(new Vector3f((slot - 2) * 0.17f - 0.25f, DIE / 2, (float) KEPT_ROW));
     }
 
     // Keep using the actual projection throughout the camera movement.

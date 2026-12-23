@@ -10,6 +10,8 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /** Client entry points. Only client code touches this class, so a dedicated server never loads it. */
@@ -29,6 +31,12 @@ public final class FarkleClient {
     private static final Map<DiceTableBlockEntity, FarkleSession> WATCHED = new WeakHashMap<>();
     /** People who are about to play, by table. */
     private static final Map<DiceTableBlockEntity, TableSetup> SETUPS = new WeakHashMap<>();
+
+    /** Whom the player could ask at the table they have been told about last. */
+    private static TableNet.Around around;
+    /** Those who live in this world and play somewhere, so they need not be looked for in every frame. */
+    private static final Map<java.util.UUID, WeakReference<LivingEntity>> BODIES = new java.util.HashMap<>();
+    private static long looked;
 
     /** The player has used a table since they last left one, so an answer may open its screen. */
     private static boolean wanted;
@@ -65,6 +73,43 @@ public final class FarkleClient {
         if (at == null || !at.open(state)) return;
         Minecraft.getInstance().setScreen(new FarkleScreen(at));
         at.show();
+    }
+
+    public static void receive(TableNet.Around news) {
+        around = news;
+        if (news.chosen().isPresent()) wanted = true; // the table opens for the match they have been offered
+    }
+
+    static java.util.List<dev.farkle.table.Neighbour> neighbours(BlockPos table) {
+        return around != null && around.table().equals(table) ? around.neighbours() : java.util.List.of();
+    }
+
+    /** The one who has offered the player a match at this table. Told only once. */
+    static java.util.UUID chosen(BlockPos table) {
+        if (around == null || !around.table().equals(table)) return null;
+        java.util.UUID chosen = around.chosen().orElse(null);
+        around = new TableNet.Around(around.table(), around.neighbours(), java.util.Optional.empty());
+        return chosen;
+    }
+
+    /** A player or whoever else has this id and is in sight, or null. */
+    static LivingEntity body(java.util.UUID id) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null) return null;
+        if (mc.level.getPlayerByUUID(id) instanceof LivingEntity player) return player;
+        var known = BODIES.get(id);
+        LivingEntity body = known == null ? null : known.get();
+        if (body != null && !body.isRemoved() && body.level() == mc.level) return body;
+        long now = Util.getMillis();
+        if (now - looked < 100) return null;
+        looked = now;
+        BODIES.values().removeIf(ref -> ref.get() == null || ref.get().isRemoved());
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || !entity.getUUID().equals(id)) continue;
+            BODIES.put(id, new WeakReference<>(living));
+            return living;
+        }
+        return null;
     }
 
     public static void receive(TableNet.Steps steps) {
@@ -144,6 +189,12 @@ public final class FarkleClient {
         return setup == null ? null : setup.row(player);
     }
 
+    /** The stranger who comes to the one who puts their pouch away here, handed over to the match that begins, or null. */
+    static Stranger coming(BlockPos table) {
+        TableSetup setup = setup(table);
+        return setup == null ? null : setup.handOver();
+    }
+
     static net.minecraft.network.chat.Component company(BlockPos table) {
         TableSetup setup = setup(table);
         var level = Minecraft.getInstance().level;
@@ -173,7 +224,7 @@ public final class FarkleClient {
     }
 
     /** How a person playing at one of the tables in sight sits there, or null. */
-    static PlayerReach.Seat seat(AbstractClientPlayer player) {
+    static PlayerReach.Seat seat(LivingEntity player) {
         for (var setup : SETUPS.entrySet()) {
             if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
             var seat = setup.getValue().seat(player);
@@ -189,7 +240,7 @@ public final class FarkleClient {
     }
 
     // A table that was broken or left behind keeps its last match for a while, but nobody sits at it.
-    private static PlayerReach.Seat seat(DiceTableBlockEntity table, FarkleSession at, AbstractClientPlayer player) {
+    private static PlayerReach.Seat seat(DiceTableBlockEntity table, FarkleSession at, LivingEntity player) {
         return table.isRemoved() || table.getLevel() != player.level() ? null
                 : at.seat(player, table.isAttended(player.getUUID()));
     }
@@ -199,6 +250,7 @@ public final class FarkleClient {
         followSetup(table);
         FarkleSession at = at(table);
         if (at == null) return;
+        at.stranger.tick();
         at.tickAlone();
         if (at.deserted(table::isAttended)) WATCHED.remove(table);
     }

@@ -1,5 +1,6 @@
 package dev.farkle;
 
+import dev.farkle.compat.EasyNpc;
 import dev.farkle.table.TableNet;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
@@ -23,6 +24,7 @@ public class FarkleFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(TableNet.Look.TYPE, TableNet.Look.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.State.TYPE, TableNet.State.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.Steps.TYPE, TableNet.Steps.CODEC);
+        PayloadTypeRegistry.playS2C().register(TableNet.Around.TYPE, TableNet.Around.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.Pick.TYPE, TableNet.Pick.CODEC);
         PayloadTypeRegistry.playS2C().register(TableNet.Watch.TYPE, TableNet.Watch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(TableNet.Request.TYPE,
@@ -32,6 +34,7 @@ public class FarkleFabric implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(TableNet.Inspect.TYPE,
                 (inspect, context) -> TableNet.receive(context.player(), inspect));
         TableNet.toPlayer = ServerPlayNetworking::send;
+        EasyNpc.register();
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);
         });

@@ -65,7 +65,7 @@ public final class TableNet {
     ).apply(i, MatchState::new));
 
     /**
-     * The other person at the table.
+     * The other person at the table, or somebody of this world who plays there.
      *
      * @param id     the opponent in a match, whose hands are shown
      * @param target the goal this person offers to play to, or 0
@@ -113,10 +113,11 @@ public final class TableNet {
     /**
      * What the player wants. The server decides whether it happens.
      *
-     * @param hover the die the player points at while choosing, or -1
+     * @param hover     the die the player points at while choosing, or -1
+     * @param neighbour somebody nearby who is asked to play a match that starts
      */
     public record Request(BlockPos table, Kind kind, int move, int mask, int hover, MatchSettings settings, List<DieKind> kit,
-                          boolean duel)
+                          boolean duel, Optional<UUID> neighbour)
             implements CustomPacketPayload {
         public enum Kind {
             OPEN, START, PICK, ROLL, BANK,
@@ -134,19 +135,24 @@ public final class TableNet {
                 HOVER.optionalFieldOf("hover", -1).forGetter(Request::hover),
                 SETTINGS.optionalFieldOf("settings", MatchSettings.DEFAULT).forGetter(Request::settings),
                 KIT.optionalFieldOf("kit", FarkleGame.ORDINARY).forGetter(Request::kit),
-                Codec.BOOL.optionalFieldOf("duel", false).forGetter(Request::duel)
+                Codec.BOOL.optionalFieldOf("duel", false).forGetter(Request::duel),
+                UUIDUtil.CODEC.optionalFieldOf("neighbour").forGetter(Request::neighbour)
         ).apply(i, Request::new)));
 
         public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit, boolean duel) {
-            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel);
+            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel, Optional.empty());
+        }
+
+        public static Request ask(BlockPos table, MatchSettings settings, List<DieKind> kit, UUID neighbour) {
+            return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, false, Optional.of(neighbour));
         }
 
         public static Request of(BlockPos table, Kind kind, int move, int mask) {
-            return new Request(table, kind, move, mask, -1, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
+            return new Request(table, kind, move, mask, -1, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false, Optional.empty());
         }
 
         public static Request pick(BlockPos table, int move, int mask, int hover) {
-            return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false);
+            return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false, Optional.empty());
         }
 
         @Override
@@ -200,6 +206,25 @@ public final class TableNet {
         }
     }
 
+    /**
+     * Who stands near the table and would play, for somebody who is about to choose an opponent.
+     *
+     * @param chosen the one who has offered them a match; the table opens for it
+     */
+    public record Around(BlockPos table, List<Neighbour> neighbours, Optional<UUID> chosen) implements CustomPacketPayload {
+        public static final Type<Around> TYPE = new Type<>(FarkleMod.id("around"));
+        public static final StreamCodec<ByteBuf, Around> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("table").forGetter(Around::table),
+                Neighbour.CODEC.listOf().fieldOf("neighbours").forGetter(Around::neighbours),
+                UUIDUtil.CODEC.optionalFieldOf("chosen").forGetter(Around::chosen)
+        ).apply(i, Around::new)));
+
+        @Override
+        public Type<Around> type() {
+            return TYPE;
+        }
+    }
+
     /** What happened after the player's decision, to be animated in order. */
     public record Steps(BlockPos table, int move, List<TurnStep> steps) implements CustomPacketPayload {
         public static final Type<Steps> TYPE = new Type<>(FarkleMod.id("steps"));
@@ -234,7 +259,7 @@ public final class TableNet {
     /**
      * A match for the people around the table, as its first player sees it.
      *
-     * @param guest the second person, absent against the bot
+     * @param guest the second person or somebody of this world, absent against the bot
      * @param facing where the first player looks
      */
     public record Shown(MatchState match, UUID host, Optional<UUID> guest, int facing) {

@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,7 +26,10 @@ import org.joml.Vector3f;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** A visual seat shared by the rival and spectator views. All targets are in the seated player's table space. */
+/**
+ * A visual seat shared by the rival and spectator views. All targets are in the seated player's table space. Whoever is
+ * drawn with the model of a player can sit there, also those who live in this world.
+ */
 public final class PlayerReach {
     static final float SEAT = 1.22f, NECK = .445f, SCALE = .9375f;
     /** How much higher a person gets on the foot rail, and how much further the back may bend from there. */
@@ -36,7 +40,9 @@ public final class PlayerReach {
     /** Sitting down and getting up take this long. */
     private static final int MOVE_MS = 760;
     private static Stance current;
-    private static final Map<AbstractClientPlayer, Chair> CHAIRS = new WeakHashMap<>();
+    /** The arms of the model that is drawn right now are three pixels wide. */
+    private static boolean slim;
+    private static final Map<LivingEntity, Chair> CHAIRS = new WeakHashMap<>();
 
     /**
      * @param feet   where the seated model stands in the world
@@ -45,7 +51,7 @@ public final class PlayerReach {
      * @param eyes   how far they look at what they do instead of where the player looks, 0..1
      * @param stool  the place of the stool on the floor, or null when they sit on something else
      */
-    public record Stance(AbstractClientPlayer player, Vec3 feet, float yaw, float seated, float moved, boolean folded, float lean,
+    public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, float moved, boolean folded, float lean,
                          Torso torso, float pitch, float look, float eyes, Vector3f right, Vector3f left, Vec3 stool) {
 
         private Stance rising(float amount, boolean far) {
@@ -78,6 +84,25 @@ public final class PlayerReach {
 
         public float bodyYaw(float standing) {
             return Mth.rotLerp(moved, standing, yaw);
+        }
+
+        /**
+         * Puts a model that some other mod has made larger, smaller or wider into the shape the seat is made for.
+         *
+         * @param ground the pose the body is drawn from
+         * @param model  that of the model, turned already
+         */
+        public void settle(PoseStack.Pose ground, PoseStack.Pose model, float bodyYaw) {
+            if (moved <= 0) return;
+            float size = SCALE * player.getScale();
+            PoseStack own = new PoseStack();
+            own.last().pose().set(ground.pose());
+            own.last().normal().set(ground.normal());
+            own.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180 - bodyYaw(bodyYaw)));
+            own.scale(-size, -size, size);
+            own.translate(0, -1.501f, 0);
+            model.pose().lerp(own.last().pose(), moved);
+            model.normal().set(own.last().normal());
         }
 
         /** The light at the table, not where the player really is. */
@@ -143,7 +168,7 @@ public final class PlayerReach {
     }
 
     /** Somebody at a table, and what they do there. */
-    record Seat(AbstractClientPlayer player, Handwork playing, Vec3 middle, Quaternionf turn) {
+    record Seat(LivingEntity player, Handwork playing, Vec3 middle, Quaternionf turn) {
         Vec3 place() {
             Vector3f back = turn.transform(new Vector3f(0, 0, SEAT));
             return middle.add(back.x, 0, back.z);
@@ -225,8 +250,8 @@ public final class PlayerReach {
         return Torso.working(waist, unit, aim.lean(), Torso.BEND+STRETCH*aim.rise(), aim.right(), aim.left());
     }
 
-    private static Stance stance(Seat seat, Poise poise, float seconds, long now) {
-        AbstractClientPlayer player = seat.player;
+    static Stance stance(Seat seat, Poise poise, float seconds, long now) {
+        LivingEntity player = seat.player;
         float unit = SCALE*player.getScale()/16;
         boolean grounded = onFloor(player.level(), seat.place().add(0, .05, 0));
         float person = player.getId();
@@ -250,7 +275,7 @@ public final class PlayerReach {
      * @param up   how far the hands have come up from where they hang, 0..1
      * @param look what they look at
      */
-    static Stance standing(AbstractClientPlayer player, Vector3f left, Vector3f right, float up, Vector3f look) {
+    static Stance standing(LivingEntity player, Vector3f left, Vector3f right, float up, Vector3f look) {
         float unit = SCALE*player.getScale()/16;
         Torso torso = new Torso(waist(false, unit, 0), new Quaternionf(), unit);
         Vector3f way = torso.neck().add(0, 4*unit, 0).sub(look);
@@ -268,15 +293,15 @@ public final class PlayerReach {
         pose.translate(0, -NECK, -SEAT);
     }
 
-    /** Called once for every player about to be drawn. */
-    public static Stance prepare(AbstractClientPlayer player, float partialTick) {
+    /** Called once for everybody about to be drawn with the model of a player. */
+    public static Stance prepare(LivingEntity player, float partialTick) {
         current = null;
         // One who falls, sleeps or has gone far away is shown where they are.
         boolean up = player.isAlive() && !player.isSleeping() && !player.isSpectator();
         Seat seat = up ? FarkleClient.seat(player) : null;
         Chair chair = CHAIRS.get(player);
         if (chair == null) {
-            if (seat == null) return current = PouchLook.stance(player);
+            if (seat == null) return current = player instanceof AbstractClientPlayer person ? PouchLook.stance(person) : null;
             CHAIRS.put(player, chair = new Chair());
             if (player.tickCount < 40) chair.from = 1; // was sitting there already when they came into sight
         }
@@ -322,7 +347,8 @@ public final class PlayerReach {
     }
 
     static boolean slim(Stance s) {
-        return s.player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+        return s.player instanceof AbstractClientPlayer person
+                ? person.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM : slim;
     }
 
     /** Right arm, left arm, right leg and left leg in the space of the model. */
@@ -375,8 +401,20 @@ public final class PlayerReach {
         shin.set(down).mul(span/2).fma(-out,knee).div(length);
     }
 
+    /** Whether this draws somebody with the model of a player. Only such a body can sit at a table. */
+    public static boolean fits(net.minecraft.client.renderer.entity.EntityRenderer<?> renderer) {
+        return renderer instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> body
+                && body.getModel() instanceof PlayerModel<?>;
+    }
+
+    /** The same pose once more, in case somebody else has changed it since. */
+    public static void poseAgain(PlayerModel<?> model, Stance s) {
+        pose(model, slim, s);
+    }
+
     /** Turns the model's own trunk and head, so whatever is worn on them follows. For the limbs see WornLimbs. */
-    public static void pose(HumanoidModel<?> model, Stance s) {
+    public static void pose(HumanoidModel<?> model, boolean narrow, Stance s) {
+        slim = narrow;
         Torso torso = s.torso;
         // Model space has x and y the other way round.
         Vector3f neck = torso.neck().sub(torso.waist()).div(torso.unit());

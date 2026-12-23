@@ -10,7 +10,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * match: throws and the bot's turns are played at once and clients animate the returned steps.
  */
 public final class TableMatch {
-    /** Between two people: how long one may think, and how long one who has left the table may take to come back. */
+    /**
+     * Between two people: how long one may think, and how long one who has left the table may take to come back. Somebody
+     * of this world waits as long for the player they play with, but then only goes away.
+     */
     public static final int DECISION_SECONDS = 20, RETURN_SECONDS = 60;
 
     private final FarkleGame game;
@@ -22,6 +25,11 @@ public final class TableMatch {
     /** Against the bot, whose dice are ordinary. */
     public TableMatch(MatchSettings settings, List<DieKind> kit, Random random) {
         this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HUMAN, random);
+    }
+
+    /** Against somebody of this world, with the skill and style of the settings; the first throw belongs to a random one. */
+    public static TableMatch guest(MatchSettings settings, List<DieKind> kit, Random random) {
+        return new TableMatch(settings, kit, FarkleGame.ORDINARY, false, random.nextInt(2), random);
     }
 
     /** Between two people; the first throw belongs to a random one. */

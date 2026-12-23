@@ -37,4 +37,20 @@ class PouchReachTest {
         }
         assertTrue(worst < .012f, "arms too short:" + report);
     }
+
+    @Test void theOtherOneComesWhileThePouchIsPutAway() {
+        for (Pouch.End end : new Pouch.End[]{Pouch.End.THROW, Pouch.End.STOW, Pouch.End.CANCEL}) {
+            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0), new PouchSpread.Side(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, 0);
+            long closed = 5000;
+            assertFalse(spread.hiding(closed));
+            spread.close(end, closed);
+            boolean stranger = end == Pouch.End.THROW; // only against them the dice are thrown from the row
+            assertEquals(stranger, spread.hiding(closed), "with the first dice that go back");
+            assertFalse(spread.lifted(closed + 900), "the dice are still being swept in");
+            long up = closed;
+            while (stranger && !spread.lifted(up)) up += 10;
+            assertFalse(spread.done(up + 500), "the pouch is still on its way to the belt");
+            assertTrue(spread.done(up + 6000) || end == Pouch.End.STOW, "it is put away");
+        }
+    }
 }
