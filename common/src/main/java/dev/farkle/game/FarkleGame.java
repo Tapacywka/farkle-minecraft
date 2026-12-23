@@ -163,9 +163,14 @@ public final class FarkleGame {
         }
     }
 
-    /** The human leaves the table: the game is lost. */
-    public void giveUp() {
-        end(BOT);
+    /** No decision came in time: the points of this turn are lost, as after a farkle. */
+    public void expire() {
+        if (phase != Phase.CHOOSING) {
+            return;
+        }
+        Arrays.fill(selected, false);
+        turnScore = 0;
+        phase = Phase.FARKLE;
     }
 
     /** The match ends early, whatever the score. */

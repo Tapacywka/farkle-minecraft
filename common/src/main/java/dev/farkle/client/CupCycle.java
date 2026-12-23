@@ -34,7 +34,7 @@ final class CupCycle {
         if (outside && time < CupThrow.FLIP) {
             float blend = ease(time, CupThrow.SECOND_BACK, CupThrow.FLIP);
             float z = .79f + .16f*(cup.m32()-1.08f);
-            float y = .126f + .48f*cup.m31();
+            float y = .158f + .48f*cup.m31(); // over the dice that have been set aside
             cup.m32(z + blend*(cup.m32()-z));
             cup.m31(y + blend*(cup.m31()-y));
         }

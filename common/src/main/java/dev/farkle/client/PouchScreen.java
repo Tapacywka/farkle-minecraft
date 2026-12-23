@@ -3,6 +3,7 @@ package dev.farkle.client;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
+import dev.farkle.table.TableNet;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -10,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import org.joml.Matrix4f;
 
-import static dev.farkle.client.PouchGrip.CYCLE;
 import org.joml.Vector3f;
 import java.util.List;
 
@@ -26,21 +26,39 @@ public final class PouchScreen extends Screen {
 
     @Override public void removed() {
         net.minecraft.client.Minecraft.getInstance().options.hideGui = hidden;
+        if (!clock.closing()) tell(false);
     }
 
     private final InteractionHand hand;
     private List<DieKind> dice = List.of();
     private int index, next;
     private float yaw = -.5f, pitch = .6f;
-    private final long opened = Util.getMillis();
-    private long changed = opened - CYCLE/2 + 255;
-    private float closeFrom;
-    private long closing = -1;
+    private final PouchGrip.Clock clock = new PouchGrip.Clock(Util.getMillis());
+    // What those around have been told.
+    private int toldDie = -1;
+    private float toldYaw, toldPitch;
+    private long toldAt;
 
     @Override public void onClose() {
-        if (closing>=0) return;
-        closing=Util.getMillis();
-        closeFrom=Math.min(CYCLE/2f,Math.abs(closing-changed-CYCLE/2f));
+        if (clock.closing()) return;
+        clock.close(Util.getMillis());
+        tell(false);
+    }
+
+    private void tell(boolean open) {
+        if (minecraft == null || minecraft.getConnection() == null) return;
+        toldDie = next;
+        toldYaw = yaw;
+        toldPitch = pitch;
+        toldAt = Util.getMillis();
+        TableNet.toServer.accept(new TableNet.Inspect(hand == InteractionHand.OFF_HAND, open, next, yaw, pitch));
+    }
+
+    /** Often enough for the others to follow the turning, and now and then for those who come by. */
+    private void tellNews() {
+        long since = Util.getMillis() - toldAt;
+        boolean turned = Math.abs(yaw - toldYaw) + Math.abs(pitch - toldPitch) > .02f;
+        if (!clock.closing() && (toldDie != next || turned && since >= 100 || since >= 1000)) tell(true);
     }
 
     PouchScreen(InteractionHand hand) {
@@ -48,15 +66,25 @@ public final class PouchScreen extends Screen {
         this.hand = hand;
     }
 
+    /** The first picture comes before the first tick. */
+    @Override protected void init() {
+        lookInside();
+    }
+
+    private void lookInside() {
+        dice = DicePouch.contents(minecraft.player.getItemInHand(hand));
+        if (index >= dice.size() || next >= dice.size()) index = next = 0;
+    }
+
     @Override public void tick() {
         if (minecraft.player == null || !minecraft.player.isAlive()
                 || !minecraft.player.getItemInHand(hand).is(FarkleMod.POUCH)
-                || closing>=0 && Util.getMillis()-closing>closeFrom+410) {
+                || clock.done(Util.getMillis())) {
             super.onClose();
             return;
         }
-        dice = DicePouch.contents(minecraft.player.getItemInHand(hand));
-        if (index >= dice.size() || next >= dice.size()) index = next = 0;
+        lookInside();
+        tellNews();
     }
 
     static Matrix4f arm(Vector3f at, boolean left) {
@@ -80,12 +108,9 @@ public final class PouchScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
         long now = Util.getMillis();
-        float leave=closing<0 ? 0 : PouchMotion.ease(now-closing-closeFrom,-50,390);
-        float rise=PouchMotion.ease(now-opened,0,476)*(1-leave);
-        float phase=now-changed-CYCLE/2f;
-        if (closing>=0) phase=Math.max(0,closeFrom-(now-closing));
-        else if (phase>=0) index=next;
-        var grip=PouchGrip.sample(now-opened,phase,yaw,pitch);
+        float rise=clock.rise(now);
+        if (clock.drawn(now)) index=next;
+        var grip=clock.grip(now,yaw,pitch);
         var center=grip.bag();
         var tilt=grip.tilt();
         g.flush();
@@ -102,7 +127,7 @@ public final class PouchScreen extends Screen {
         p.scale(.46f,.374f,.449f);
         DiceTableRenderer.bag(p,buffers,light);
         p.popPose();
-        if (!dice.isEmpty()) {
+        if (!dice.isEmpty() && !clock.emptyHanded(now)) {
             p.pushPose();
             p.translate(grip.die().x,grip.die().y,grip.die().z);
             p.mulPose(grip.wrist());
@@ -127,9 +152,11 @@ public final class PouchScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
-        if (dice.size()>1 && dy!=0 && closing<0 && Util.getMillis()-changed>=CYCLE) {
+        long now = Util.getMillis();
+        if (dice.size()>1 && dy!=0 && !clock.closing() && !clock.busy(now)) {
             next = Math.floorMod(index+(dy>0?-1:1),dice.size());
-            changed = Util.getMillis();
+            clock.draw(now);
+            tell(true);
         }
         return true;
     }

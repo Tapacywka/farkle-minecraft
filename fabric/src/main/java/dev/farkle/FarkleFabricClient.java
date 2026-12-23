@@ -17,5 +17,6 @@ public class FarkleFabricClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(TableNet.Steps.TYPE, (steps, context) -> FarkleClient.receive(steps));
         ClientPlayNetworking.registerGlobalReceiver(TableNet.Pick.TYPE, (pick, context) -> FarkleClient.receive(pick));
         ClientPlayNetworking.registerGlobalReceiver(TableNet.Watch.TYPE, (watch, context) -> FarkleClient.receive(watch));
+        ClientPlayNetworking.registerGlobalReceiver(TableNet.Look.TYPE, (look, context) -> FarkleClient.receive(look));
     }
 }

@@ -28,8 +28,10 @@ final class TableSetup {
         final int facing;
         final PouchSpread.Side side;
         List<DieKind> cup = List.of();
+        boolean ownDice;                // they play with what comes out of their pouch
         FarkleSession.PackedDie[] packed;
         PouchSpread spread;
+        CupUnload unload;
         long handled = Long.MIN_VALUE;  // the pouch that has been shown already
         long finished = -1;
 
@@ -71,7 +73,7 @@ final class TableSetup {
 
     /** Whether something is still being put away or taken out of sight. Matches wait for that. */
     boolean busy(long now) {
-        for (Place place : places.values()) if (place.spread != null) return true;
+        for (Place place : places.values()) if (place.spread != null || place.unload != null) return true;
         return false;
     }
 
@@ -103,17 +105,31 @@ final class TableSetup {
         places.remove(player);
     }
 
-    /** Called 20 times a second with those who sit here according to the server; the viewer sees to their own pouch. */
-    void follow(List<Sitter> sitters, UUID viewer, long gameTime, long now) {
+    // Nobody has come to play: the dice of the pouch go back into it, if their owner is there to do that.
+    private void unload(Place place, long now) {
+        var dice = place.dice();
+        if (dice != null && place.spread == null && place.unload == null) {
+            place.unload = new CupUnload(dice, place.side, true, audio, now);
+        }
+    }
+
+    /**
+     * Called 20 times a second with those who sit here according to the server; the viewer sees to their own pouch.
+     *
+     * @param idle whether this person is around and does not play here
+     */
+    void follow(List<Sitter> sitters, UUID viewer, java.util.function.Predicate<UUID> idle, long gameTime, long now) {
         for (Sitter sitter : sitters) {
             if (sitter.player().equals(viewer)) continue;
             Place place = places.get(sitter.player());
             if (place == null || place.facing != sitter.facing() && place.spread == null) {
                 places.put(sitter.player(), place = new Place(middle, sitter.facing()));
             }
+            if (sitter.cup().isEmpty() && !place.cup.isEmpty()) unload(place, now);
             place.cup = sitter.cup();
+            place.ownDice |= place.cup.isEmpty();
             Pouch pouch = sitter.pouch().orElse(null);
-            if (pouch != null && pouch.opened() != place.handled && place.spread == null) {
+            if (pouch != null && pouch.opened() != place.handled && place.spread == null && place.unload == null) {
                 place.handled = pouch.opened();
                 // One who comes by later finds it open already.
                 long age = Math.max(0, gameTime - pouch.opened()) * 50;
@@ -140,6 +156,14 @@ final class TableSetup {
                 place.packed = place.spread.packed();
                 place.spread = null;
             }
+            if (!sits && place.ownDice && !place.cup.isEmpty() && idle.test(entry.getKey())) {
+                unload(place, now);
+                place.cup = List.of();
+            }
+            if (place.unload != null && place.unload.done(now)) {
+                place.unload = null;
+                place.packed = null;
+            }
         }
         // While one is still busy the others keep their places too: the match shows them all at once.
         if (!busy(now)) places.keySet().removeIf(id -> sitters.stream().noneMatch(s -> s.player().equals(id)));
@@ -148,6 +172,10 @@ final class TableSetup {
 
     void render(long now, PoseStack pose, MultiBufferSource buffers, int light) {
         for (Place place : places.values()) {
+            if (place.unload != null) {
+                place.unload.render(now, pose, buffers, light);
+                continue;
+            }
             if (place.spread != null) place.spread.render(now, null, null, pose, buffers, light);
             if (place.spread != null && place.spread.gathering(now) != null) continue;
             var dice = place.spread != null ? place.spread.done(now) ? place.spread.packed() : null : place.dice();
@@ -158,7 +186,7 @@ final class TableSetup {
     /** How this person sits here, or null. */
     PlayerReach.Seat seat(AbstractClientPlayer player) {
         Place place = places.get(player.getUUID());
-        return place == null ? null : new PlayerReach.Seat(player, place.spread,
+        return place == null ? null : new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread,
                 Vec3.atLowerCornerOf(table).add(middle), place.side.turn());
     }
 }

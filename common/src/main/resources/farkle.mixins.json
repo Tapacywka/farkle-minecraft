@@ -14,7 +14,6 @@
     "LivingShadowMixin",
     "PlayerModelMixin",
     "PlayerRendererMixin",
-    "SeatedArmorMixin",
     "SeatedLayersMixin",
     "SeatedSightMixin",
     "KeyboardHandlerMixin"

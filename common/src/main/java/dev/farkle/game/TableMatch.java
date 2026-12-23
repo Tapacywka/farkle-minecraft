@@ -10,6 +10,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * match: throws and the bot's turns are played at once and clients animate the returned steps.
  */
 public final class TableMatch {
+    /** Between two people: how long one may think, and how long one who has left the table may take to come back. */
+    public static final int DECISION_SECONDS = 20, RETURN_SECONDS = 60;
+
     private final FarkleGame game;
     private final List<List<DieKind>> kits;
     private final boolean duel;
@@ -61,6 +64,11 @@ public final class TableMatch {
         return move;
     }
 
+    /** The seat whose decision is awaited. */
+    public int turn() {
+        return game.current;
+    }
+
     public List<TurnStep> begin() {
         return advance();
     }
@@ -82,6 +90,15 @@ public final class TableMatch {
         if (bank) game.bank();
         else game.setAside();
         return advance();
+    }
+
+    /** The one on turn has not decided in time. Returns null and changes nothing if that is not so. */
+    public List<TurnStep> expire(int seat, int expectedMove) {
+        if (!duel || !considers(seat, expectedMove, 0)) return null;
+        game.expire();
+        List<TurnStep> steps = advance();
+        steps.addFirst(TurnStep.timeUp());
+        return steps;
     }
 
     /** Whether this side may be thinking about these dice right now. */

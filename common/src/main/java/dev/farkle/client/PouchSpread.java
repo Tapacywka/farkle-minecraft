@@ -216,7 +216,7 @@ final class PouchSpread implements Handwork {
                     .rotationY(gather.yaw(slot, gather.withdraw, 0)).mul(FarkleSession.FACE_UP[pouch.face(slot) - 1]));
         }
         Vec3 cup = side.at(CupThrow.REST);
-        audio.pickup(gather.at(gather.retreat), cup);
+        audio.pickup(gather.at(gather.leave), cup);
         audio.gather(gather.at(gather.contact(gather.first())), side.at(row[gather.first()]), packed.length);
         audio.load(gather, side::at);
         audio.putAway(gather.at(gather.down), cup);
@@ -381,7 +381,7 @@ final class PouchSpread implements Handwork {
         for (int slot = 0; slot < Pouch.ROW; slot++) {
             if (!gather.visible(slot, ms)) continue;
             Vec3 at = side.at(gather.position(slot, ms));
-            DiceTableRenderer.shadow(pose, buffers, at, FarkleSession.DIE, light, (float) side.middle().y);
+            if (!gather.released(slot, ms)) DiceTableRenderer.shadow(pose, buffers, at, FarkleSession.DIE, light, (float) side.middle().y);
             pose.pushPose();
             pose.translate(at.x, at.y, at.z);
             pose.mulPose(side.turn());

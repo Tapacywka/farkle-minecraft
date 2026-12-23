@@ -25,8 +25,7 @@ abstract class PlayerModelMixin extends HumanoidModel<LivingEntity> {
     @Inject(method = SETUP, at = @At("HEAD"))
     private void farkle$reset(LivingEntity player, float swing, float swingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
         if (farkle$seat != null) {
-            head.resetPose();
-            body.resetPose();
+            for (ModelPart part : new ModelPart[]{head, body, rightArm, leftArm, rightLeg, leftLeg}) part.resetPose();
         }
         farkle$seat = PlayerReach.of(player);
         if (farkle$seat != null) crouching = false;

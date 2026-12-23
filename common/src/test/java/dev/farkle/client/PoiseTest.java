@@ -34,7 +34,7 @@ class PoiseTest {
             var later = PlayerReach.aim(work, false, 1, now + Poise.LEAD);
             poise.step(PlayerReach.aim(work, false, 1, now), PlayerReach.aim(work, false, 1, now + Poise.GLANCE), later,
                     PlayerReach.back(later, false, UNIT).turn(), s);
-            var body = new Torso(new Vector3f(0, PlayerReach.NECK + PlayerReach.RISE * poise.rise() - 12 * UNIT, PlayerReach.SEAT), poise.turn(), UNIT);
+            var body = new Torso(PlayerReach.waist(false, UNIT, poise.rise()), poise.turn(), UNIT);
             Vector3f[] at = {poise.right(), poise.left()};
             frames++;
             if (Math.max(body.shoulder(1, 6).distance(at[0]), body.shoulder(-1, 6).distance(at[1])) > Torso.ARM * UNIT + .05f) missed++;

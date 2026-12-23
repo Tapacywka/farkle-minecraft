@@ -18,18 +18,10 @@ abstract class PlayerRendererMixin {
     private static final String RENDER =
             "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
 
-    @Inject(method = RENDER, at = @At("HEAD"))
-    private void farkle$beginLayers(AbstractClientPlayer player, float yaw, float partialTick,
-            com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers,
-            int light, CallbackInfo ci) {
-        PlayerReach.armorFor(player);
-    }
-
     @Inject(method = RENDER, at = @At("RETURN"))
-    private void farkle$endLayers(AbstractClientPlayer player, float yaw, float partialTick,
+    private void farkle$stool(AbstractClientPlayer player, float yaw, float partialTick,
             com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers,
             int light, CallbackInfo ci) {
-        PlayerReach.armorFor(null);
         var stance = PlayerReach.of(player);
         if (stance != null) stance.drawStool(pose, buffers, farkle$standing, partialTick);
     }

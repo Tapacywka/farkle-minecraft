@@ -155,23 +155,26 @@ class PouchMotionTest {
             worst = Math.max(worst, shortBy(rise, right, left, unit));
         }
         assertTrue(worst < .02f, "opening: " + worst);
-        int bad = 0, all = 0;
         for (int i = 0; i < 18; i++) for (int j = 0; j < 6; j++) {
             var swap = new PouchMotion.Exchange(i, 18 + j, j, 0, true);
             for (int t = 0; t < swap.duration(); t += 40) {
                 float gap = shortBy(1, swap.wrist(!swap.left(true), t, PlayerReach.support(false)),
                         swap.wrist(swap.left(true), t, PlayerReach.support(true)), unit);
-                assertTrue(gap < .1f, "die " + i + " place " + j + ": " + gap);
-                all++;
-                if (gap > .03f) bad++;
+                assertTrue(gap < .015f, "die " + i + " place " + j + ": " + gap);
             }
         }
-        assertTrue(bad < all * .04f, bad + " of " + all);
     }
 
     private static float shortBy(float rise, Vector3f right, Vector3f left, float unit) {
-        Vector3f waist = new Vector3f(0, PlayerReach.NECK + PlayerReach.RISE * rise - 12 * unit, PlayerReach.SEAT);
-        Torso body = Torso.working(waist, unit, .037f + .11f * rise, Torso.BEND + PlayerReach.STRETCH * rise, right, left);
+        Torso body = PlayerReach.back(PlayerReach.aim(new Handwork() {
+            @Override public Vector3f hand(boolean useLeft, long now) {
+                return new Vector3f(useLeft ? left : right);
+            }
+
+            @Override public float rise(long now) {
+                return rise;
+            }
+        }, false, 0, 0), false, unit);
         return Math.max(body.shoulder(1, 6).distance(right), body.shoulder(-1, 6).distance(left)) - Torso.ARM * unit;
     }
 
@@ -180,12 +183,12 @@ class PouchMotionTest {
         float length = 5 * PlayerReach.SCALE / 16;
         Vector3f thigh = new Vector3f(.23f, -.17f, -1).normalize(), shin = new Vector3f(.04f, -1, .16f).normalize();
         Vector3f foot = new Vector3f(thigh).add(shin).mul(length);
-        for (float lift = .01f; lift <= PlayerReach.RISE + .001f; lift += .01f) {
+        for (float lift = .01f; lift <= PlayerReach.RISE + .001f; lift += .01f) for (float forward = 0; forward < .13f; forward += .02f) {
             Vector3f a = new Vector3f(thigh), b = new Vector3f(shin);
-            PlayerReach.stretch(a, b, length, lift);
+            PlayerReach.stretch(a, b, length, lift, forward);
             assertEquals(1, a.length(), .01f);
             assertEquals(1, b.length(), .01f);
-            assertTrue(a.add(b).mul(length).add(0, lift, 0).distance(foot) < .012f, "at " + lift);
+            assertTrue(a.add(b).mul(length).add(0, lift, -forward).distance(foot) < .012f, "at " + lift);
         }
         // Seat, feet and stool agree with each other: this is how high above the floor of the table the soles are.
         float unit = PlayerReach.SCALE / 16, sole = 1 + PlayerReach.NECK - 13 * unit + foot.y - unit;

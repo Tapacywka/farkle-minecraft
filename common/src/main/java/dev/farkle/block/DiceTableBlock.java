@@ -145,6 +145,12 @@ public class DiceTableBlock extends BaseEntityBlock {
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
 
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
+        if (!level.isClientSide && !next.is(this) && level.getBlockEntity(pos) instanceof DiceTableBlockEntity table) table.broken();
+        super.onRemove(state, level, pos, next, moved);
+    }
+
     // Only the origin drops the item: breaking another part in survival breaks the origin properly first.
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {

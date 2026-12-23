@@ -74,7 +74,7 @@ This mod puts a real table into Minecraft. The dice lie on the wood, not in an i
 </p>
 
 - Play **against the bot** or **another player**, to 1,000, 2,000, 4,000 or 10,000 points.
-- Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch.
+- Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch. They also see you look through a pouch in your hands.
 - Six special dice hidden in the chests of the world, and a pouch to keep them in.
 - A large table for the tavern and a board you can take with you.
 - Fabric and NeoForge, in English and Russian.
@@ -166,7 +166,9 @@ It has a temper, too. **Cautious** guards what it has earned, **balanced** measu
 
 ### If a match is cut short
 
-The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup. There is no time limit on that wait yet. Break the table or pick up the board, and the unfinished match is lost.
+The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup.
+
+Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The bot is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -300,7 +302,7 @@ This is a beta: everything on this page is in it, but save a copy of a world you
 
 In Creative mode the table, board, pouch and dice are in the Functional Blocks tab. You can also use `/give @s farkle:dice_table`, or `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-**Not here yet:** stakes, a limit on waiting for an opponent who left, and a time limit for a move. The inn in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
+**Not here yet:** stakes. The inn in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -481,7 +483,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 </p>
 
 - Партия **с ботом** или **с другим игроком**, до 1000, 2000, 4000 или 10 000 очков.
-- Всё, что вы делаете за столом, видно и слышно остальным: бросок, выбор костей, раскрытый мешочек.
+- Всё, что вы делаете за столом, видно и слышно остальным: бросок, выбор костей, раскрытый мешочек. Видно и то, как вы перебираете кости в мешочке, который держите в руках.
 - Шесть особых костей, которые прячутся в сундуках мира, и мешочек, чтобы их хранить.
 - Большой стол для таверны и доска, которую можно взять с собой.
 - Fabric и NeoForge, русский и английский языки.
@@ -573,7 +575,9 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 ### Если партия прервалась
 
-Партию ведёт сервер, и она хранится вместе со столом. Вышли из игры посреди хода — вернитесь к столу и нажмите ПКМ: всё лежит так, как вы оставили. Если ушёл соперник, его кости подождут в стаканчике. Срока ожидания пока нет. Если стол сломать или доску поднять, незаконченная партия пропадёт.
+Партию ведёт сервер, и она хранится вместе со столом. Вышли из игры посреди хода — вернитесь к столу и нажмите ПКМ: всё лежит так, как вы оставили. Если ушёл соперник, его кости подождут в стаканчике.
+
+Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Бот никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -707,7 +711,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 В творческом режиме стол, доска, мешочек и кости лежат во вкладке функциональных блоков. Команды для выдачи: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-**Чего пока нет:** ставок, срока ожидания для ушедшего соперника и ограничения времени на ход. Сам трактир с картинок тоже не входит в мод: он построен из обычных блоков Minecraft.
+**Чего пока нет:** ставок. Сам трактир с картинок тоже не входит в мод: он построен из обычных блоков Minecraft.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 

@@ -11,6 +11,66 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
     static final int CYCLE = 1130;
     static final float SIZE = .151f;
 
+    /** What is done with a pouch in the hand: it is taken up, one die after the other is drawn, it is put away. */
+    static final class Clock {
+        /** When the hand is inside for the first time. */
+        private static final int FIRST = 255;
+        private final long opened;
+        private long changed, closing = -1;
+        private float from;
+
+        Clock(long now) {
+            opened = now;
+            changed = now - CYCLE/2 + FIRST;
+        }
+
+        boolean busy(long now) {
+            return now - changed < CYCLE;
+        }
+
+        /** The hand lets this die go and takes another one. */
+        void draw(long now) {
+            changed = now;
+        }
+
+        /** The hand has not got any die yet. */
+        boolean emptyHanded(long now) {
+            return (closing < 0 ? now : closing) - opened < FIRST;
+        }
+
+        /** The hand has the other one by now. */
+        boolean drawn(long now) {
+            return closing < 0 && phase(now) >= 0;
+        }
+
+        void close(long now) {
+            if (closing >= 0) return;
+            closing = now;
+            from = Math.min(CYCLE/2f, Math.abs(closing - changed - CYCLE/2f));
+        }
+
+        boolean closing() {
+            return closing >= 0;
+        }
+
+        boolean done(long now) {
+            return closing >= 0 && now - closing > from + 410;
+        }
+
+        private float phase(long now) {
+            return closing < 0 ? now - changed - CYCLE/2f : Math.max(0, from - (now - closing));
+        }
+
+        /** 0 = at the belt, 1 = in front of the eyes. */
+        float rise(long now) {
+            return ease(now - opened, 0, 476) * (closing < 0 ? 1 : 1 - ease(now - closing - from, -50, 390));
+        }
+
+        PouchGrip grip(long now, float yaw, float pitch) {
+            return sample(now - opened, phase(now), yaw, pitch);
+        }
+    }
+
     static PouchGrip sample(long age, float phase, float yaw, float pitch) {
         // Phase zero is the hand inside the bag. Settle the grip before
         // lifting it vertically, then roll the wrist over to show the face.

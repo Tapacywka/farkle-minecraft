@@ -238,6 +238,56 @@ class CupThrowTest {
         }
     }
 
+    private static Vector3f[] die(Matrix4f pose) {
+        return corners(pose, -FarkleSession.DIE/2, FarkleSession.DIE/2, -FarkleSession.DIE/2, FarkleSession.DIE/2, -FarkleSession.DIE/2, FarkleSession.DIE/2);
+    }
+
+    @Test void diceGetIntoTheCupOnlyThroughItsMouth() {
+        var rng = new java.util.Random(4);
+        for (int n = 0; n < 160; n++) {
+            boolean stowing = n % 2 == 0;
+            var sources = new Vector3f[6];
+            var yaw = new float[6];
+            var thrown = new DiceMotion(new java.util.Random(n), stowing ? 63 : 1 + rng.nextInt(63), true, java.util.List.of());
+            for (int i = 0; i < 6; i++) {
+                if (thrown.tracks[i] != null) sources[i] = thrown.tracks[i].position(thrown.duration).add(0, FarkleSession.DIE / 2, 0);
+                if (n == 0) sources[i] = PouchMotion.row(i);
+                else yaw[i] = 6 * rng.nextFloat();
+            }
+            var g = new DiceGather(0, sources, stowing, n % 3 == 0 ? .85f : DiceGather.OWN);
+            for (int ms = 0; ms <= g.withdraw; ms += 5) {
+                Matrix4f cup = g.cup(ms);
+                var hull = cupHull(new Matrix4f(cup));
+                for (int i = 0; i < 6; i++) {
+                    if (!g.visible(i, ms)) continue;
+                    String where = "gathering " + n + ", die " + i + ", " + (ms - g.pour) + " ms after the first one";
+                    var die = die(new Matrix4f().translation(g.position(i, ms)).rotateY(g.yaw(i, ms, yaw[i])));
+                    if (!g.released(i, ms)) {
+                        assertTrue(separated(die, hull), where);
+                        continue;
+                    }
+                    for (Vector3f p : die) {
+                        cup.invert(new Matrix4f()).transformPosition(p);
+                        float h = p.y / CupThrow.CUP_H + .43f, x = Math.abs(p.x), z = Math.abs(p.z);
+                        float r = CupThrow.CUP_W * (CupLoad.BASE_RADIUS + (.445f - CupLoad.BASE_RADIUS) * h / .93f);
+                        assertTrue(h > 0 && (h > .93f || Math.max(x, z) < r && x + z < 1.5f * r), where + " at " + p);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test void theCupPassesOverTheDiceSetAside() {
+        var g = new DiceGather(0, new Vector3f[]{new Vector3f(.2f, .053f, .3f), null, null, null, null, null}, false, DiceGather.CALM);
+        for (boolean outside : new boolean[]{false, true}) for (int slot = 0; slot < 5; slot++) {
+            var kept = die(new Matrix4f().translation((slot - 2) * .17f - .25f, FarkleSession.DIE / 2, (float) FarkleSession.KEPT_ROW));
+            for (int ms = 0; ms < g.duration; ms += 5)
+                assertTrue(separated(kept, cupHull(g.cup(ms, outside))), "filled, slot " + slot + " at " + ms);
+            for (int ms = 0; ms < CupThrow.SET_DOWN * 1000; ms += 5)
+                assertTrue(separated(kept, cupHull(CupCycle.throwPose(ms / 1000f, true, outside))), "thrown, slot " + slot + " at " + ms + (outside ? " by another" : ""));
+        }
+    }
+
     private static Vector3f[] cupHull(float t) {
         return cupHull(CupThrow.cup(t));
     }

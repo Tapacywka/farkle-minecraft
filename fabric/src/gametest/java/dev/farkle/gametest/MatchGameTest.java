@@ -500,6 +500,136 @@ public class MatchGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
+    /** Two people sit down and the opening throw is made. */
+    private static void begin(GameTestHelper helper, ServerPlayer host, ServerPlayer guest) {
+        open(helper, host);
+        duel(helper, host, 4000, List.of());
+        use(helper, guest);
+        SENT.clear();
+        duel(helper, guest, 4000, List.of());
+        helper.assertTrue(begun(helper, host).equals(begun(helper, guest)), "begins");
+    }
+
+    private static boolean told(ServerPlayer player, java.util.function.Predicate<CustomPacketPayload> what) {
+        return SENT.getOrDefault(player.getUUID(), List.of()).stream().anyMatch(what);
+    }
+
+    private static boolean late(CustomPacketPayload payload) {
+        return payload instanceof TableNet.Steps steps && steps.steps().getFirst().late();
+    }
+
+    private static boolean lost(CustomPacketPayload payload) {
+        return payload instanceof TableNet.State state && state.rival().filter(r -> r.phase() == Rival.Phase.LOST).isPresent();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    public void timeToDecideRunsOut(GameTestHelper helper) {
+        var host = atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        begin(helper, host, guest);
+        MatchState state = reopened(helper, host);
+        var actor = state.current() == 0 ? host : guest;
+        var rival = actor == host ? guest : host;
+        TableNet.receive(rival, Request.of(table(helper), Request.Kind.EXPIRE, state.move(), 0));
+        TableNet.receive(actor, Request.of(table(helper), Request.Kind.EXPIRE, state.move() - 1, 0));
+        for (var player : List.of(actor, rival)) {
+            helper.assertTrue(last(helper, player, TableNet.State.class).match().get().move() == state.move(), "nothing has run out");
+        }
+        TableNet.receive(actor, Request.of(table(helper), Request.Kind.EXPIRE, state.move(), 0));
+        var steps = last(helper, actor, TableNet.Steps.class);
+        helper.assertTrue(steps.equals(last(helper, rival, TableNet.Steps.class)), "both see the same");
+        helper.assertTrue(steps.steps().get(0).late() && steps.steps().get(1).isThrow(), "the other one throws: " + steps);
+        MatchState next = reopened(helper, host);
+        helper.assertTrue(next.turnScore() == 0 && next.totals().equals(state.totals()), "nothing is written down");
+        // One who says nothing at all is not waited for either, though longer than the time they are shown.
+        helper.startSequence().thenIdle(20 * 21).thenExecute(() ->
+                helper.assertTrue(!told(host, MatchGameTest::late), "the throw has to be seen first")
+        ).thenWaitUntil(() -> helper.assertTrue(told(host, MatchGameTest::late) && told(guest, MatchGameTest::late), "the server decides")
+        ).thenExecute(() -> {
+            for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    public void whoeverStaysAwayLoses(GameTestHelper helper) {
+        var host = atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        begin(helper, host, guest);
+        TestPlayers.leave(guest);
+        ServerPlayer[] back = new ServerPlayer[1];
+        helper.startSequence().thenIdle(20 * 55).thenExecute(() -> {
+            helper.assertTrue(!told(host, MatchGameTest::lost), "there is a minute to come back");
+            back[0] = TestPlayers.join(helper, guest.getGameProfile());
+            reopened(helper, back[0]);
+        }).thenIdle(20).thenExecute(() -> {
+            back[0].setHealth(0);
+            back[0].die(back[0].damageSources().generic());
+        }).thenIdle(20 * 55).thenExecute(() ->
+                helper.assertTrue(!told(host, MatchGameTest::lost), "and a new one every time")
+        ).thenIdle(20 * 7).thenExecute(() -> {
+            helper.assertTrue(told(host, MatchGameTest::lost), "the one who waited wins");
+            SENT.clear();
+            helper.assertTrue(open(helper, host) == null, "the table is free again");
+            for (var player : List.of(host, back[0])) TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    public void nobodyLosesToAnEmptyTable(GameTestHelper helper) {
+        var host = atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        begin(helper, host, guest);
+        for (var player : List.of(host, guest)) ask(helper, player, Request.Kind.LEAVE);
+        reload(helper); // as after the server has been started again
+        helper.startSequence().thenIdle(20 * 70).thenExecute(() -> {
+            helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "the match rests");
+            reopened(helper, guest);
+        }).thenIdle(20 * 62).thenExecute(() -> {
+            helper.assertTrue(told(guest, MatchGameTest::lost) && !told(host, p -> true), "it goes on with the first who returns");
+            for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void theMatchEndsWithItsTable(GameTestHelper helper) {
+        var host = atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        begin(helper, host, guest);
+        helper.getLevel().destroyBlock(helper.absolutePos(TableGameTest.part(3)), false);
+        helper.assertTrue(helper.getLevel().getBlockEntity(table(helper)) == null, "the table is gone");
+        ask(helper, host, Request.Kind.GIVE_UP);
+        ask(helper, guest, Request.Kind.LEAVE);
+        helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "nobody wins or loses");
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    /** What somebody looks at in their hands is told to those around, as far as it is there. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void othersSeeThePouchInTheHand(GameTestHelper helper) {
+        listen();
+        var owner = TestPlayers.join(helper, "owner");
+        var other = TestPlayers.join(helper, "other");
+        var far = TestPlayers.join(helper, "far");
+        far.moveTo(far.getX() + 60, far.getY(), far.getZ());
+        var pouch = new ItemStack(FarkleMod.POUCH);
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(
+                new ItemStack(FarkleMod.DICE.get(DieKind.LUCKY)), new ItemStack(FarkleMod.DICE.get(DieKind.ODD)))));
+        owner.setItemInHand(InteractionHand.OFF_HAND, pouch);
+        TableNet.receive(owner, new TableNet.Inspect(true, true, 1, .5f, -.25f));
+        helper.assertValueEqual(last(helper, other, TableNet.Look.class),
+                new TableNet.Look(owner.getUUID(), true, 1, java.util.Optional.of(DieKind.ODD), .5f, -.25f), "the die and how it is turned");
+        TableNet.receive(owner, new TableNet.Inspect(true, true, 7, 0, 0));
+        helper.assertTrue(last(helper, other, TableNet.Look.class).kind().isEmpty(), "there is no such die");
+        TableNet.receive(owner, new TableNet.Inspect(false, true, 0, 0, 0));
+        var empty = last(helper, other, TableNet.Look.class);
+        helper.assertTrue(!empty.open() && empty.kind().isEmpty(), "no pouch in that hand");
+        TableNet.receive(owner, new TableNet.Inspect(true, true, 0, Float.NaN, 0));
+        helper.assertTrue(!told(other, p -> true) && !told(owner, p -> true) && !told(far, p -> true), "nothing else is told");
+        for (var player : List.of(owner, other, far)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
     private static <T> void travels(GameTestHelper helper, StreamCodec<ByteBuf, T> codec, T value) {
         ByteBuf buffer = Unpooled.buffer();
         codec.encode(buffer, value);
@@ -522,8 +652,11 @@ public class MatchGameTest implements FabricGameTest {
                 java.util.Optional.of(new Rival(Rival.Phase.PLAYING, "rival", java.util.Optional.of(new UUID(7, -9)), 0, 3))));
         travels(helper, TableNet.State.CODEC, new TableNet.State(at, false, java.util.Optional.empty(), java.util.Optional.empty()));
         travels(helper, TableNet.Steps.CODEC, new TableNet.Steps(at, 9, List.of(
-                new TurnStep(List.of(6, 5, 4, 3, 2, 1), Long.MAX_VALUE - 1, 0, false), new TurnStep(List.of(), 0, 17, true))));
+                new TurnStep(List.of(6, 5, 4, 3, 2, 1), Long.MAX_VALUE - 1, 0, false), new TurnStep(List.of(), 0, 17, true), new TurnStep(List.of(), 0, 0, false, true))));
         travels(helper, TableNet.Steps.CODEC, new TableNet.Steps(at, 9, List.of()));
+        travels(helper, TableNet.Inspect.CODEC, new TableNet.Inspect(true, false, 17, .1f, -9));
+        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), true, 3, java.util.Optional.of(DieKind.PIE), .1f, -9));
+        travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), false, -1, java.util.Optional.empty(), 0, 0));
         travels(helper, TableNet.Pick.CODEC, new TableNet.Pick(at, 9, 42, 5));
         travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, java.util.Optional.empty()));
         for (var guest : List.of(java.util.Optional.<UUID>empty(), java.util.Optional.of(new UUID(1, 2)))) {

@@ -20,6 +20,25 @@ class PouchGripTest {
         }
     }
 
+    /** Nothing is in the hand before it has been in the pouch, and the first die appears out of sight. */
+    @Test void theHandGoesInEmpty() {
+        var clock=new PouchGrip.Clock(0);
+        int first=0;
+        while(clock.emptyHanded(first)) first++;
+        assertTrue(first>0);
+        assertTrue(clock.drawn(first));
+        var g=clock.grip(first,0,0);
+        assertTrue(g.tilt().transformInverse(new Vector3f(g.die()).sub(g.bag())).y+PouchGrip.SIZE/2<.04f);
+        clock.draw(2000);
+        assertFalse(clock.emptyHanded(2001),"the die before is put back");
+        clock.close(5000);
+        assertFalse(clock.emptyHanded(5400));
+
+        var hasty=new PouchGrip.Clock(0);
+        hasty.close(100);
+        assertTrue(hasty.emptyHanded(600),"closed before anything was taken");
+    }
+
     @Test void contactTracksTurnedChamferedDie() {
         float half=PouchGrip.SIZE/2;
         for(int i=0;i<100;i++) {

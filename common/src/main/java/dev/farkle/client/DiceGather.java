@@ -12,6 +12,8 @@ final class DiceGather {
     private static final int DROP = 206;
     /** The other hand has taken the cup by then. */
     final int retreat;
+    /** The cup leaves its place: not before the last die has been taken out of its way. */
+    final int leave;
     private final Vector3f[] sources;
     private final int[] order = new int[6];
     private final int[] contact = new int[6];
@@ -63,7 +65,8 @@ final class DiceGather {
             previous = sources[next];
         }
         count = n;
-        pour = Math.max(time + 230 + Math.round(130 * previous.distance(PALM)), pace > 1 ? retreat + 380 : 0);
+        pour = Math.max(time + 270 + Math.round(130 * previous.distance(PALM)), pace > 1 ? retreat + 380 : 0);
+        leave = Math.max(retreat, time + 60);
         withdraw = pour + (count - 1) * FEED + DROP;
         down = withdraw + FarkleSession.LEAN_MS;
         duration = down + (stowing ? 365 : 0);
@@ -85,6 +88,11 @@ final class DiceGather {
 
     boolean visible(int die, int ms) {
         return contact[die] != 0 && ms < landing(index(die));
+    }
+
+    /** Whether the hand has let this die go into the cup. */
+    boolean released(int die, int ms) {
+        return contact[die] != 0 && ms >= landing(index(die)) - DROP;
     }
 
     private static float progress(int ms, int a, int b) {
@@ -168,12 +176,13 @@ final class DiceGather {
     }
 
     Matrix4f cup(int ms, boolean outside) {
-        float lift = progress(ms, retreat, pour - 40);
+        // It gets under the hand just before the first die crosses the rim, so that no die is in its way.
+        float lift = progress(ms, leave, pour + 70);
         float back = progress(ms, withdraw, down);
         Matrix4f end = stowing ? CupCycle.parked() : CupCycle.throwPose(0, true, outside);
         Vector3f at = new Vector3f(CupThrow.REST).lerp(LOAD, lift)
                 .lerp(end.getTranslation(new Vector3f()), back);
-        at.y += .31f * lift * (1-lift) + .38f * back * (1-back);
+        at.y += .26f * lift * (1-lift) + .38f * back * (1-back);
         return new Matrix4f().translate(at).rotate(new Quaternionf().slerp(
                 end.getNormalizedRotation(new Quaternionf()), back));
     }

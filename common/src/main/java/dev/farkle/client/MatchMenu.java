@@ -168,6 +168,7 @@ final class MatchMenu {
         if (person()) {
             g.drawCenteredString(font, text("person_desc"), 150, 133, FarkleScreen.TEXT);
             g.drawCenteredString(font, text("person_desc2"), 150, 145, 0xFFD4C19E);
+            g.drawCenteredString(font, Component.translatable("farkle.setup.person_desc3", dev.farkle.game.TableMatch.DECISION_SECONDS), 150, 157, 0xFFD4C19E);
         } else g.drawCenteredString(font, text(LEVELS[choice[1] - 1].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 156, FarkleScreen.TEXT);
         if (!person()) g.drawCenteredString(font, text(STYLES[choice[2]].name().toLowerCase(Locale.ROOT) + "_desc"), 150, 168, 0xFFD4C19E);
         button(g, font, text("help"), 2, 183, 74, 0, inside(x, y, 2, 183, 74));

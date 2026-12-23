@@ -101,7 +101,7 @@ class FarkleRulesTest {
             game.bank();
             assertEquals(points, game.totals[FarkleGame.HUMAN]);
             assertEquals(FarkleGame.BOT, game.current);
-            game.giveUp();
+            game.end(FarkleGame.BOT);
             assertEquals(FarkleGame.Phase.OVER, game.phase);
             assertEquals(FarkleGame.BOT, game.winner);
             return;
@@ -115,7 +115,7 @@ class FarkleRulesTest {
         game.turnScore = 500;
         game.dice[0] = 2;
         game.toggle(0);
-        game.giveUp();
+        game.end(FarkleGame.BOT);
         assertTrue(game.nothingSelected());
         assertEquals(0, game.turnScore);
         assertEquals(0, game.totals[0]);
@@ -144,7 +144,7 @@ class FarkleRulesTest {
                 }
             }
             int winner = game.winner;
-            game.giveUp();
+            game.end(FarkleGame.BOT);
             assertEquals(winner, game.winner);
             assertEquals(0, game.turnScore);
             assertTrue(game.totals[game.winner] >= FarkleRules.TARGET);

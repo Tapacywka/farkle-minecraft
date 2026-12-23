@@ -40,6 +40,8 @@ public class FarkleScreen extends Screen {
     private static final float TAN = (float) Math.tan(Math.toRadians(35)); // the table camera's FOV is 70
     /** Passing and giving up are held, not tapped, as in the reference. */
     private static final long HOLD_MS = 600;
+    /** The time to decide is shown in red from here on. */
+    private static final int HURRY_MS = 5000;
     private static final String[] ALL_HINTS = {"help", "hold_die", "continue", "bank", "pass", "give_up", "new_game", "leave", "close", "next_page", "previous_page"};
     private static boolean rulesSeen; // the help opens by itself at the first game of a run
 
@@ -88,6 +90,8 @@ public class FarkleScreen extends Screen {
     }
 
     private boolean pendingPouch;
+    /** The player has given up and only takes the dice back. */
+    private boolean leaving;
 
     private void startMatch() {
         if (!session.configuring || session.hasNotice() && !session.invited()) return;
@@ -133,6 +137,10 @@ public class FarkleScreen extends Screen {
             }
             return list;
         }
+        if (leaving) {
+            list.add(new Hint("leave", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, this::onClose));
+            return list;
+        }
         FarkleGame game = session.game;
         list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, this::showRules));
         if (game.phase == FarkleGame.Phase.OVER) {
@@ -151,8 +159,8 @@ public class FarkleScreen extends Screen {
             list.add(new Hint(game.nothingSelected() ? "pass" : "bank", "Q", GLFW.GLFW_KEY_Q, session.canHumanBank(), true, session::humanBank));
         }
         list.add(new Hint("give_up", "Esc", GLFW.GLFW_KEY_ESCAPE, true, true, () -> {
-            session.giveUp();
-            onClose();
+            leaving = session.giveUp();
+            if (!leaving) onClose();
         }));
         return list;
     }
@@ -194,6 +202,10 @@ public class FarkleScreen extends Screen {
         // The bot waits while the help is open; a throw already in the air still lands.
         if (rulesPage == 0 || session.playsPerson() || session.isThrowing()) {
             session.tick();
+        }
+        if (leaving && session.over()) {
+            onClose();
+            return;
         }
         if (holdKey >= 0 && !holdDone && Util.getMillis() - holdStart >= HOLD_MS) {
             holdDone = true;
@@ -246,6 +258,7 @@ public class FarkleScreen extends Screen {
         if (session.configuring && rulesPage == 0) {
             session.hovered = -1;
             hints = List.of();
+            if (session.unloading()) return;
             Component guest = session.company();
             if (guest != null) {
                 // The table stays in sight while the one across chooses their dice.
@@ -277,6 +290,7 @@ public class FarkleScreen extends Screen {
             int goal = session.configuring ? menu.settings().target() : session.game.settings.target();
             navRect = RulesPages.render(graphics, font, width, height, rulesPage, playerName(), guiScale(), goal);
             drawHints(graphics);
+            if (session.humanChoosing() && session.timeLeft(session.frameTime()) >= 0) drawStatus(graphics, session.game);
         }
         if (rulesPage > 0) session.hovered = -1;
     }
@@ -327,18 +341,30 @@ public class FarkleScreen extends Screen {
         g.pose().popPose();
     }
 
-    // One line in the middle of the top edge, quiet while a throw is played.
+    // One line in the middle of the top edge, quiet while a throw is played. Below it runs the time to decide.
     private void drawStatus(GuiGraphics g, FarkleGame game) {
-        if (session.isThrowing()) {
+        if (session.isThrowing() || leaving) {
             return;
         }
+        long left = session.timeLeft(session.frameTime());
         boolean invalid = game.current == FarkleGame.HUMAN && !game.nothingSelected() && game.selectionScore() == 0;
         Component text = invalid ? Component.translatable("farkle.invalid") : status(game);
         int w = font.width(text) + 30;
         g.pose().pushPose();
         g.pose().translate(width / 2f, MARGIN - 4, 0);
         g.pose().scale(hud, hud, 1);
-        panel(g, -w / 2, 0, w, 8);
+        panel(g, -w / 2, 0, w, left < 0 ? 8 : 24);
+        if (left >= 0) {
+            // The digits get larger room than they need, so nothing moves while they change.
+            int color = left <= HURRY_MS ? WARN : game.current == FarkleGame.HUMAN ? GOLD : DIM, bar = w / 2 - 14;
+            float part = left / (1000f * dev.farkle.game.TableMatch.DECISION_SECONDS);
+            g.drawCenteredString(font, String.valueOf((left + 999) / 1000), 0, 13, color);
+            for (int side = -1; side <= 1; side += 2) {
+                int inner = side * 10, outer = side * bar, end = inner + Math.round((outer - inner) * part);
+                g.fill(Math.min(inner, outer), 16, Math.max(inner, outer), 17, 0x30FFFFFF);
+                g.fill(Math.min(inner, end), 16, Math.max(inner, end), 17, 0xFF000000 | color);
+            }
+        }
         g.fill(-w / 2 + 2, 4, -w / 2 + 10, 5, 0xB0000000 | GOLD);
         g.fill(w / 2 - 10, 4, w / 2 - 2, 5, 0xB0000000 | GOLD);
         g.drawCenteredString(font, text, 0, 0, invalid ? WARN : TEXT);
@@ -465,15 +491,19 @@ public class FarkleScreen extends Screen {
 
     private Component status(FarkleGame game) {
         if (game.phase == FarkleGame.Phase.OVER) {
-            if (session.rival != null && session.rival.phase() == dev.farkle.table.TableNet.Rival.Phase.GONE) {
-                return Component.translatable("farkle.rival.gone", session.rival.name());
+            if (session.rival != null && session.rival.phase().ended()) {
+                return Component.translatable("farkle.rival." + session.rival.phase().name().toLowerCase(java.util.Locale.ROOT), session.rival.name());
             }
             if (game.winner == FarkleGame.HUMAN) return Component.translatable("farkle.win");
             return session.rival == null ? Component.translatable("farkle.lose")
                     : Component.translatable("farkle.rival.wins", session.rival.name());
         }
         if (game.phase == FarkleGame.Phase.FARKLE) {
-            return Component.translatable("farkle.farkle");
+            return Component.translatable(session.late ? "farkle.late" : "farkle.farkle");
+        }
+        long away = session.awayLeft(session.frameTime());
+        if (away >= 0 && !session.humanChoosing()) {
+            return Component.translatable("farkle.rival.away", session.rival.name(), (away + 999) / 1000);
         }
         if (game.current == FarkleGame.BOT) {
             return session.rival == null ? Component.translatable("farkle.bot_turn")
@@ -502,7 +532,7 @@ public class FarkleScreen extends Screen {
             return false;
         }
         if (session.configuring && rulesPage == 0) {
-            if (session.company() != null) return true;
+            if (session.company() != null || session.unloading()) return true;
             return menuAction(session.hasNotice() ? menu.clickNotice(mouseX, mouseY, session.rival) : menu.click(mouseX, mouseY));
         }
         Hint h = hintAt(mouseX, mouseY);
@@ -549,6 +579,7 @@ public class FarkleScreen extends Screen {
             session.selection.key(keyCode, session.invited() || menu.person());
             return true;
         }
+        if (session.configuring && rulesPage == 0 && session.unloading() && keyCode != GLFW.GLFW_KEY_ESCAPE) return true;
         if (session.configuring && rulesPage == 0) return menuAction(session.hasNotice() ? MatchMenu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
         if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
             turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);

@@ -30,29 +30,28 @@ public final class PlayerReach {
     static final float SEAT = 1.22f, NECK = .445f, SCALE = .9375f;
     /** How much higher a person gets on the foot rail, and how much further the back may bend from there. */
     static final float RISE = .2f, STRETCH = .36f;
+    /** For the furthest dice they also push the hips towards the table, by this much. */
+    private static final float FORWARD = .22f;
     private static final float STOOL = 1.25f;
     /** Sitting down and getting up take this long. */
     private static final int MOVE_MS = 760;
     private static Stance current;
-    private static Stance armor;
     private static final Map<AbstractClientPlayer, Chair> CHAIRS = new WeakHashMap<>();
-
-    public static void armorFor(Object player) { armor = of(player); }
-    public static Stance armor() { return armor; }
 
     /**
      * @param feet   where the seated model stands in the world
      * @param seated 0 = standing upright, 1 = in the seat
      * @param moved  0 = where the player really stands, 1 = at the table
+     * @param eyes   how far they look at what they do instead of where the player looks, 0..1
      * @param stool  the place of the stool on the floor, or null when they sit on something else
      */
     public record Stance(AbstractClientPlayer player, Vec3 feet, float yaw, float seated, float moved, boolean folded, float lean,
-                         Torso torso, float pitch, float look, Vector3f right, Vector3f left, Vec3 stool) {
+                         Torso torso, float pitch, float look, float eyes, Vector3f right, Vector3f left, Vec3 stool) {
 
         private Stance rising(float amount, boolean far) {
             if (amount >= 1) return this;
             Torso t = new Torso(torso.waist(), new Quaternionf().slerp(torso.turn(), amount), torso.unit());
-            return new Stance(player, feet, yaw, amount, far ? amount > 0 ? 1 : 0 : amount, folded, lean, t, pitch, look,
+            return new Stance(player, feet, yaw, amount, far ? amount > 0 ? 1 : 0 : amount, folded, lean, t, pitch, look, amount,
                     hanging(t, 1).lerp(right, amount), hanging(t, -1).lerp(left, amount), stool);
         }
 
@@ -202,7 +201,8 @@ public final class PlayerReach {
             pitch += .20f + .12f * Math.max(0, gaze.z);
         }
         // For what lies far away they get up a little and sit down again right after.
-        float far = .9f * PouchMotion.ease(.36f - Math.min(right.z, left.z), 0, .42f);
+        float near = Math.min(right.z, left.z);
+        float far = .9f * PouchMotion.ease(.36f - near, 0, .42f) + .55f * PouchMotion.ease(.14f - near, 0, .15f);
         if (far > rise) {
             lean += .11f*(far - rise);
             rise = far;
@@ -212,12 +212,16 @@ public final class PlayerReach {
 
     // From the foot rail of the stool the legs lift the body; on the floor it is high enough above the board already.
     private static float neck(boolean grounded, float unit, float rise) {
-        return grounded ? 13*unit + .035f : NECK + RISE*rise;
+        return grounded ? 13*unit + .035f : NECK + RISE*Math.min(1, rise);
+    }
+
+    static Vector3f waist(boolean grounded, float unit, float rise) {
+        return new Vector3f(0, neck(grounded, unit, rise)-12*unit, SEAT - FORWARD*Math.max(0, rise-1));
     }
 
     /** How the back is best held for what the hands do. */
     static Torso back(Poise.Aim aim, boolean grounded, float unit) {
-        Vector3f waist = new Vector3f(0, neck(grounded, unit, aim.rise())-12*unit, SEAT);
+        Vector3f waist = waist(grounded, unit, aim.rise());
         return Torso.working(waist, unit, aim.lean(), Torso.BEND+STRETCH*aim.rise(), aim.right(), aim.left());
     }
 
@@ -230,13 +234,38 @@ public final class PlayerReach {
         poise.step(aim(seat.playing, grounded, person, now), aim(seat.playing, grounded, person, now+Poise.GLANCE), later,
                 back(later, grounded, unit).turn(), seconds);
         float neck = neck(grounded, unit, poise.rise());
-        Torso torso = new Torso(new Vector3f(0, neck-12*unit, SEAT), poise.turn(), unit);
+        Torso torso = new Torso(waist(grounded, unit, poise.rise()), poise.turn(), unit);
         Vector3f back = seat.turn.transform(new Vector3f(0, 0, 1));
         // The eyes stay on the dice while the back bends further than usual.
         float pitch = poise.pitch() + .45f*Math.max(0, torso.bend()-poise.lean());
-        return new Stance(player, seat.place().add(0, neck-1.501*SCALE*player.getScale(), 0),
+        float forward = SEAT - torso.waist().z;
+        return new Stance(player, seat.place().add(-back.x*forward, neck-1.501*SCALE*player.getScale(), -back.z*forward),
                 (float)Mth.atan2(back.x,-back.z)*Mth.RAD_TO_DEG, 1, 1, grounded, poise.lean(), torso,
-                pitch, poise.look(), poise.right(), poise.left(), grounded ? null : stool(player.level(), seat.middle, back));
+                pitch, poise.look(), 1, poise.right(), poise.left(), grounded ? null : stool(player.level(), seat.middle, back));
+    }
+
+    /**
+     * Somebody on their feet who holds something in front of them.
+     *
+     * @param up   how far the hands have come up from where they hang, 0..1
+     * @param look what they look at
+     */
+    static Stance standing(AbstractClientPlayer player, Vector3f left, Vector3f right, float up, Vector3f look) {
+        float unit = SCALE*player.getScale()/16;
+        Torso torso = new Torso(waist(false, unit, 0), new Quaternionf(), unit);
+        Vector3f way = torso.neck().add(0, 4*unit, 0).sub(look);
+        // On the way up they bend instead of cutting through the body.
+        float out = .30f*up*(1-up);
+        return new Stance(player, Vec3.ZERO, 0, 0, 0, false, 0, torso, (float)Math.atan2(way.y, way.z), (float)Math.atan2(-way.x, way.z), .6f*up,
+                right == null ? Stance.hanging(torso, 1) : Stance.hanging(torso, 1).lerp(right, up).add(0, 0, -out),
+                Stance.hanging(torso, -1).lerp(left, up).add(0, 0, -out), null);
+    }
+
+    /** Turns the space of the player's model into that of the table they sit at, or would sit at. */
+    static void toTable(PoseStack pose, AbstractClientPlayer player) {
+        float unit = SCALE*player.getScale()/16;
+        pose.scale(-1/(16*unit), -1/(16*unit), 1/(16*unit));
+        pose.translate(0, -NECK, -SEAT);
     }
 
     /** Called once for every player about to be drawn. */
@@ -247,7 +276,7 @@ public final class PlayerReach {
         Seat seat = up ? FarkleClient.seat(player) : null;
         Chair chair = CHAIRS.get(player);
         if (chair == null) {
-            if (seat == null) return null;
+            if (seat == null) return current = PouchLook.stance(player);
             CHAIRS.put(player, chair = new Chair());
             if (player.tickCount < 40) chair.from = 1; // was sitting there already when they came into sight
         }
@@ -287,59 +316,57 @@ public final class PlayerReach {
     private static final BentLimb[] RIGHT_LEG = limbs(0,16,0,32);
     private static final BentLimb[] LEFT_LEG = limbs(16,48,0,48);
 
-    // Armor textures use the same right-side UV strip for both limbs on a 64 by 32 sheet.
-    private static final BentLimb ARMOR_ARM = new BentLimb(40,16,4,1,32);
-    private static final BentLimb BOOT = new BentLimb(0,16,4,1,32);
-    private static final BentLimb LEGGING = new BentLimb(0,16,4,.5f,32);
-
     private static BentLimb[] limbs(int u,int v,int ou,int ov) {
         return new BentLimb[]{new BentLimb(u,v,4,0,64),new BentLimb(ou,ov,4,.25f,64),
                 new BentLimb(u,v,3,0,64),new BentLimb(ou,ov,3,.25f,64)};
     }
 
-    private record Draw(PoseStack pose, VertexConsumer out, int light, int overlay, int color, Stance s, float neck, boolean armor) {
-        void limb(Vector3f at, Vector3f upper, Vector3f lower, BentLimb skin, BentLimb layer, int side) {
-            var pivot = new Vector3f(-at.x,neck-at.y,at.z-SEAT).div(16*s.torso.unit());
-            var bend = BentLimb.Bend.between(pivot, upper.mul(-1,-1,1).normalize(), lower.mul(-1,-1,1).normalize());
-            skin.draw(bend,armor && side<0,pose.last(),out,light,overlay,color);
-            if (layer!=null) layer.draw(bend,false,pose.last(),out,light,overlay,color);
-        }
-
-        void arm(int side, Vector3f hand, int index, boolean sleeve) {
-            BentLimb[] parts = side>0 ? RIGHT : LEFT;
-            float unit=s.torso.unit();
-            Vector3f shoulder=s.torso.shoulder(side,index==0?6:5.5f);
-            Vector3f axis=new Vector3f(hand).sub(shoulder);
-            float span=Mth.clamp(axis.length(),.04f,Torso.ARM*unit-.0001f);
-            axis.normalize();
-            float drive=CupCycle.ease(s.lean,.065f,.29f);
-            Vector3f pole=new Vector3f(side*(.91f+.25f*drive),-.61f+.78f*drive,.32f);
-            pole.fma(-pole.dot(axis),axis).normalize();
-            float bend=(float)Math.sqrt(25*unit*unit-span*span*.25f);
-            Vector3f elbow=new Vector3f(shoulder).fma(span*.5f,axis).fma(bend,pole);
-            BentLimb skin = armor ? ARMOR_ARM : parts[index];
-            limb(shoulder,new Vector3f(elbow).sub(shoulder),new Vector3f(shoulder).fma(span,axis).sub(elbow),
-                    skin,sleeve?parts[index+1]:null,side);
-        }
-
-        void leg(int side, boolean pants, boolean inner) {
-            BentLimb[] parts=side>0?RIGHT_LEG:LEFT_LEG;
-            Vector3f hip=new Vector3f(side*.125f,neck-13*s.torso.unit(),SEAT);
-            Vector3f thigh = (s.folded ? new Vector3f(side,.08f,-.36f) : new Vector3f(side*.23f,-.17f,-1)).normalize();
-            Vector3f shin = (s.folded ? new Vector3f(-side*.91f,-.06f,-.36f) : new Vector3f(side*.04f,-1,.16f)).normalize();
-            float lift = hip.y - (NECK-13*s.torso.unit());
-            if (!s.folded && lift > 0) stretch(thigh, shin, 5*s.torso.unit(), lift);
-            Vector3f straight = new Vector3f(0,-1,0);
-            thigh.lerp(straight,1-s.seated).normalize();
-            shin.lerp(straight,1-s.seated).normalize();
-            BentLimb skin = armor ? (inner ? LEGGING : BOOT) : parts[0];
-            limb(hip,thigh,shin,skin,pants?parts[1]:null,side);
-        }
+    static boolean slim(Stance s) {
+        return s.player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
     }
 
-    /** Straightens a leg whose hip has gone up while the foot stays where it is. */
-    static void stretch(Vector3f thigh, Vector3f shin, float length, float lift) {
-        Vector3f foot = new Vector3f(thigh).add(shin).mul(length).sub(0, lift, 0);
+    /** Right arm, left arm, right leg and left leg in the space of the model. */
+    static BentLimb.Bend[] bends(Stance s) {
+        return new BentLimb.Bend[]{arm(s, 1), arm(s, -1), leg(s, 1), leg(s, -1)};
+    }
+
+    private static BentLimb.Bend limb(Stance s, Vector3f at, Vector3f upper, Vector3f lower) {
+        Torso torso = s.torso;
+        var pivot = new Vector3f(-at.x,torso.waist().y+12*torso.unit()-at.y,at.z-torso.waist().z).div(16*torso.unit());
+        return BentLimb.Bend.between(pivot, upper.mul(-1,-1,1).normalize(), lower.mul(-1,-1,1).normalize());
+    }
+
+    private static BentLimb.Bend arm(Stance s, int side) {
+        Vector3f hand = side>0 ? s.right : s.left;
+        float unit=s.torso.unit();
+        Vector3f shoulder=s.torso.shoulder(side,slim(s)?5.5f:6);
+        Vector3f axis=new Vector3f(hand).sub(shoulder);
+        float span=Mth.clamp(axis.length(),.04f,Torso.ARM*unit-.0001f);
+        axis.normalize();
+        float drive=CupCycle.ease(s.lean,.065f,.29f);
+        Vector3f pole=new Vector3f(side*(.91f+.25f*drive),-.61f+.78f*drive,.32f);
+        pole.fma(-pole.dot(axis),axis).normalize();
+        float bend=(float)Math.sqrt(25*unit*unit-span*span*.25f);
+        Vector3f elbow=new Vector3f(shoulder).fma(span*.5f,axis).fma(bend,pole);
+        return limb(s,shoulder,new Vector3f(elbow).sub(shoulder),new Vector3f(shoulder).fma(span,axis).sub(elbow));
+    }
+
+    private static BentLimb.Bend leg(Stance s, int side) {
+        float unit=s.torso.unit();
+        Vector3f hip=new Vector3f(side*.125f,s.torso.waist().y-unit,s.torso.waist().z);
+        Vector3f thigh = (s.folded ? new Vector3f(side,.08f,-.36f) : new Vector3f(side*.23f,-.17f,-1)).normalize();
+        Vector3f shin = (s.folded ? new Vector3f(-side*.91f,-.06f,-.36f) : new Vector3f(side*.04f,-1,.16f)).normalize();
+        float lift = hip.y - (NECK-13*unit);
+        if (!s.folded && lift > 0) stretch(thigh, shin, 5*unit, lift, SEAT-hip.z);
+        Vector3f straight = new Vector3f(0,-1,0);
+        thigh.lerp(straight,1-s.seated).normalize();
+        shin.lerp(straight,1-s.seated).normalize();
+        return limb(s,hip,thigh,shin);
+    }
+
+    /** Straightens a leg whose hip has gone up and forward while the foot stays where it is. */
+    static void stretch(Vector3f thigh, Vector3f shin, float length, float lift, float forward) {
+        Vector3f foot = new Vector3f(thigh).add(shin).mul(length).add(0, -lift, forward);
         float span = Math.min(foot.length(), 2*length-.0001f);
         Vector3f down = foot.normalize();
         Vector3f knee = new Vector3f(thigh).fma(-thigh.dot(down), down).normalize();
@@ -348,18 +375,19 @@ public final class PlayerReach {
         shin.set(down).mul(span/2).fma(-out,knee).div(length);
     }
 
-    /** Turns the model's own trunk and head, so whatever is worn on them follows. The limbs are drawn by render. */
+    /** Turns the model's own trunk and head, so whatever is worn on them follows. For the limbs see WornLimbs. */
     public static void pose(HumanoidModel<?> model, Stance s) {
         Torso torso = s.torso;
         // Model space has x and y the other way round.
         Vector3f neck = torso.neck().sub(torso.waist()).div(torso.unit());
         Quaternionf turn = new Quaternionf(-torso.turn().x, -torso.turn().y, torso.turn().z, torso.turn().w);
         Quaternionf look = new Quaternionf().rotationZYX(model.head.zRot, model.head.yRot, model.head.xRot)
-                .slerp(new Quaternionf().rotationYXZ(s.look, s.pitch, 0), s.seated);
+                .slerp(new Quaternionf().rotationYXZ(s.look, s.pitch, 0), s.eyes);
         place(model.body, neck, turn);
         place(model.head, neck, look);
         model.hat.copyFrom(model.head);
         if (model instanceof PlayerModel<?> skin) skin.jacket.copyFrom(model.body);
+        WornLimbs.mark(model);
     }
 
     static void place(ModelPart part, Vector3f neck, Quaternionf turn) {
@@ -369,17 +397,21 @@ public final class PlayerReach {
         part.setRotation(angles.x, angles.y, angles.z);
     }
 
-    public static void render(HumanoidModel<?> model, Stance s, PoseStack pose, VertexConsumer out,
+    public static void render(PlayerModel<?> model, Stance s, PoseStack pose, VertexConsumer out,
                               int light, int overlay, int color) {
-        PlayerModel<?> skin = model instanceof PlayerModel<?> p ? p : null;
-        Draw draw=new Draw(pose,out,light,overlay,color,s,s.torso.waist().y+12*s.torso.unit(),skin==null);
-        int slim=s.player.getSkin().model()==net.minecraft.client.resources.PlayerSkin.Model.SLIM?2:0;
-        if (model.rightLeg.visible) draw.leg(1,skin!=null && skin.rightPants.visible,model.body.visible);
-        if (model.leftLeg.visible) draw.leg(-1,skin!=null && skin.leftPants.visible,model.body.visible);
-        if (model.rightArm.visible) draw.arm(1,s.right,slim,skin!=null && skin.rightSleeve.visible);
-        if (model.leftArm.visible) draw.arm(-1,s.left,slim,skin!=null && skin.leftSleeve.visible);
+        BentLimb.Bend[] bends = bends(s);
+        int slim = slim(s) ? 2 : 0;
+        ModelPart[] skin = {model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
+        ModelPart[] cloth = {model.rightSleeve, model.leftSleeve, model.rightPants, model.leftPants};
+        BentLimb[][] limbs = {RIGHT, LEFT, RIGHT_LEG, LEFT_LEG};
+        for (int i = 0; i < 4; i++) {
+            int width = i < 2 ? slim : 0;
+            if (!skin[i].visible) continue;
+            limbs[i][width].draw(bends[i],false,pose.last(),out,light,overlay,color);
+            if (cloth[i].visible) limbs[i][width+1].draw(bends[i],false,pose.last(),out,light,overlay,color);
+        }
         model.body.render(pose,out,light,overlay,color);
-        if (skin != null) skin.jacket.render(pose,out,light,overlay,color);
+        model.jacket.render(pose,out,light,overlay,color);
         model.head.render(pose,out,light,overlay,color);
         model.hat.render(pose,out,light,overlay,color);
     }

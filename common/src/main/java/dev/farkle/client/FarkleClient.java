@@ -82,7 +82,8 @@ public final class FarkleClient {
         if (mc.level == null || !(mc.level.getBlockEntity(watch.table()) instanceof DiceTableBlockEntity entity)
                 || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return;
         if (watch.shown().isEmpty()) {
-            WATCHED.remove(entity);
+            FarkleSession at = WATCHED.get(entity);
+            if (at != null) at.unwatch(); // forgotten once the dice are off the table
             return;
         }
         if (owner.get() == entity) {
@@ -92,6 +93,10 @@ public final class FarkleClient {
         FarkleSession at = new FarkleSession(watch.table().immutable(), block.surface());
         at.watch(watch.shown().get());
         WATCHED.put(entity, at);
+    }
+
+    public static void receive(TableNet.Look look) {
+        PouchLook.receive(look);
     }
 
     private static FarkleSession existing(BlockPos table) {
@@ -159,7 +164,11 @@ public final class FarkleClient {
             if (table.sitters().stream().allMatch(s -> s.player().equals(viewer.getUUID()))) return;
             SETUPS.put(table, setup = new TableSetup(table.getBlockPos(), block.surface()));
         }
-        setup.follow(table.sitters(), viewer.getUUID(), viewer.level().getGameTime(), Util.getMillis());
+        FarkleSession match = at(table);
+        setup.follow(table.sitters(), viewer.getUUID(), id -> (match == null || !match.plays(id))
+                && viewer.level().getPlayerByUUID(id) instanceof AbstractClientPlayer player && player.isAlive()
+                && player.distanceToSqr(Vec3.atLowerCornerOf(table.getBlockPos()).add(1, 0, 1)) < 81,
+                viewer.level().getGameTime(), Util.getMillis());
         if (setup.isEmpty()) SETUPS.remove(table);
     }
 

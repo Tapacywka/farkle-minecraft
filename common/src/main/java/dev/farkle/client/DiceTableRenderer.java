@@ -68,7 +68,7 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             }
             Vec3 p = session.position(i, now);
             pose.pushPose();
-            shadow(pose, buffers, p, FarkleSession.DIE, topLight, session.surface());
+            if (!session.inCup(i, now)) shadow(pose, buffers, p, FarkleSession.DIE, topLight, session.surface());
             if (session.game.selected[i]) {
                 Vector4f rest = toClip.transform(pose.last().pose().transform(new Vector4f(
                         (float)die.rest.x, (float)die.rest.y, (float)die.rest.z, 1)));
@@ -81,6 +81,18 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
             pose.mulPose(session.rotation(i, now));
             pose.scale(FarkleSession.DIE, FarkleSession.DIE, FarkleSession.DIE);
             die(session.visibleKind(i), pose, buffers, topLight);
+            pose.popPose();
+        }
+        float fade = session.fade(now);
+        if (fade > 0) for (var ghost : session.ghosts) {
+            float size = FarkleSession.DIE * fade;
+            Vec3 p = ghost.at().subtract(0, (FarkleSession.DIE - size) / 2, 0);
+            shadow(pose, buffers, p, size, topLight, session.surface());
+            pose.pushPose();
+            pose.translate(p.x, p.y, p.z);
+            pose.mulPose(ghost.turn());
+            pose.scale(size, size, size);
+            die(ghost.kind(), pose, buffers, topLight);
             pose.popPose();
         }
         Matrix4f cup = session.cup(now);
@@ -97,12 +109,15 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         Vector3f center = new Vector3f(CupThrow.REST);
         if (opposite) center.mul(-1,1,-1);
         Vec3 at = session.fromTable(center);
-        shadow(pose,buffers,at,CupThrow.CUP_W,light,session.surface());
+        shadow(pose,buffers,at,CupThrow.CUP_W * session.cups(session.frameTime()),light,session.surface());
         pose.pushPose();
         pose.translate(at.x,at.y,at.z);
         var facing = session.tableRotation();
         if (opposite) facing.rotateY(net.minecraft.util.Mth.PI);
         pose.mulPose(facing);
+        float size = session.cups(session.frameTime());
+        pose.translate(0, (size - 1) * CupThrow.CUP_H / 2, 0);
+        pose.scale(size, size, size);
         var stored = session.parkedLoad(opposite);
         filledCup(stored,stored == null ? 0 : stored.length,pose,buffers,light);
         pose.popPose();
@@ -245,11 +260,12 @@ public class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEnti
         int alpha = Math.round(245 * Math.max(0, 1 - height * 2.4f));
         if (alpha == 0) return;
         float r = size * 0.96f + height * 0.12f;
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(SHADOW));
+        // Shadows lie in one plane: this type leaves the depth alone, so they blend instead of flickering.
+        VertexConsumer out = buffers.getBuffer(RenderType.entityShadow(SHADOW));
         for (int i=0; i<4; i++) {
             int u = i/2, v = (i ^ u) & 1;
             out.addVertex(pose.last(), (float)p.x + (2*u-1)*r, floor+.002f, (float)p.z + (2*v-1)*r)
-                    .setColor(255,255,255,alpha).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setColor(0,0,0,alpha).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(light).setNormal(pose.last(),0,1,0);
         }
     }

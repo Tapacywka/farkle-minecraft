@@ -3,6 +3,7 @@ package dev.farkle.table;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
@@ -16,6 +17,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 
 import java.util.List;
 import java.util.Optional;
@@ -79,7 +81,14 @@ public final class TableNet {
             INVITED,
             PLAYING,
             /** This person has given up. */
-            GONE
+            GONE,
+            /** This person has left the table and has not come back in time. */
+            LOST;
+
+            /** The match is over before anyone has reached its goal. */
+            public boolean ended() {
+                return this == GONE || this == LOST;
+            }
         }
 
         static final Codec<Rival> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -95,7 +104,8 @@ public final class TableNet {
             FACES.optionalFieldOf("faces", List.of()).forGetter(TurnStep::faces),
             Codec.LONG.optionalFieldOf("seed", 0L).forGetter(TurnStep::seed),
             DICE_MASK.optionalFieldOf("mask", 0).forGetter(TurnStep::mask),
-            Codec.BOOL.optionalFieldOf("bank", false).forGetter(TurnStep::bank)
+            Codec.BOOL.optionalFieldOf("bank", false).forGetter(TurnStep::bank),
+            Codec.BOOL.optionalFieldOf("late", false).forGetter(TurnStep::late)
     ).apply(i, TurnStep::new));
 
     private static final Codec<Integer> HOVER = Codec.intRange(-1, 5);
@@ -108,7 +118,12 @@ public final class TableNet {
     public record Request(BlockPos table, Kind kind, int move, int mask, int hover, MatchSettings settings, List<DieKind> kit,
                           boolean duel)
             implements CustomPacketPayload {
-        public enum Kind { OPEN, START, PICK, ROLL, BANK, GIVE_UP, LEAVE }
+        public enum Kind {
+            OPEN, START, PICK, ROLL, BANK,
+            /** The time to decide is over. */
+            EXPIRE,
+            GIVE_UP, LEAVE
+        }
 
         public static final Type<Request> TYPE = new Type<>(FarkleMod.id("request"));
         public static final StreamCodec<ByteBuf, Request> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
@@ -245,7 +260,61 @@ public final class TableNet {
         }
     }
 
+    /** The player looks at the dice of a pouch in their hand; {@code die} is its place in the pouch. */
+    public record Inspect(boolean offhand, boolean open, int die, float yaw, float pitch) implements CustomPacketPayload {
+        public static final Type<Inspect> TYPE = new Type<>(FarkleMod.id("inspect"));
+        public static final StreamCodec<ByteBuf, Inspect> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                Codec.BOOL.fieldOf("offhand").forGetter(Inspect::offhand),
+                Codec.BOOL.fieldOf("open").forGetter(Inspect::open),
+                Codec.INT.fieldOf("die").forGetter(Inspect::die),
+                Codec.FLOAT.fieldOf("yaw").forGetter(Inspect::yaw),
+                Codec.FLOAT.fieldOf("pitch").forGetter(Inspect::pitch)
+        ).apply(i, Inspect::new)));
+
+        @Override
+        public Type<Inspect> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * The same for those around. It is repeated every second, so one who comes by sees it as well.
+     *
+     * @param kind the die held above the pouch, absent when that is empty
+     */
+    public record Look(UUID player, boolean open, int die, Optional<DieKind> kind, float yaw, float pitch) implements CustomPacketPayload {
+        public static final Type<Look> TYPE = new Type<>(FarkleMod.id("look"));
+        public static final StreamCodec<ByteBuf, Look> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("player").forGetter(Look::player),
+                Codec.BOOL.fieldOf("open").forGetter(Look::open),
+                Codec.INT.fieldOf("die").forGetter(Look::die),
+                byName(DieKind.class).optionalFieldOf("kind").forGetter(Look::kind),
+                Codec.FLOAT.fieldOf("yaw").forGetter(Look::yaw),
+                Codec.FLOAT.fieldOf("pitch").forGetter(Look::pitch)
+        ).apply(i, Look::new)));
+
+        @Override
+        public Type<Look> type() {
+            return TYPE;
+        }
+    }
+
+    private static final double SIGHT = 48;
+
     private TableNet() {
+    }
+
+    /** Runs on the server thread. Whether there is such a die is looked up here. */
+    public static void receive(ServerPlayer player, Inspect inspect) {
+        if (!Float.isFinite(inspect.yaw()) || !Float.isFinite(inspect.pitch())) return;
+        var pouch = player.getItemInHand(inspect.offhand() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        List<DieKind> dice = pouch.is(FarkleMod.POUCH) ? DicePouch.contents(pouch) : List.of();
+        boolean there = inspect.die() >= 0 && inspect.die() < dice.size();
+        var look = new Look(player.getUUID(), inspect.open() && pouch.is(FarkleMod.POUCH), inspect.die(),
+                there ? Optional.of(dice.get(inspect.die())) : Optional.empty(), inspect.yaw(), inspect.pitch());
+        for (ServerPlayer other : player.serverLevel().players()) {
+            if (other != player && other.distanceToSqr(player) <= SIGHT * SIGHT) toPlayer.accept(other, look);
+        }
     }
 
     /** Runs on the server thread. The position comes from the client, so nothing about it is trusted. */
