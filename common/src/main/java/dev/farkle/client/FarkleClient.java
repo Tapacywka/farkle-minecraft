@@ -30,6 +30,9 @@ public final class FarkleClient {
     /** People who are about to play, by table. */
     private static final Map<DiceTableBlockEntity, TableSetup> SETUPS = new WeakHashMap<>();
 
+    /** The player has used a table since they last left one, so an answer may open its screen. */
+    private static boolean wanted;
+
     private FarkleClient() {
     }
 
@@ -37,14 +40,29 @@ public final class FarkleClient {
         Minecraft.getInstance().setScreen(new PouchScreen(hand));
     }
 
+    /** The player uses a table. The server answers every click, and with a slow connection several are on their way. */
+    public static void use() {
+        wanted = true;
+    }
+
+    static void leave(BlockPos table) {
+        wanted = false;
+        if (Minecraft.getInstance().getConnection() != null) { // a screen also closes when the connection is lost
+            TableNet.toServer.accept(TableNet.Request.of(table, TableNet.Request.Kind.LEAVE, 0, 0));
+        }
+    }
+
     public static void receive(TableNet.State state) {
         if (!state.open()) {
             if (follows(state.table())) session.restore(state);
             return;
         }
+        if (!wanted && !(Minecraft.getInstance().screen instanceof FarkleScreen)) {
+            leave(state.table()); // the answer to an earlier click, but the player has left since
+            return;
+        }
         FarkleSession at = session(state.table());
-        if (at == null) return;
-        at.open(state);
+        if (at == null || !at.open(state)) return;
         Minecraft.getInstance().setScreen(new FarkleScreen(at));
         at.show();
     }

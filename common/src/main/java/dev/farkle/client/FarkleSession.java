@@ -141,6 +141,8 @@ public final class FarkleSession implements Handwork {
     private int move;
     /** The other person at the table; null against the bot. */
     Rival rival;
+    /** What the server has said last about the match and the other person. */
+    private TableNet.State told;
     /** An onlooker's copy: both sides are played by others, and the first of them is the "human" here. */
     private TableNet.Shown watched;
     /** Whose throw is on the table. Their side is the near one in table space, unless it is the bot, who has no hands. */
@@ -521,17 +523,30 @@ public final class FarkleSession implements Handwork {
         steps.addAll(update.steps());
     }
 
-    /** Sitting down again keeps the table as it was left, unless the server knows better. */
-    void open(TableNet.State update) {
+    /**
+     * Sitting down again keeps the table as it was left, unless the server knows better.
+     *
+     * @return whether the screen has to be opened for it
+     */
+    boolean open(TableNet.State update) {
+        // The table was clicked more than once: this answer is older than anything done on the screen since.
+        if (showing && sameNews(update)) return false;
+        told = update;
         MatchState state = update.match().orElse(null);
         boolean keep = !configuring && (state == null
                 ? update.rival().isEmpty() && (game.phase == FarkleGame.Phase.OVER || !steps.isEmpty())
                 : state.move() == move && state.duel() == playsPerson());
         if (!keep) restore(update);
+        return !showing;
+    }
+
+    private boolean sameNews(TableNet.State update) {
+        return told != null && told.match().equals(update.match()) && told.rival().equals(update.rival());
     }
 
     /** Shows the server's state at once, without animating how it came about. */
     void restore(TableNet.State update) {
+        told = update;
         MatchState state = update.match().orElse(null);
         Rival other = update.rival().orElse(null);
         if (other != null && other.phase() == Rival.Phase.GONE) {
@@ -636,9 +651,7 @@ public final class FarkleSession implements Handwork {
         if (!configuring && throwStart >= 0 && !released && !remote(actor)) holdThrow(); // the hands are gone too
         hiddenAt = Util.getMillis();
         FarkleClient.KEYS.leaving(hiddenAt);
-        if (Minecraft.getInstance().getConnection() != null) { // the screen also closes when the connection is lost
-            TableNet.toServer.accept(Request.of(table, Request.Kind.LEAVE, move, 0));
-        }
+        FarkleClient.leave(table);
     }
 
     /** 0 = the player's own view, 1 = the table camera. Eases in on open and out on close. */

@@ -178,6 +178,7 @@ public class DiceTableBlock extends BaseEntityBlock {
                 && level.getBlockEntity(origin(pos, state)) instanceof DiceTableBlockEntity table) {
             table.open(server); // the answer opens the screen
         }
+        if (level.isClientSide) FarkleClient.use();
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }
