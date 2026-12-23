@@ -22,7 +22,7 @@
   <a href="#backstage">Backstage</a>
 </p>
 
-<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2"><b>0.2.0-beta.2</b></a></p>
+<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3"><b>0.2.0-beta.3</b></a></p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -291,12 +291,12 @@ Lay the board on grass, on a floor, or on four barrels standing together. The ru
 
 You need Minecraft 1.21.1 and Java 21. For multiplayer, both the server and every player need the mod.
 
-Download the file for your loader from the [0.2.0-beta.2 release](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2) and put it in your `mods` folder.
+Download the file for your loader from the [0.2.0-beta.3 release](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3) and put it in your `mods` folder.
 
 | Loader | File | Also required |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-fabric-1.21.1-0.2.0-beta.2.jar) | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-neoforge-1.21.1-0.2.0-beta.2.jar) | NeoForge 21.1.80 or newer for 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-fabric-1.21.1-0.2.0-beta.3.jar) | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-neoforge-1.21.1-0.2.0-beta.3.jar) | NeoForge 21.1.80 or newer for 1.21.1 |
 
 This is a beta: everything on this page is in it, but save a copy of a world you care about before you add the mod.
 
@@ -431,7 +431,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
   <a href="#ru-backstage">За кулисами</a>
 </p>
 
-<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2"><b>0.2.0-beta.2</b></a></p>
+<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3"><b>0.2.0-beta.3</b></a></p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -700,12 +700,12 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 Понадобятся Minecraft 1.21.1 и Java 21. Для сетевой игры мод нужен и серверу, и каждому игроку.
 
-Скачайте файл для своего загрузчика со страницы [релиза 0.2.0-beta.2](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.2) и положите его в папку `mods`.
+Скачайте файл для своего загрузчика со страницы [релиза 0.2.0-beta.3](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3) и положите его в папку `mods`.
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-fabric-1.21.1-0.2.0-beta.2.jar) | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.2/farkle-neoforge-1.21.1-0.2.0-beta.2.jar) | NeoForge 21.1.80 или новее для 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-fabric-1.21.1-0.2.0-beta.3.jar) | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-neoforge-1.21.1-0.2.0-beta.3.jar) | NeoForge 21.1.80 или новее для 1.21.1 |
 
 Это бета: в ней есть всё, что описано на этой странице, но перед установкой сделайте копию мира, который вам дорог.
 
