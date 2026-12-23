@@ -1,16 +1,17 @@
 <p align="right"><a href="#russian"><b>Русская версия ↓</b></a></p>
 
 <p align="center">
-  <img src="docs/images/hero-en.jpg" alt="Farkle, a dice game for Minecraft 1.21.1. Two players sit at a table by the hearth, with their cups and a handful of thrown dice between them." width="100%">
+  <img src="docs/images/hero-en.jpg" alt="Farkle, a dice game for Minecraft. Nessa has just turned her cup over, and six dice are in the air above the table." width="100%">
 </p>
 
 <p align="center">
-  <em>It is night outside, and dawn is a long way off. A log cracks in the hearth.<br>
-  The stranger across from you folds their hands on the table and nods at the cup.<br>
-  “Your throw.”</em>
+  <em>It was a night to stay indoors.<br>
+  She came in out of the rain with a pouch of peculiar dice.<br>
+  Magnus had been waiting for someone to play. “First to four thousand?”</em>
 </p>
 
 <p align="center">
+  <a href="#trailer">The trailer</a> ·
   <a href="#table">The table</a> ·
   <a href="#rules">Rules</a> ·
   <a href="#rival">Opponents</a> ·
@@ -25,16 +26,51 @@
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="trailer"></a>
+<h2 align="center">One evening at The Last Die</h2>
+
+<p align="center">
+  <img src="docs/images/trailer.webp" alt="Moments from the trailer: an inn in the rain, a guest at its door, a pouch of dice emptied onto the table, a throw, a lost turn, and one last die rocking on its edge" width="100%">
+</p>
+
+The trailer tells one evening in three minutes. Nessa and Magnus play a whole match to 4,000 points, from the first throw to the last die, and the pictures on this page come from it.
+
+Halfway through, Nessa has a thousand and fifty points in her hand and two dice left to throw. She throws them, and the whole turn is gone. When the cup comes back to her, Magnus is four hundred short of victory, and she needs 1,850 in a single turn.
+
+<details>
+<summary><b>The match, throw by throw</b></summary>
+
+<br>
+
+These are the dice they set aside. An arrow means the rest were thrown again, and a farkle ends the turn with nothing.
+
+| Turn | Player | Dice | Banked | Magnus : Nessa |
+|---:|---|---|---:|---:|
+| 1 | Magnus | <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 600 | 600 : 0 |
+| 2 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 1,100 | 600 : 1,100 |
+| 3 | Magnus | <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 700 | 1,300 : 1,100 |
+| 4 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 1,050 | 1,300 : 2,150 |
+| 5 | Magnus | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> *hot dice* → <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2,000 | 3,300 : 2,150 |
+| 6 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> *farkle* | — | 3,300 : 2,150 |
+| 7 | Magnus | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> | 300 | 3,600 : 2,150 |
+| 8 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> *hot dice* → <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> *hot dice* → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2,450 | **3,600 : 4,600** |
+
+Magnus brought a favourable die and an even one, Nessa a lucky, a weighted and an odd one. The other dice were ordinary.
+
+</details>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="table"></a>
 <p align="center"><img src="docs/images/lantern.svg" alt="Stencil of a lit lantern" width="240"></p>
 <h2 align="center">Chapter I. A table by the fire</h2>
 
 **Farkle** is an old tavern game of luck and nerve. Six dice, one cup, and one question you will be asking yourself all evening: *once more, or enough?*
 
-This mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs.
+This mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs. So does everyone else in the room.
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="A throw in first person: the player takes the cup, shakes it with both hands, turns it over, and six dice roll out across the table" width="85%">
+  <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa turns her cup over, and the dice tumble out, knock against each other and come to rest" width="85%">
 </p>
 
 - Play **against the bot** or **another player**, to 1,000, 2,000, 4,000 or 10,000 points.
@@ -51,7 +87,7 @@ This mod puts a real table into Minecraft. The dice lie on the wood, not in an i
 <p align="center"><img src="docs/images/cup.svg" alt="Stencil of dice flying out of a cup" width="280"></p>
 <h2 align="center">Chapter II. Once more, or enough</h2>
 
-<p align="center"><em>Luck visits everyone. Few know how to leave with it.</em></p>
+<p align="center"><em>A thousand and fifty points. Bank them? Or throw two dice for more?</em></p>
 
 1. **The throw.** A turn begins with all six dice.
 2. **The choice.** Set aside at least one die that scores.
@@ -60,6 +96,17 @@ This mod puts a real table into Minecraft. The dice lie on the wood, not in an i
 5. **Hot dice.** All six scored? Take them up again. The points of the turn stay with you.
 
 The first to score the chosen number of points wins.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/farkle.jpg" alt="Nessa looks up from the table with folded hands, her four dice in a row beside her"></td>
+    <td width="50%"><img src="docs/images/last-die.jpg" alt="A single die has come to rest showing a one, and the others stand in a row behind it"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Nothing scores. The whole turn is lost</em></td>
+    <td align="center"><em>One die left, and it shows a one: hot dice</em></td>
+  </tr>
+</table>
 
 | Combination | Dice | Points |
 |---|---|---:|
@@ -96,7 +143,7 @@ The menu takes the mouse, W/S and A/D or the arrow keys, Enter and Esc. A and D 
 <h2 align="center">Chapter III. The one across the table</h2>
 
 <p align="center">
-  <img src="docs/images/tavern.jpg" alt="Two players at the table in front of the hearth: one leans over their dice, the other waits with folded hands" width="100%">
+  <img src="docs/images/tavern.jpg" alt="Nessa and Magnus face each other across the table in front of the hearth, and the guests of the inn look on" width="100%">
 </p>
 
 ### A person
@@ -131,12 +178,12 @@ The server runs the match, and the match is kept with the table. If you left the
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="A player has risen and leans over the pouch opened on the table while the other watches"></td>
-    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view of an open pouch of coloured dice: a hand holds an odd die up close, and a row of six chosen dice lies below"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Nessa empties her pouch: coloured dice pour out onto the green leather"></td>
+    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view of the open pouch: a hand reaches for a coloured die, and the row of six chosen dice lies below"></td>
   </tr>
   <tr>
     <td align="center"><em>Your opponent chooses their dice</em></td>
-    <td align="center"><em>Your turn to choose: pick a die up and look it over</em></td>
+    <td align="center"><em>Choose your six, and may the odds be yours</em></td>
   </tr>
 </table>
 
@@ -177,6 +224,12 @@ Before a match your character takes the pouch from the belt, sets it on the tabl
 
 <p align="center"><em>Anyone can play with an honest die. The others you will have to go and find.</em></p>
 
+<p align="center">
+  <img src="docs/images/odds-en.jpg" alt="A favourable die held above the pouch, with the odds of its six faces: 33.3, 0, 5.6, 5.6, 33.3 and 22.2 percent" width="100%">
+</p>
+
+Open the pouch in your hand, hold Shift, and every die will tell you what it is worth.
+
 | | Die | What they say of it | Where to look | Chance per chest |
 |:---:|---|---|---|---:|
 | <img src="docs/images/die-even.png" alt="" width="48"> | **Even** | Fond of order and of pairs. Even numbers are four times as likely | Chest minecart in an abandoned mineshaft | 15% |
@@ -212,6 +265,10 @@ The chance is rolled once, when a chest is first filled. Chests that have alread
 <h2 align="center">Chapter VI. The travelling board</h2>
 
 <p align="center"><em>The tavern ends where the roof does. The game does not.</em></p>
+
+<p align="center">
+  <img src="docs/images/board-rain.jpg" alt="The dice board lies on the grass beside a campfire in the rain, with two cups on it and a lantern on a barrel nearby" width="100%">
+</p>
 
 Lay the board on grass, on a floor, or on four barrels standing together. The rules, the pouch and the opponents are the same; only the view sits lower.
 
@@ -252,9 +309,11 @@ Then put the file for your loader in your `mods` folder.
 | **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
 | **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 or newer for 1.21.1 |
 
+The `main` branch also has one fix made since that version: with a slow connection, clicking a table several times no longer makes you look as if you had left it. To build with the fix, leave out `--branch v0.2.0-beta.1`.
+
 In Creative mode the table, board, pouch and dice are in the Functional Blocks tab. You can also use `/give @s farkle:dice_table`, or `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-**Not here yet:** stakes, a limit on waiting for an opponent who left, and a time limit for a move. The tavern in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
+**Not here yet:** stakes, a limit on waiting for an opponent who left, and a time limit for a move. The inn in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -337,13 +396,18 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
-  <em>The candle has burned halfway down. Six dice lie on the board, and every one of them scored.<br>
-  Enough, or once more?</em>
+  <img src="docs/images/inn-en.jpg" alt="The inn at night in the rain, warm light in its windows and a glowing sign: The Last Die" width="100%">
+</p>
+
+<p align="center">
+  <em>The rain has not stopped, and the window of The Last Die is still lit.<br>
+  Once more, or enough?</em>
 </p>
 
 <p align="center">
   <sub>Created by <b>Tapacywka</b>. Licensed under <a href="LICENSE">CC0 1.0</a>.<br>
-  Pictures were taken in the game, with brightness and colour adjusted. Not affiliated with Mojang or Microsoft.</sub>
+  The pictures were filmed in the game for the trailer, with cinematic light and depth of field added. The dice of that match<br>
+  were picked for a good story; the rules and the scoring are the real ones. Not affiliated with Mojang or Microsoft.</sub>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -355,16 +419,17 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <br>
 
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Фаркл — игра в кости для Minecraft 1.21.1. Двое сидят за столом у очага, между ними стаканчики и брошенные кости." width="100%">
+  <img src="docs/images/hero.jpg" alt="Фаркл — игра в кости для Minecraft. Несса только что опрокинула стаканчик, и шесть костей летят над столом." width="100%">
 </p>
 
 <p align="center">
-  <em>За окном ночь, и до рассвета далеко. В очаге трещит полено.<br>
-  Незнакомец напротив кладёт руки на стол и кивает на стаканчик:<br>
-  «Твой бросок».</em>
+  <em>В такую ночь из дома не выходят.<br>
+  Она пришла из дождя с мешочком необычных костей.<br>
+  Магнус давно ждал, с кем бы сыграть. «До четырёх тысяч?»</em>
 </p>
 
 <p align="center">
+  <a href="#ru-trailer">Трейлер</a> ·
   <a href="#ru-table">Стол</a> ·
   <a href="#ru-rules">Правила</a> ·
   <a href="#ru-rival">Соперник</a> ·
@@ -379,16 +444,51 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="ru-trailer"></a>
+<h2 align="center">Один вечер в «Последней кости»</h2>
+
+<p align="center">
+  <img src="docs/images/trailer.webp" alt="Мгновения из трейлера: трактир под дождём, гостья у двери, кости высыпаются из мешочка на стол, бросок, потерянный ход и последняя кость, которая качается на ребре" width="100%">
+</p>
+
+Трейлер рассказывает об одном вечере за три минуты. Несса и Магнус играют целую партию до 4000 очков, от первого броска до последней кости, и кадры на этой странице взяты оттуда.
+
+В середине партии у Нессы на руках тысяча пятьдесят очков и две кости. Она бросает их, и весь ход сгорает. Когда стаканчик возвращается к ней, Магнусу до победы не хватает четырёхсот, а ей нужно 1850 за один ход.
+
+<details>
+<summary><b>Партия бросок за броском</b></summary>
+
+<br>
+
+Показаны отложенные кости. Стрелка значит, что остальные бросили снова, а фаркл заканчивает ход ни с чем.
+
+| Ход | Игрок | Кости | Записано | Магнус : Несса |
+|---:|---|---|---:|---:|
+| 1 | Магнус | <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 600 | 600 : 0 |
+| 2 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 1100 | 600 : 1100 |
+| 3 | Магнус | <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 700 | 1300 : 1100 |
+| 4 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 1050 | 1300 : 2150 |
+| 5 | Магнус | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> *горячие кости* → <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2000 | 3300 : 2150 |
+| 6 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> *фаркл* | — | 3300 : 2150 |
+| 7 | Магнус | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> | 300 | 3600 : 2150 |
+| 8 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> *горячие кости* → <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> *горячие кости* → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2450 | **3600 : 4600** |
+
+Магнус принёс благосклонную и чётную кости, Несса — счастливую, утяжелённую и нечётную. Остальные были обычными.
+
+</details>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="ru-table"></a>
 <p align="center"><img src="docs/images/lantern.svg" alt="Трафарет: зажжённый фонарь" width="240"></p>
 <h2 align="center">Глава I. Стол у огня</h2>
 
 **Фаркл** — старая трактирная игра на удачу и выдержку. Шесть костей, один стаканчик и один вопрос, который придётся задавать себе весь вечер: *ещё раз или хватит?*
 
-Этот мод ставит в Minecraft настоящий стол. Кости лежат на нём, а не в окошке интерфейса: их встряхивают в стаканчике, они стучат о дерево, сталкиваются, покачиваются на ребре и замирают. Руки берут каждую кость и откладывают её в ряд. Тот, кто сидит напротив, видит ваши движения, а вы — его.
+Этот мод ставит в Minecraft настоящий стол. Кости лежат на нём, а не в окошке интерфейса: их встряхивают в стаканчике, они стучат о дерево, сталкиваются, покачиваются на ребре и замирают. Руки берут каждую кость и откладывают её в ряд. Тот, кто сидит напротив, видит ваши движения, а вы — его. И все остальные в зале тоже.
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="Бросок от первого лица: игрок берёт стаканчик, встряхивает его двумя руками, опрокидывает, и шесть костей раскатываются по столу" width="85%">
+  <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают" width="85%">
 </p>
 
 - Партия **с ботом** или **с другим игроком**, до 1000, 2000, 4000 или 10 000 очков.
@@ -405,7 +505,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <p align="center"><img src="docs/images/cup.svg" alt="Трафарет: кости вылетают из стаканчика" width="280"></p>
 <h2 align="center">Глава II. Ещё раз или хватит</h2>
 
-<p align="center"><em>Удача приходит к каждому. Уйти вместе с ней умеют немногие.</em></p>
+<p align="center"><em>Тысяча пятьдесят очков. Записать? Или бросить ещё две кости?</em></p>
 
 1. **Бросок.** Ход начинается со всех шести костей.
 2. **Выбор.** Отложите хотя бы одну кость, которая приносит очки.
@@ -414,6 +514,17 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 5. **Горячие кости.** Все шесть принесли очки? Берите их снова, очки хода остаются с вами.
 
 Побеждает тот, кто первым запишет выбранное число очков.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/farkle.jpg" alt="Несса подняла взгляд от стола и сложила руки, рядом стоят в ряд её четыре кости"></td>
+    <td width="50%"><img src="docs/images/last-die.jpg" alt="Одинокая кость остановилась на единице, за ней в ряд стоят остальные"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Ни одного очка. Весь ход сгорел</em></td>
+    <td align="center"><em>Осталась одна кость, и на ней единица: горячие кости</em></td>
+  </tr>
+</table>
 
 | Комбинация | Кости | Очки |
 |---|---|---:|
@@ -450,7 +561,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <h2 align="center">Глава III. Тот, кто сидит напротив</h2>
 
 <p align="center">
-  <img src="docs/images/tavern.jpg" alt="Двое игроков за столом перед очагом: один наклонился к своим костям, другой ждёт, сложив руки" width="100%">
+  <img src="docs/images/tavern.jpg" alt="Несса и Магнус сидят друг напротив друга за столом перед очагом, гости трактира смотрят" width="100%">
 </p>
 
 ### Человек
@@ -485,12 +596,12 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Игрок привстал и наклонился над раскрытым на столе мешочком, второй смотрит"></td>
-    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Вид от первого лица: раскрытый мешочек с цветными костями, рука держит нечётную кость, внизу ряд из шести выбранных"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Несса раскрывает мешочек: цветные кости высыпаются на зелёную кожу"></td>
+    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Вид от первого лица: рука тянется к цветной кости в раскрытом мешочке, внизу лежит ряд из шести выбранных"></td>
   </tr>
   <tr>
     <td align="center"><em>Соперник выбирает, чем играть</em></td>
-    <td align="center"><em>Ваш выбор: кость можно взять в руку и рассмотреть</em></td>
+    <td align="center"><em>Выберите свои шесть, и пусть вам повезёт</em></td>
   </tr>
 </table>
 
@@ -531,6 +642,12 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 <p align="center"><em>Честной костью играет каждый. За остальными придётся сходить.</em></p>
 
+<p align="center">
+  <img src="docs/images/odds.jpg" alt="Благосклонная кость в руке над мешочком и шансы её граней: 33,3, 0, 5,6, 5,6, 33,3 и 22,2 процента" width="100%">
+</p>
+
+Откройте мешочек в руке, зажмите Shift, и каждая кость сама скажет, чего стоит.
+
 | | Кость | Что о ней говорят | Где искать | Шанс на сундук |
 |:---:|---|---|---|---:|
 | <img src="docs/images/die-even.png" alt="" width="48"> | **Чётная** | Любит порядок и пары. 2, 4 и 6 выпадают вчетверо чаще | Вагонетка с сундуком в заброшенной шахте | 15% |
@@ -566,6 +683,10 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <h2 align="center">Глава VI. Доска в дорогу</h2>
 
 <p align="center"><em>Таверна кончается там, где кончается крыша. Игра — нет.</em></p>
+
+<p align="center">
+  <img src="docs/images/board-rain.jpg" alt="Доска для костей лежит на траве у костра под дождём, на ней два стаканчика, рядом на бочке горит фонарь" width="100%">
+</p>
 
 Доску можно положить на траву, на пол или на четыре бочки, поставленные рядом. Правила, мешочек и соперник те же, только камера опускается ниже.
 
@@ -606,9 +727,11 @@ cd farkle-minecraft
 | **Fabric** | `fabric/build/libs/farkle-fabric-1.21.1-0.2.0-beta.1.jar` | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
 | **NeoForge** | `neoforge/build/libs/farkle-neoforge-1.21.1-0.2.0-beta.1.jar` | NeoForge 21.1.80 или новее для 1.21.1 |
 
+В ветке `main` есть ещё одно исправление, сделанное после этой версии: при медленном соединении несколько щелчков по столу больше не заставляют вас выглядеть ушедшим. Чтобы собрать мод вместе с ним, уберите из команды `--branch v0.2.0-beta.1`.
+
 В творческом режиме стол, доска, мешочек и кости лежат во вкладке функциональных блоков. Команды для выдачи: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-**Чего пока нет:** ставок, срока ожидания для ушедшего соперника и ограничения времени на ход. Сама таверна с картинок тоже не входит в мод: она построена из обычных блоков Minecraft.
+**Чего пока нет:** ставок, срока ожидания для ушедшего соперника и ограничения времени на ход. Сам трактир с картинок тоже не входит в мод: он построен из обычных блоков Minecraft.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -691,13 +814,18 @@ cd farkle-minecraft
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
-  <em>Свеча догорела до середины. На доске шесть костей, и все показали очки.<br>
-  Хватит — или ещё раз?</em>
+  <img src="docs/images/inn.jpg" alt="Трактир ночью под дождём, тёплый свет в окнах и светящаяся вывеска «Последняя кость»" width="100%">
+</p>
+
+<p align="center">
+  <em>Дождь не кончился, и окно «Последней кости» ещё горит.<br>
+  Ещё раз или хватит?</em>
 </p>
 
 <p align="center">
   <sub>Автор — <b>Tapacywka</b>. Лицензия — <a href="LICENSE">CC0 1.0</a>.<br>
-  Кадры сняты в игре, яркость и цвет подправлены. Мод не связан с Mojang и Microsoft.</sub>
+  Кадры сняты в игре для трейлера, добавлены киношный свет и глубина резкости. Броски той партии подобраны ради хорошей<br>
+  истории, правила и подсчёт очков настоящие. Мод не связан с Mojang и Microsoft.</sub>
 </p>
 
 </details>
