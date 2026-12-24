@@ -363,7 +363,7 @@ The rules of a world belong to its server.
 
 **[Farkle — a dice game](https://www.youtube.com/watch?v=xYM1YJFppdI)**, also [in Russian](https://www.youtube.com/watch?v=p8SeeD3O59E). It is filmed in the game without a shader pack; the light, the haze and the depth of field are added for the film. The dice of its match are picked for a good story, the rules and the scoring are the real ones.
 
-Music co-authored by **Elysium**: [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE), used with permission. The original theme “Adventure (Emerald Trail)” from Wynncraft was written by Salted. The licence of the mod does not cover the music.
+Music co-authored by **Elysium**: [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE). The original theme “Adventure (Emerald Trail)” from Wynncraft was written by Salted. The licence of the mod does not cover the music.
 
 </details>
 
@@ -839,7 +839,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 **[Фаркл — игра в кости](https://www.youtube.com/watch?v=p8SeeD3O59E)**, есть и [на английском](https://www.youtube.com/watch?v=xYM1YJFppdI). Он снят в игре без шейдеров; свет, дымка и размытие фона добавлены для ролика. Броски его партии подобраны ради хорошей истории, правила и подсчёт очков настоящие.
 
-Соавтор музыкального сопровождения: **Elysium**, [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE), использовано с разрешения. Оригинальная тема — «Adventure (Emerald Trail)» из Wynncraft, композитор Salted. Лицензия мода на музыку не распространяется.
+Соавтор музыкального сопровождения: **Elysium**, [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE). Оригинальная тема — «Adventure (Emerald Trail)» из Wynncraft, композитор Salted. Лицензия мода на музыку не распространяется.
 
 </details>
 
