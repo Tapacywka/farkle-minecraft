@@ -3,6 +3,7 @@ package dev.farkle.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.farkle.DicePouch;
+import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
@@ -100,7 +101,7 @@ public class DiceTableBlockEntity extends BlockEntity {
                 TableNet.MATCH.fieldOf("match").forGetter(d -> d.match().state())
         ).apply(i, (seats, match) -> new Duel(seats, new TableMatch(match, RANDOM))));
 
-        /** 0 or 1, or -1 for a stranger. */
+        /** 0 or 1, or -1 for anybody else. */
         int seat(UUID player) {
             return seats.get(0).player().equals(player) ? 0 : seats.get(1).player().equals(player) ? 1 : -1;
         }
@@ -291,9 +292,9 @@ public class DiceTableBlockEntity extends BlockEntity {
             boolean own = matches.get(guest.host()) != null
                     && matches.get(guest.host()).partner().filter(p -> p.id().equals(guest.id())).isPresent();
             alone = atTable.contains(guest.host()) ? 0 : alone + 1;
-            boolean stranger = seated != null && !seated.equals(guest.host())
+            boolean somebodyElse = seated != null && !seated.equals(guest.host())
                     || solo != null && (partner == null || !partner.id().equals(guest.id()));
-            if (duel != null || offer != null || stranger || alone > (own ? 20 * TableMatch.RETURN_SECONDS : 40)) {
+            if (duel != null || offer != null || somebodyElse || alone > (own ? 20 * FarkleConfig.get().away : 40)) {
                 dismiss();
                 tellSeats();
             } else {
@@ -409,14 +410,15 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     // When the server ends a turn by itself: after the time to decide and 12 seconds for every step on show.
     private static int patience(int steps) {
-        return 20 * (TableMatch.DECISION_SECONDS + 12 * steps);
+        int decision = FarkleConfig.get().decision;
+        return decision == 0 ? Integer.MAX_VALUE : 20 * (decision + 12 * steps);
     }
 
     /** One who has left loses after a while, but only to somebody who waits; one who is here has to decide. */
     private void watchClocks() {
         for (int seat = 0; seat < 2; seat++) {
             if (attends(seat)) away[seat] = 0;
-            else if (attends(1 - seat) && (away[seat] += BEAT) >= 20 * TableMatch.RETURN_SECONDS) {
+            else if (attends(1 - seat) && (away[seat] += BEAT) >= 20 * FarkleConfig.get().away) {
                 lose(seat, Rival.Phase.LOST);
                 return;
             }
@@ -488,6 +490,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** The player used the table. */
     public void open(ServerPlayer player) {
         if (!near(player)) return;
+        TableNet.toPlayer.accept(player, new TableNet.Terms(FarkleConfig.get().rules()));
         dropStaleOffer();
         String other = takenBy(player);
         if (other != null) {

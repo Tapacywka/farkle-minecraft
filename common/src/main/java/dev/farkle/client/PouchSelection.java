@@ -120,11 +120,11 @@ final class PouchSelection {
             turnedAt = now;
             tell(Handle.Act.TURN, -1);
         }
-        // The dice stay where they are until the one across the table is there to see them thrown.
-        return spread.done(now) && (pouch().end() != Pouch.End.THROW || session.stranger.settled(now));
+        return spread.done(now);
     }
 
-    void hud(GuiGraphics g, Font font, int w, int h, int x, int y, boolean shift, long now) {
+    void hud(GuiGraphics g, Font font, Canvas canvas, int x, int y, boolean shift, long now) {
+        int w = canvas.width(), h = canvas.height();
         spread.hover = -1;
         boolean busy = spread.busy(now);
         int held = pouch().held();
@@ -133,19 +133,23 @@ final class PouchSelection {
         int target = held >= 0 ? held : spread.hover;
         if (spread.hover >= 0) {
             var die = hits[spread.hover];
-            Hud.marker(g, Math.round(die.x), Math.round(die.y), Math.round(.78f * die.r), false, true);
+            Hud.marker(g, canvas.at(die.x), canvas.at(die.y), canvas.at(.78f * die.r), canvas.mark(), false, true);
         }
         DieKind kind = target < 0 ? null : target < collection.size() ? collection.get(target) : DieKind.ORDINARY;
-        hint.draw(g, font, w, h, kind, "", shift, held < 0, now);
+        hint.draw(g, font, w, kind, "", shift, held < 0, now);
         if (held >= 0) {
             Hud.line(g, font, Component.translatable("farkle.pouch.rotate"), w, h - 18);
             return;
         }
         Hud.line(g, font, Component.translatable(now < fullUntil ? "farkle.pouch.full" : "farkle.pouch.choose"), w,
                 h - 33);
-        g.drawString(font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, Hud.GOLD);
-        var label = Component.translatable("farkle.pouch.start");
-        g.drawString(font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
+        var count = Component.translatable("farkle.pouch.count", spread.taken(now));
+        Hud.shade(g, 8, h - 17, font.width(count), 8);
+        g.drawString(font, count, 8, h - 17, Hud.GOLD);
+        String keys = Component.translatable("farkle.pouch.start").getString();
+        int wide = Hud.keysWidth(font, keys);
+        Hud.shade(g, w - wide - 8, h - 17, wide, 8);
+        Hud.keys(g, font, keys, w - wide - 8, h - 17, Hud.TEXT, true);
     }
 
     void render(long now, Matrix4f clip, PoseStack pose, MultiBufferSource buffers, int light) {

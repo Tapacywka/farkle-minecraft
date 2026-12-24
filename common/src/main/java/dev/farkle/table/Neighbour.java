@@ -2,6 +2,7 @@ package dev.farkle.table;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.MatchSettings.Difficulty;
 import dev.farkle.game.MatchSettings.Style;
@@ -30,7 +31,7 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
     public static final TagKey<EntityType<?>> PLAYERS = TagKey.create(Registries.ENTITY_TYPE, FarkleMod.id("dice_players"));
     /** One with this scoreboard tag is never asked. */
     private static final String REFUSES = "farkle.none";
-    private static final double REACH = 10, HEIGHT = 3;
+    private static final double HEIGHT = 3;
     /** As many as the menu offers. */
     private static final int MOST = 8;
 
@@ -66,8 +67,10 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
 
     /** Those who can be asked to this table, the nearest first. */
     public static List<Mob> around(ServerLevel level, BlockPos table) {
+        FarkleConfig config = FarkleConfig.get();
+        if (!config.locals) return List.of();
         Vec3 middle = Vec3.atLowerCornerOf(table).add(1, 0, 1);
-        return level.getEntitiesOfClass(Mob.class, AABB.ofSize(middle, 2 * REACH, 2 * HEIGHT, 2 * REACH),
+        return level.getEntitiesOfClass(Mob.class, AABB.ofSize(middle, 2 * config.distance, 2 * HEIGHT, 2 * config.distance),
                         mob -> mob.getType().is(PLAYERS) && free(mob) && !Guest.elsewhere(mob, table)).stream()
                 .sorted(Comparator.comparingDouble(mob -> mob.distanceToSqr(middle))).limit(MOST).toList();
     }

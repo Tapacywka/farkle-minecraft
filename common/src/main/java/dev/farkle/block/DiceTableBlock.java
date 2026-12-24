@@ -52,17 +52,13 @@ public class DiceTableBlock extends BaseEntityBlock {
 
     private static VoxelShape outline(int corner) {
         return Shapes.or(
-                part(corner, 1, 0, 1, 4, 3, 4),
-                part(corner, 1.5, 3, 1.5, 3, 5, 3),
-                part(corner, 1, 8, 1, 4, 3, 4),
-                part(corner, 5, 9, 2, 11, 2, 1),
-                part(corner, 2, 9, 5, 1, 2, 11),
-                part(corner, .5, 11, .5, 15.5, 1, 15.5),
+                part(corner, 2, 0, 2, 3, 12, 3),
+                part(corner, 5, 10, 3, 11, 2, 1),
+                part(corner, 3, 10, 5, 1, 2, 11),
                 box(0, 12, 0, 16, 14, 16),
-                part(corner, 2.5, 14, 2.5, 13.5, .5, 13.5),
-                part(corner, 2, 14.5, 2, 14, 1.5, 14),
-                part(corner, 2, 16, 2, 14, 1, 1.5),
-                part(corner, 2, 16, 3.5, 1.5, 1, 12.5));
+                part(corner, 1, 14, 1, 15, 2, 15),
+                part(corner, 1, 16, 1, 15, 1, 2),
+                part(corner, 1, 16, 3, 2, 1, 13));
     }
 
     @Override

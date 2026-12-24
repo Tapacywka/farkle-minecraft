@@ -1,7 +1,5 @@
 package dev.farkle.client;
 
-import dev.farkle.game.TableMatch;
-
 /**
  * The time two people have to decide and to come back to the table, counted from the moment the dice are seen.
  */
@@ -34,7 +32,8 @@ final class DecisionClock {
 
     /** Milliseconds left to decide. */
     long left(long now) {
-        return Math.max(0, since + 1000L * TableMatch.DECISION_SECONDS - now);
+        int most = FarkleClient.rules.decision();
+        return most == 0 ? Long.MAX_VALUE : Math.max(0, since + 1000L * most - now);
     }
 
     /** Whether the time for this decision has run out just now. That is so only once. */
@@ -59,6 +58,6 @@ final class DecisionClock {
 
     /** Milliseconds the opponent has left to come back. */
     long awayLeft(long now) {
-        return Math.max(0, awayFrom + 1000L * TableMatch.RETURN_SECONDS - now);
+        return Math.max(0, awayFrom + 1000L * FarkleClient.rules.away() - now);
     }
 }

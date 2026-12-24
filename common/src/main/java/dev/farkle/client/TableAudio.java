@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -152,7 +153,8 @@ final class TableAudio {
     private void play(Cue cue, BlockPos table) {
         Vec3 pos = cue.point.add(table.getX(), table.getY(), table.getZ());
         float pitch = 1 + ThreadLocalRandom.current().nextFloat(-.035f, .035f);
-        float gain = Math.min(.58f, cue.volume);
+        float gain = Math.min(.58f, cue.volume) * FarkleConfig.get().volume / 100;
+        if (gain <= 0) return;
         Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(
                 FarkleMod.id("table." + cue.sound), SoundSource.BLOCKS, gain, pitch,
                 SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,

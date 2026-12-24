@@ -10,7 +10,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
@@ -25,9 +28,11 @@ import java.util.function.BiConsumer;
 @Mod(FarkleMod.ID)
 public final class FarkleNeoForge {
     /** Only the same versions can talk to each other. */
-    private static final String NETWORK = "3";
+    private static final String NETWORK = "4";
 
-    public FarkleNeoForge(IEventBus modBus) {
+    public FarkleNeoForge(IEventBus modBus, ModContainer container) {
+        FarkleConfig.load(FMLPaths.CONFIGDIR.get());
+        if (FMLEnvironment.dist.isClient()) FarkleNeoForgeClient.offerSettings(container);
         modBus.addListener(FarkleNeoForge::register);
         modBus.addListener(FarkleNeoForge::addToCreativeTab);
         modBus.addListener(FarkleNeoForge::registerMessages);

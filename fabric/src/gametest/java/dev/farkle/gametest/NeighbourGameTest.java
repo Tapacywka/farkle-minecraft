@@ -1,8 +1,10 @@
 package dev.farkle.gametest;
 
 import dev.farkle.block.DiceTableBlockEntity;
+import dev.farkle.game.FarkleRules;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.TurnStep;
 import dev.farkle.table.Guest;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
@@ -75,6 +77,11 @@ public class NeighbourGameTest implements FabricGameTest {
         TableNet.receive(player, Request.of(table(helper).getBlockPos(), Request.Kind.BANK, move, 0));
     }
 
+    /** A decision, or a throw that scores nothing and leaves none to make. */
+    private static boolean isAnswer(TurnStep step) {
+        return !step.isThrow() || !FarkleRules.hasScoring(step.faces().stream().mapToInt(Integer::intValue).toArray());
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
     public void aNeighbourComesAndPlays(GameTestHelper helper) {
         var player = atTable(helper);
@@ -99,7 +106,7 @@ public class NeighbourGameTest implements FabricGameTest {
                     "sits opposite, not at " + helper.relativeVec(villager.position()));
             bank(helper, player);
             helper.assertTrue(told(player).stream()
-                    .anyMatch(p -> p instanceof TableNet.Steps s && s.steps().stream().anyMatch(step -> !step.isThrow())),
+                    .anyMatch(p -> p instanceof TableNet.Steps s && s.steps().stream().anyMatch(NeighbourGameTest::isAnswer)),
                     "and decides something");
         }).thenIdle(40).thenExecute(() -> {
             helper.assertTrue(table(helper).isAttended(villager.getUUID()), "keeps sitting");

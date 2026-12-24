@@ -138,13 +138,17 @@ public final class PouchScreen extends Screen {
         buffers.endBatch();
         p.popPose();
         // The text is in front of the arms.
+        Canvas canvas = Canvas.of(font, width, height);
+        int wide = canvas.width(), high = canvas.height();
         p.pushPose();
         p.translate(0, 0, 2000);
-        if (dice.isEmpty()) Hud.line(g, font, Component.translatable("farkle.pouch.empty"), width, 18);
-        else hint.draw(g, font, width, height, dice.get(index), "   " + (index + 1) + " / " + dice.size(),
+        canvas.begin(g);
+        if (dice.isEmpty()) Hud.line(g, font, Component.translatable("farkle.pouch.empty"), wide, 18);
+        else hint.draw(g, font, wide, dice.get(index), "   " + (index + 1) + " / " + dice.size(),
                 hasShiftDown(), false, now);
-        Hud.line(g, font, Component.translatable("farkle.pouch.instructions"), width, height - 34);
-        Hud.line(g, font, Component.translatable("farkle.pouch.look"), width, height - 17);
+        Hud.line(g, font, Component.translatable("farkle.pouch.instructions"), wide, high - 34);
+        Hud.line(g, font, Component.translatable("farkle.pouch.look"), wide, high - 17);
+        canvas.end(g);
         p.popPose();
     }
 

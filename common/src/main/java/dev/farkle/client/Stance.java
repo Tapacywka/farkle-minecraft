@@ -30,10 +30,19 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, fl
                 hanging(t, 1).lerp(right, amount), hanging(t, -1).lerp(left, amount), stool);
     }
 
-    /** Draws the stool from the place the model is drawn from. It is pushed up from the floor as its owner sits down. */
+    /** Draws the stool from the place the model is drawn from. */
     public void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 standing, float partialTick) {
+        drawStool(pose, buffers, player.getPosition(partialTick).add(offset(standing, partialTick)));
+    }
+
+    /**
+     * It is pushed up from the floor as its owner sits down.
+     *
+     * @param from where the pose is
+     */
+    void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 from) {
         if (stool == null || seated <= 0) return;
-        Vec3 at = stool.subtract(player.getPosition(partialTick).add(offset(standing, partialTick)));
+        Vec3 at = stool.subtract(from);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(180 - yaw));

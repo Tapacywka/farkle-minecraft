@@ -147,7 +147,7 @@ final class CupUnload implements Handwork {
             Quaternionf held = cupAt(leaving(i, t)).getNormalizedRotation(new Quaternionf())
                     .slerp(new Quaternionf().rotateY(.5f * i), Ease.smooth(out));
             Quaternionf turn = new Quaternionf(side.turn()).mul(held).mul(dice[i].rotation());
-            Props.die(dice[i].kind(), Props.Make.SOLID, at, turn, size, pose, buffers, light);
+            Props.die(dice[i].kind(), at, turn, size, pose, buffers, light);
         }
         Props.cup(side, cupAt(t), null, pose, buffers, light);
         if (outside) return;

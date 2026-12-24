@@ -15,7 +15,7 @@ final class DieHint {
         return value / 10 + (value % 10 == 0 ? "" : separator + value % 10) + "%";
     }
 
-    void draw(GuiGraphics g, Font font, int width, int height, DieKind kind, String suffix,
+    void draw(GuiGraphics g, Font font, int width, DieKind kind, String suffix,
               boolean odds, boolean hover, long now) {
         if (kind == null) {
             current = null;
@@ -28,37 +28,32 @@ final class DieHint {
         if (reveal < .025f) return;
         var title = Component.translatable("item.farkle." + kind.id()).append(suffix);
         var note = Component.translatable("farkle.die." + kind.id());
-        var controls = Component.translatable(hover ? "farkle.pouch.hover" : "farkle.pouch.odds");
-        int half = Math.max(109, (Math.max(font.width(title), font.width(note)) + 17) / 2);
-        float scale = Math.min(1f, Math.min((width - 18f) / (2 * half), height / 260f));
-        int alpha = Math.round(255 * reveal) << 24;
+        String controls = Component.translatable(hover ? "farkle.pouch.hover" : "farkle.pouch.odds").getString();
+        int wide = Hud.sheetWidth(Math.max(214, Math.max(font.width(title), font.width(note)) + 16)), middle = wide / 2;
+        float scale = Math.min(1f, (width - 8f) / (wide + 2 * Hud.FRAME));
         g.pose().pushPose();
-        g.pose().translate(width / 2f, 4 + 4 * reveal, 0);
+        g.pose().translate(width / 2f, 4 * reveal, 0);
         g.pose().scale(scale, scale, 1);
-        RenderSystem.setShaderColor(1, 1, 1, reveal);
-        Hud.panel(g, -half, 0, 2 * half, odds ? 44 : 38);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        g.drawCenteredString(font, title, 0, 2, alpha | Hud.GOLD);
+        g.pose().translate(-middle, Hud.BATTLEMENT, 0);
+        g.setColor(1, 1, 1, reveal);
+        Hud.note(g, wide, 46);
+        Hud.ink(g, font, title, middle, 5, Hud.BLOOD);
         if (odds) {
             var texture = Props.dieTexture(kind);
             String separator = Component.translatable("farkle.pouch.decimal").getString();
             RenderSystem.enableBlend();
-            RenderSystem.setShaderColor(1, 1, 1, reveal);
             for (int i = 0; i < 6; i++) {
-                int x = (2 * i - 5) * 17;
-                RulesPages.die(g, texture, x - 7, 14, i + 1, 14);
+                int x = middle + (2 * i - 5) * 17, value = kind.tenthsOfPercent(i + 1);
+                RulesPages.die(g, texture, x - 7, 17, i + 1, 14);
+                Hud.ink(g, font, Component.literal(chance(value, separator)), x, 34,
+                        value == 0 ? Hud.BLOOD : value > 167 ? Hud.INK : Hud.FADED);
             }
-            RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.disableBlend();
-            for (int i = 0; i < 6; i++) {
-                int value = kind.tenthsOfPercent(i + 1);
-                int color = value == 0 ? 0xDE9985 : value > 167 ? Hud.GOLD : Hud.TEXT;
-                g.drawCenteredString(font, chance(value, separator), (2 * i - 5) * 17, 32, alpha | color);
-            }
         } else {
-            g.drawCenteredString(font, note, 0, 15, alpha | Hud.TEXT);
-            g.drawCenteredString(font, controls, 0, 28, alpha | 0xCEC19E);
+            Hud.ink(g, font, note, middle, 17, Hud.INK);
+            Hud.keys(g, font, controls, middle - Hud.keysWidth(font, controls) / 2, 32, Hud.FADED, false);
         }
+        g.setColor(1, 1, 1, 1);
         g.pose().popPose();
     }
 }

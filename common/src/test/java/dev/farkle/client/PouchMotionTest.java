@@ -220,9 +220,9 @@ class PouchMotionTest {
                     if (s < back.falls(i)) assertTrue(p.y > .6f * DIE / 2, where + " in the board");
                     last = at;
                 }
-                assertTrue(back.falls(i) < back.look() + 40, "left behind: " + i);
-                var end = back.die(i, back.look());
-                Vector3f belly = back.bag(back.look()).point(new Vector3f(0, .1f, 0));
+                assertTrue(back.falls(i) < back.swept() + 40, "left behind: " + i);
+                var end = back.die(i, back.swept());
+                Vector3f belly = back.bag(back.swept()).point(new Vector3f(0, .1f, 0));
                 assertTrue(belly.distance(end.x, end.y, end.z) < .13f,
                         n + " " + i + " is not inside: " + belly.distance(end.x, end.y, end.z));
             }

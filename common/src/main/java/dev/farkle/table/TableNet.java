@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.farkle.DicePouch;
+import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
@@ -89,6 +90,7 @@ public final class TableNet {
         channel.toClient(Pick.TYPE, Pick.CODEC);
         channel.toClient(Watch.TYPE, Watch.CODEC);
         channel.toClient(Look.TYPE, Look.CODEC);
+        channel.toClient(Terms.TYPE, Terms.CODEC);
     }
 
     static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
@@ -247,6 +249,18 @@ public final class TableNet {
 
         @Override
         public Type<Around> type() {
+            return TYPE;
+        }
+    }
+
+    /** The rules of this world, told to everybody who sits down. */
+    public record Terms(FarkleConfig.Rules rules) implements CustomPacketPayload {
+        public static final Type<Terms> TYPE = new Type<>(FarkleMod.id("terms"));
+        public static final StreamCodec<ByteBuf, Terms> CODEC = ByteBufCodecs.fromCodec(
+                FarkleConfig.Rules.CODEC.xmap(Terms::new, Terms::rules));
+
+        @Override
+        public Type<Terms> type() {
             return TYPE;
         }
     }

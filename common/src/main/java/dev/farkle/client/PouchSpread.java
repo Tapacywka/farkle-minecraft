@@ -109,16 +109,6 @@ final class PouchSpread implements Handwork {
         return closed >= 0;
     }
 
-    /** The dice are chosen and the rest goes back into the pouch. That is when the stranger begins to appear. */
-    boolean hiding(long now) {
-        return closed >= 0 && pouch.end() == Pouch.End.THROW && now >= closed;
-    }
-
-    /** The pouch leaves the board, and its owner looks up at whoever has come. */
-    boolean lifted(long now) {
-        return hiding(now) && now >= closed + (back == null ? 0 : back.look());
-    }
-
     /** How far the hands have gone with the pouch, 0..1. */
     float leaving(long now) {
         return Ease.smooth((now - closed - away() + 420) / 400f);
@@ -393,7 +383,7 @@ final class PouchSpread implements Handwork {
             if (!within) Props.shadow(pose, buffers, at, size, light, side.surface());
             if (hits != null) hits[i].project(toClip, pose, at);
             Quaternionf lies = new Quaternionf(side.turn()).mul(turn).mul(Board.FACE_UP[i < count() ? i % 6 : i - count()]);
-            Props.die(kind(i), Props.Make.SOLID, at, lies, size, pose, buffers, light);
+            Props.die(kind(i), at, lies, size, pose, buffers, light);
         }
         loading(now, pose, buffers, light);
     }
@@ -424,10 +414,10 @@ final class PouchSpread implements Handwork {
             if (!gather.released(slot, ms)) Props.shadow(pose, buffers, at, Board.DIE, light, side.surface());
             Quaternionf turn = new Quaternionf(side.turn()).rotateY(gather.yaw(slot, ms, 0))
                     .mul(Board.FACE_UP[pouch.face(slot) - 1]);
-            Props.die(pouch.kind(slot), Props.Make.SOLID, at, turn, Board.DIE, pose, buffers, light);
+            Props.die(pouch.kind(slot), at, turn, Board.DIE, pose, buffers, light);
         }
         int inside = 0;
         while (inside < packed.length && ms >= gather.landing(inside)) inside++;
-        Props.cup(side, gather.cup(ms, outside), packed, inside, Props.Make.SOLID, pose, buffers, light);
+        Props.cup(side, gather.cup(ms, outside), packed, inside, pose, buffers, light);
     }
 }

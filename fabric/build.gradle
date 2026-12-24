@@ -50,3 +50,8 @@ loom {
         }
     }
 }
+
+// Only the compiler needs the outlines of Mod Menu.
+tasks.withType(Jar).configureEach {
+    exclude 'com/terraformersmc/**'
+}

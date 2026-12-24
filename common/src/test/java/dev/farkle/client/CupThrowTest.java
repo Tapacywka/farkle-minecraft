@@ -229,7 +229,7 @@ class CupThrowTest {
             boolean stowing = n % 2 == 0;
             var sources = new Vector3f[6];
             var yaw = new float[6];
-            var thrown = new DiceMotion(new Random(n), stowing ? 63 : 1 + rng.nextInt(63), List.of());
+            var thrown = new DiceMotion(new Random(n), stowing ? 63 : 1 + rng.nextInt(63), true, List.of());
             for (int i = 0; i < 6; i++) {
                 if (thrown.tracks[i] != null) {
                     sources[i] = thrown.tracks[i].position(thrown.duration).add(0, Board.DIE / 2, 0);

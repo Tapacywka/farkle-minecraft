@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import dev.farkle.FarkleConfig;
 import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
@@ -42,6 +43,8 @@ public final class FarkleClient {
     private static @Nullable TableNet.Around around;
     /** The player has used a table since they last left one. An answer may open its screen. */
     private static boolean wanted;
+    /** What the server allows at its tables. */
+    static FarkleConfig.Rules rules = FarkleConfig.Rules.USUAL;
 
     private FarkleClient() {
     }
@@ -53,6 +56,7 @@ public final class FarkleClient {
         BODIES.clear();
         session = null;
         owner = new WeakReference<>(null);
+        rules = FarkleConfig.Rules.USUAL;
         around = null;
         wanted = false;
         PlayerReach.forget();
@@ -94,6 +98,7 @@ public final class FarkleClient {
             case TableNet.Pick pick -> receive(pick);
             case TableNet.Watch watch -> receive(watch);
             case TableNet.Look look -> PouchLook.receive(look);
+            case TableNet.Terms terms -> rules = terms.rules();
             default -> throw new IllegalArgumentException("Not a message for the player: " + news.type().id());
         }
     }
@@ -225,12 +230,6 @@ public final class FarkleClient {
         return setup == null ? null : setup.row(player);
     }
 
-    /** The stranger who comes to the one who puts their pouch away here, handed over to the match that begins, or null. */
-    static @Nullable Stranger coming(BlockPos table) {
-        TableSetup setup = setup(table);
-        return setup == null ? null : setup.handOver();
-    }
-
     static Component company(BlockPos table) {
         TableSetup setup = setup(table);
         var level = Minecraft.getInstance().level;
@@ -286,7 +285,6 @@ public final class FarkleClient {
         followSetup(table);
         FarkleSession at = at(table);
         if (at == null) return;
-        at.stranger.tick();
         at.tickAlone();
         if (at.deserted(table::isAttended)) WATCHED.remove(table);
     }

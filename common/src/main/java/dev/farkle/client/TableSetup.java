@@ -4,15 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Sitter;
-import net.minecraft.Util;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaternionf;
 
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -52,10 +49,6 @@ final class TableSetup {
     private final BlockPos table;
     private final TableAudio audio = new TableAudio();
     private final Map<UUID, Place> places = new LinkedHashMap<>();
-    /** Whoever plays against the bot has them come while the pouch goes back to the belt. */
-    private Stranger stranger;
-    /** They have gone over to the match already, although the pouch of their opponent is still known here. */
-    private boolean gone;
 
     TableSetup(BlockPos table, double surface) {
         this.table = table;
@@ -63,7 +56,7 @@ final class TableSetup {
     }
 
     boolean isEmpty() {
-        return places.isEmpty() && stranger == null;
+        return places.isEmpty();
     }
 
     /** Whether something is still being put away or taken out of sight. Matches wait for that. */
@@ -93,32 +86,6 @@ final class TableSetup {
     @Nullable PouchSpread row(UUID player) {
         Place place = places.get(player);
         return place != null && place.spread != null && place.spread.pouch().end() == Pouch.End.THROW ? place.spread : null;
-    }
-
-    private Place lonely(long now) {
-        for (Place place : places.values()) if (place.spread != null && place.spread.hiding(now)) return place;
-        return null;
-    }
-
-    private void expectStranger(long now) {
-        Place host = lonely(now);
-        if (host == null) gone = false;
-        if (stranger == null && host != null && !gone) {
-            var across = new Quaternionf(host.side.turn()).rotateY(Mth.PI);
-            stranger = new Stranger(table);
-            stranger.follow(() -> lonely(Util.getMillis()) != null,
-                    body -> new PlayerReach.Seat(body, null, Vec3.atLowerCornerOf(table).add(middle), across));
-        }
-        if (stranger == null) return;
-        stranger.tick();
-        if (stranger.gone(now) && host == null) stranger = null;
-    }
-
-    Stranger handOver() {
-        Stranger coming = stranger;
-        gone = coming != null;
-        stranger = null;
-        return coming;
     }
 
     /** The match goes on with that row. */
@@ -188,7 +155,6 @@ final class TableSetup {
             }
         }
         // While one is still busy the others keep their places too.
-        expectStranger(now);
         if (!busy(now)) places.keySet().removeIf(id -> sitters.stream().noneMatch(s -> s.player().equals(id)));
         audio.playDue(now, table);
     }
@@ -204,7 +170,6 @@ final class TableSetup {
             var dice = place.spread != null ? place.spread.done(now) ? place.spread.packed() : null : place.dice();
             Props.cup(place.side, CupCycle.parked(), dice, pose, buffers, light);
         }
-        if (stranger != null) stranger.renderAlone(now, pose, buffers, light);
     }
 
     /** How this person sits here, or null. */

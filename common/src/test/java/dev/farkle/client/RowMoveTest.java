@@ -21,7 +21,7 @@ class RowMoveTest {
         int over = 0;
         Random rng = new Random(77);
         for (int seed = 0; seed < 600; seed++) {
-            var motion = new DiceMotion(rng, 63, List.of());
+            var motion = new DiceMotion(rng, 63, true, List.of());
             Vector3f from = motion.tracks[0].position(motion.duration), to = place(seed % 5).sub(0, Board.DIE / 2, 0);
             List<Vector3f> lying = new ArrayList<>();
             for (int i = 1; i < 6; i++) lying.add(motion.tracks[i].position(motion.duration));

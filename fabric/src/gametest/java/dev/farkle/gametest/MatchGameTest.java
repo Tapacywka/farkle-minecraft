@@ -1,5 +1,6 @@
 package dev.farkle.gametest;
 
+import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
@@ -46,6 +47,8 @@ import java.util.stream.Stream;
 public class MatchGameTest implements FabricGameTest {
     private static final List<DieKind> PLAIN = Collections.nCopies(6, DieKind.ORDINARY);
     static final Map<UUID, List<CustomPacketPayload>> SENT = new HashMap<>();
+    /** The rules of the world everybody has been told about, apart from the rest. */
+    private static final Map<UUID, TableNet.Terms> TERMS = new HashMap<>();
     private static boolean listening;
 
     private static void listen() {
@@ -54,7 +57,8 @@ public class MatchGameTest implements FabricGameTest {
         var send = TableNet.toPlayer;
         TableNet.toPlayer = (player, payload) -> {
             if (!(payload instanceof TableNet.Around)) {
-                SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
+                if (payload instanceof TableNet.Terms terms) TERMS.put(player.getUUID(), terms);
+                else SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
             }
             send.accept(player, payload);
         };
@@ -96,6 +100,22 @@ public class MatchGameTest implements FabricGameTest {
     private static TableNet.Steps start(GameTestHelper helper, ServerPlayer player) {
         TableNet.receive(player, Request.start(table(helper), MatchSettings.DEFAULT, List.of(), false));
         return last(helper, player, TableNet.Steps.class);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "terms")
+    public void theServerTellsItsRules(GameTestHelper helper) {
+        var config = FarkleConfig.get();
+        try {
+            config.decision = 40;
+            config.away = 300;
+            var player = atTable(helper);
+            use(helper, player);
+            helper.assertValueEqual(TERMS.get(player.getUUID()).rules(), new FarkleConfig.Rules(40, 300), "rules");
+            TestPlayers.leave(player);
+        } finally {
+            config.reset(true);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)

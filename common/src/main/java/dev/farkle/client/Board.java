@@ -10,8 +10,8 @@ import org.joml.Quaternionf;
 final class Board {
     /** The edge of a die. */
     static final float DIE = .106f;
-    /** From the middle to the rails: inside the 28-unit board, each of them takes 1.5 model units. */
-    static final double FIELD_EDGE = (14 - 1.5) / 16;
+    /** From the middle to the rails: the board is 30 pixels wide, and each of them takes two. */
+    static final double FIELD_EDGE = 13 / 16.;
     /** Where dice that have been set aside lie. */
     static final double KEPT_ROW = FIELD_EDGE - .07;
     /** Puts face n (index n-1) on top of a die, whose own faces are +Y=1, +Z=2, +X=3, -X=4, -Z=5, -Y=6. */

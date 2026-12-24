@@ -28,9 +28,10 @@ public final class DiceLoot {
     public static void add(ResourceLocation id, Consumer<LootPool.Builder> append) {
         if (!id.getNamespace().equals("minecraft")) return;
         var find = CHESTS.get(id.getPath());
-        if (find == null) return;
+        float chance = find == null ? 0 : FarkleConfig.get().chance(find.chance());
+        if (chance <= 0) return;
         append.accept(LootPool.lootPool()
-                .when(LootItemRandomChanceCondition.randomChance(find.chance()))
+                .when(LootItemRandomChanceCondition.randomChance(chance))
                 .add(LootItem.lootTableItem(FarkleMod.DICE.get(find.kind()))));
     }
 }

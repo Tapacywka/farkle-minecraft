@@ -12,7 +12,7 @@ import java.util.List;
 final class FadingDice {
     static final int FADE_MS = 340;
 
-    record Left(Vec3 at, Quaternionf turn, DieKind kind, Props.Make make) {
+    record Left(Vec3 at, Quaternionf turn, DieKind kind) {
     }
 
     private List<Left> dice = List.of();
@@ -38,8 +38,8 @@ final class FadingDice {
         if (size <= 0) return;
         for (Left die : dice) {
             Vec3 at = die.at.subtract(0, (Board.DIE - size) / 2, 0);
-            Props.shadow(pose, buffers, at, size, light, surface, die.make);
-            Props.die(die.kind, die.make, at, die.turn, size, pose, buffers, light);
+            Props.shadow(pose, buffers, at, size, light, surface);
+            Props.die(die.kind, at, die.turn, size, pose, buffers, light);
         }
     }
 }

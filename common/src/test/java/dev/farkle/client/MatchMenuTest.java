@@ -32,7 +32,7 @@ class MatchMenuTest {
 
     @Test void aPersonHasNeitherSkillNorStyle() {
         var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
-        assertFalse(menu.person(), "the stranger always has time");
+        assertFalse(menu.person(), "the bot always has time");
         menu.click(38, 92);
         assertTrue(menu.person());
         menu.click(38, 130); // the rows below are gone
@@ -55,7 +55,7 @@ class MatchMenuTest {
         var menu = new MatchMenu(MatchSettings.DEFAULT, () -> around);
         menu.key(GLFW_KEY_DOWN);
         menu.key(GLFW_KEY_LEFT);
-        assertTrue(menu.person(), "nobody is there between the stranger and a person");
+        assertTrue(menu.person(), "nobody is there between the bot and a person");
         for (int i = 0; i < 5; i++) around.add(neighbour(i));
         menu.key(GLFW_KEY_RIGHT);
         assertEquals(neighbour(0), menu.neighbour());
@@ -72,7 +72,7 @@ class MatchMenuTest {
         menu.key(GLFW_KEY_ENTER);
         assertFalse(menu.person());
         assertEquals(MatchSettings.Difficulty.NORMAL, menu.settings().difficulty(),
-                "the stranger plays when everybody has gone");
+                "the bot plays when everybody has gone");
     }
 
     @Test void anInvitationOpensTheMenuWithItsAuthor() {
@@ -88,13 +88,14 @@ class MatchMenuTest {
 
     @Test void clicksAndKeyboardUseTheSameOptions() {
         var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
-        menu.click(265, 55);
+        menu.click(300, 55);
         menu.click(38, 130);
         menu.click(38, 168);
         assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.EASY, MatchSettings.Style.CAUTIOUS), menu.settings());
         assertEquals(HELP, menu.click(22, 220));
-        assertEquals(START, menu.click(152, 220));
-        assertEquals(LEAVE, menu.click(258, 220));
+        assertEquals(SETTINGS, menu.click(100, 220));
+        assertEquals(START, menu.click(220, 220));
+        assertEquals(LEAVE, menu.click(300, 220));
         assertEquals(NONE, menu.click(152, 200));
     }
 }

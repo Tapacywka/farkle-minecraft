@@ -27,7 +27,7 @@ class TorsoTest {
     @Test void handKeepsToTheDiceWithoutStretchingTheArm() {
         int samples = 0, missed = 0;
         for (int seed = 0; seed < 300; seed++) {
-            var motion = new DiceMotion(new Random(seed), seed % 63 + 1, List.of());
+            var motion = new DiceMotion(new Random(seed), seed % 63 + 1, true, List.of());
             Vector3f[] sources = new Vector3f[6];
             for (int i = 0; i < 6; i++) {
                 if (motion.tracks[i] != null) sources[i] = motion.tracks[i].position(motion.duration).add(0, .053f, 0);
