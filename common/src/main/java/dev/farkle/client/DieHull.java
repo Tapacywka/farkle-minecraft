@@ -3,13 +3,11 @@ package dev.farkle.client;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Separating axes for the corner-cut cube drawn by TableMeshes. */
+/** Separating axes for a die. */
 final class DieHull {
     private static final float HALF = Board.DIE / 2;
-    private static final float INSET = Board.DIE * TableMeshes.CUT;
-    private static final float DIAMETER_SQ = 4 * (2 * HALF * HALF + (HALF - INSET) * (HALF - INSET));
-    private final Vector3f[] edges = new Vector3f[9];
-    private final Vector3f[] faces = new Vector3f[7];
+    private static final float DIAMETER_SQ = 12 * HALF * HALF;
+    private final Vector3f[] edges = new Vector3f[3];
     private final Vector3f cross = new Vector3f();
     final Vector3f normal = new Vector3f();
     float penetration;
@@ -17,7 +15,6 @@ final class DieHull {
 
     DieHull() {
         for (int i = 0; i < edges.length; i++) edges[i] = new Vector3f();
-        for (int i = 0; i < faces.length; i++) faces[i] = i < 3 ? edges[i] : new Vector3f();
         set(new Quaternionf());
     }
 
@@ -25,26 +22,13 @@ final class DieHull {
         q.transformPositiveX(edges[0]);
         q.transformPositiveY(edges[1]);
         q.transformPositiveZ(edges[2]);
-        // Cutting each corner adds diagonal edges and a triangular face.
-        for (int i = 0; i < 3; i++) {
-            Vector3f a = edges[i], b = edges[(i + 1) % 3];
-            a.add(b, edges[3 + 2 * i]);
-            a.sub(b, edges[4 + 2 * i]);
-        }
-        edges[3].add(edges[2], faces[3]);
-        edges[3].sub(edges[2], faces[4]);
-        edges[4].add(edges[2], faces[5]);
-        edges[4].sub(edges[2], faces[6]);
         width = extent(edges[0].x, edges[1].x, edges[2].x);
         height = extent(edges[0].y, edges[1].y, edges[2].y);
         depth = extent(edges[0].z, edges[1].z, edges[2].z);
     }
 
     static float extent(float x, float y, float z) {
-        x = Math.abs(x);
-        y = Math.abs(y);
-        z = Math.abs(z);
-        return HALF * (x + y + z) - INSET * Math.min(x, Math.min(y, z));
+        return HALF * (Math.abs(x) + Math.abs(y) + Math.abs(z));
     }
 
     private float project(Vector3f axis) {
@@ -58,8 +42,8 @@ final class DieHull {
                 Math.abs(dz) >= depth + b.depth) return false;
         out.set(0, Float.POSITIVE_INFINITY, 0);
         penetration = Float.POSITIVE_INFINITY;
-        for (Vector3f n : faces) if (separated(n, b, dx, dy, dz, out)) return false;
-        for (Vector3f n : b.faces) if (separated(n, b, dx, dy, dz, out)) return false;
+        for (Vector3f n : edges) if (separated(n, b, dx, dy, dz, out)) return false;
+        for (Vector3f n : b.edges) if (separated(n, b, dx, dy, dz, out)) return false;
         for (Vector3f aEdge : edges) for (Vector3f bEdge : b.edges) {
             aEdge.cross(bEdge, cross);
             if (cross.lengthSquared() > 1e-10f && separated(cross, b, dx, dy, dz, out)) return false;

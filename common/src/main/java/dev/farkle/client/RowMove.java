@@ -44,7 +44,7 @@ final class RowMove {
                         step * .015f * (float) Math.sin(angle));
                 float edge = DiceMotion.EDGE - .72f * Board.DIE;
                 if (Math.abs(p.x) <= edge && Math.abs(p.z) <= edge && free(p, row) && free(p, lying)
-                        && Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= DiceMotion.CUP_ROOM) return p;
+                        && DiceMotion.fromCup(p.x, p.z).length() >= DiceMotion.CUP_ROOM) return p;
             }
         }
         return null;

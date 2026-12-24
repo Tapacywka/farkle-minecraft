@@ -12,15 +12,18 @@ import java.util.List;
 final class FadingDice {
     static final int FADE_MS = 340;
 
-    record Left(Vec3 at, Quaternionf turn, DieKind kind, Props.Make make) {
+    record Left(Vec3 at, Quaternionf turn, DieKind kind) {
     }
 
     private List<Left> dice = List.of();
+    private Vec3 drift = Vec3.ZERO;
     private long start = Long.MIN_VALUE / 2;
 
-    void leave(List<Left> left, long now) {
+    /** @param drift how far they move on the way */
+    void leave(List<Left> left, Vec3 drift, long now) {
         if (left.isEmpty()) return;
         dice = List.copyOf(left);
+        this.drift = drift;
         start = now;
     }
 
@@ -34,12 +37,12 @@ final class FadingDice {
     }
 
     void render(long now, PoseStack pose, MultiBufferSource buffers, int light, float surface) {
-        float size = Board.DIE * size(now);
+        float left = size(now), size = Board.DIE * left;
         if (size <= 0) return;
         for (Left die : dice) {
-            Vec3 at = die.at.subtract(0, (Board.DIE - size) / 2, 0);
-            Props.shadow(pose, buffers, at, size, light, surface, die.make);
-            Props.die(die.kind, die.make, at, die.turn, size, pose, buffers, light);
+            Vec3 at = die.at.subtract(0, (Board.DIE - size) / 2, 0).add(drift.scale(1 - left));
+            Props.shadow(pose, buffers, at, size, light, surface);
+            Props.die(die.kind, at, die.turn, size, pose, buffers, light);
         }
     }
 }

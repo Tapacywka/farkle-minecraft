@@ -122,8 +122,8 @@ final class CupUnload implements Handwork {
     }
 
     /** The arm of the viewer's own hand. */
-    private Matrix4f arm(boolean left, long now) {
-        Vector3f p = hand(left, now), dir = new Vector3f(p).sub(left ? -.78f : .78f, .55f, 1.62f);
+    Matrix4f arm(boolean left, long now) {
+        Vector3f p = hand(left, now), dir = Grip.Arms.OWN.way(p, left);
         if (dir.z > -.1f) dir.z = -.1f;
         dir.normalize();
         if (left) return CupThrow.reach(p, dir, true);
@@ -135,26 +135,21 @@ final class CupUnload implements Handwork {
         return CupThrow.reach(p, dir, false);
     }
 
-    void render(long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** @param scale how large it all is drawn, 0..1 */
+    void render(long now, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
         float t = time(now);
         for (int i = 0; i < dice.length; i++) {
             var p = die(i, dice.length, t);
             if (p.w <= 0) continue;
-            float size = Board.DIE * p.w, out = falling(i, t);
+            float size = Board.DIE * p.w * scale, out = falling(i, t);
             Vec3 at = side.at(new Vector3f(p.x, p.y, p.z));
             if (out > 0) Props.shadow(pose, buffers, at, size, light, side.surface());
             // In the cup it turns with that, in the hand it lies as it falls.
             Quaternionf held = cupAt(leaving(i, t)).getNormalizedRotation(new Quaternionf())
                     .slerp(new Quaternionf().rotateY(.5f * i), Ease.smooth(out));
             Quaternionf turn = new Quaternionf(side.turn()).mul(held).mul(dice[i].rotation());
-            Props.die(dice[i].kind(), Props.Make.SOLID, at, turn, size, pose, buffers, light);
+            Props.die(dice[i].kind(), at, turn, size, pose, buffers, light);
         }
-        Props.cup(side, cupAt(t), null, pose, buffers, light);
-        if (outside) return;
-        pose.pushPose();
-        pose.translate(side.middle().x, side.middle().y, side.middle().z);
-        pose.mulPose(side.turn());
-        Props.arms(arm(true, now), arm(false, now), pose, buffers, light);
-        pose.popPose();
+        Props.cup(side, cupAt(t).scale(scale), null, 0, pose, buffers, light);
     }
 }

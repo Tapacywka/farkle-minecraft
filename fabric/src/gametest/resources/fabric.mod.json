@@ -1,13 +1,13 @@
 {
-    "schemaVersion": 1,
-    "id": "farkle_gametest",
-    "version": "1",
-    "entrypoints": {
-        "fabric-gametest": [
-            "dev.farkle.gametest.PouchGameTest",
-            "dev.farkle.gametest.TableGameTest",
-            "dev.farkle.gametest.MatchGameTest",
-            "dev.farkle.gametest.NeighbourGameTest"
-        ]
-    }
+  "schemaVersion": 1,
+  "id": "farkle_gametest",
+  "version": "1",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.farkle.gametest.PouchGameTest",
+      "dev.farkle.gametest.TableGameTest",
+      "dev.farkle.gametest.MatchGameTest",
+      "dev.farkle.gametest.NeighbourGameTest"
+    ]
+  }
 }

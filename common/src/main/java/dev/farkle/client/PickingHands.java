@@ -26,11 +26,6 @@ final class PickingHands {
         hands.carry(from, to, over, useLeft, PACE, now);
     }
 
-    /** How far a hand still is from its place of rest. */
-    Vector3f away(boolean useLeft, long now) {
-        return hands.point(useLeft, null, now).sub(home(useLeft));
-    }
-
     /** The end of the wrist. A hand at rest moves a little towards the die that is looked at. */
     private Vector3f point(boolean useLeft, Vector3f hover, long now) {
         int i = useLeft ? 0 : 1;
@@ -52,8 +47,8 @@ final class PickingHands {
         // The two sleeves stay on their own side of the gap.
         float gap = side * (tip.x - hands.point(!useLeft, null, now).x);
         if (gap < .245f) tip.x += side * (.245f - gap) / 2;
-        Vector3f direction = new Vector3f(tip).sub(side * .78f, .55f, 1.62f).normalize();
-        tip.z += .94f * (1 - Ease.smooth(presence));
+        Vector3f direction = Grip.Arms.OWN.way(tip, useLeft);
+        tip.z += .94f * (1 - presence);
         return CupThrow.reach(tip, direction, useLeft);
     }
 }

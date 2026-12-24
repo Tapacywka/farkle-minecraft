@@ -13,7 +13,7 @@ import java.util.function.IntUnaryOperator;
 final class DiceGather {
     /** How much longer everything takes when another person does it, and with the viewer's own hands. */
     static final float CALM = 1.4f, OWN = 1.18f;
-    private static final Vector3f LOAD = new Vector3f(.36f, .246f, .64f);
+    private static final Vector3f LOAD = new Vector3f(.38f, .246f, .64f);
     private static final Vector3f PALM = new Vector3f(.13f, .65f, .65f);
     private static final int FEED = 108;
     private static final int DROP = 206;
@@ -226,7 +226,7 @@ final class DiceGather {
             }
             if (ms >= retreat) return grip;
             Vector3f p = new Vector3f(.54f, .183f, .836f);
-            Vector3f dir = new Vector3f(p).sub(.78f, .55f, 1.62f).normalize();
+            Vector3f dir = Grip.Arms.OWN.way(p, false);
             float take = Ease.smooth(ms, 0, retreat);
             p.lerp(grip.transformPosition(new Vector3f(-6 / 16f, .75f, 0)), take);
             p.y += .3f * take * (1 - take);
@@ -235,12 +235,12 @@ final class DiceGather {
             return CupThrow.reach(p, dir, false);
         }
         Vector3f p = palm(ms);
-        Vector3f dir = new Vector3f(p).sub(-.78f, .55f, 1.62f).normalize();
+        Vector3f dir = Grip.Arms.OWN.way(p, true);
         Matrix4f cup = cup(ms, false);
         if (stowing && ms > withdraw) {
             float u = Ease.smooth(ms, withdraw, down);
             p.lerp(new Vector3f(-.51f, .2f, 1.58f), u);
-            dir.set(p).sub(-.78f, .55f, 1.62f).normalize();
+            dir = Grip.Arms.OWN.way(p, true);
         } else if (ms > withdraw) {
             Matrix4f end = CupThrow.supportingArm(cup, 0);
             float u = Ease.smooth(ms, withdraw, withdraw + 325);

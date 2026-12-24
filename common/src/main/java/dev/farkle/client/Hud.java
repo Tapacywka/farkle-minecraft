@@ -111,7 +111,7 @@ final class Hud {
         return font.width(name) <= max ? name : font.plainSubstrByWidth(name, max - font.width("...")) + "...";
     }
 
-    static String strangerName() {
+    static String botName() {
         return Component.translatable("farkle.col.bot").getString();
     }
 

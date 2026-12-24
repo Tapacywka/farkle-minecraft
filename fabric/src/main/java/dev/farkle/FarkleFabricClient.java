@@ -2,10 +2,13 @@ package dev.farkle;
 
 import dev.farkle.client.DiceTableRenderer;
 import dev.farkle.client.FarkleClient;
+import dev.farkle.client.TableModels;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,6 +21,8 @@ public final class FarkleFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockEntityRenderers.register(FarkleMod.DICE_TABLE_ENTITY, DiceTableRenderer::new);
+        ModelLoadingPlugin.register(context -> context.addModels(TableModels.all()));
+        TableModels.loaded = id -> Minecraft.getInstance().getModelManager().getModel(id);
         TableNet.register(new Messages());
         TableNet.toServer = ClientPlayNetworking::send;
     }

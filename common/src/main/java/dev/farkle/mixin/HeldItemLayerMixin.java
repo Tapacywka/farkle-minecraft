@@ -20,10 +20,11 @@ abstract class HeldItemLayerMixin {
     private void farkle$putAway(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity entity, float swing,
                                 float swingAmount, float partialTick, float age, float headYaw, float headPitch,
                                 CallbackInfo ci) {
-        if (PlayerReach.of(entity) == null) return;
+        var stance = PlayerReach.of(entity);
+        if (stance == null) return;
         if (entity instanceof AbstractClientPlayer player && PouchLook.shows(player)) {
             PouchLook.render(player, pose, buffers, light);
         }
-        ci.cancel();
+        if (stance.taken() >= 1) ci.cancel();
     }
 }

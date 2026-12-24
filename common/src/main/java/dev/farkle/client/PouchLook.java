@@ -1,12 +1,14 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
+import net.minecraft.Util;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -20,6 +22,8 @@ import java.util.UUID;
 public final class PouchLook {
     /** Their own picture is this much larger than what they hold. */
     private static final float SIZE = .62f;
+    /** And this much larger than a pouch that hangs in the hand. */
+    private static final float IN_HAND = .74f;
     /** The middle of the pouch in front of the chest, in the space of a person at a table (see PlayerReach). */
     private static final Vector3f PLACE = new Vector3f(-.125f, .085f, PlayerReach.SEAT - .43f);
     /** One who has not been heard of for this long has put it away. */
@@ -114,20 +118,24 @@ public final class PouchLook {
         float up = look.clock.rise(now);
         pose.pushPose();
         PlayerReach.toTable(pose, player);
-        // It comes out from behind the hip, like at a table.
-        pose.translate(-.16f * (1 - up), -.42f * (1 - up), .3f * (1 - up));
-        float size = SIZE * Math.min(1, up * 1.6f);
+        // It comes from the hand it hangs in otherwise.
+        boolean left = player.getMainHandItem().is(FarkleMod.POUCH) == (player.getMainArm() == HumanoidArm.LEFT);
+        Vector3f hand = PlayerReach.holding(player, left);
+        Vector3f way = new Vector3f(hand).sub(PLACE).mul(1 - up);
+        pose.translate(way.x, way.y, way.z);
+        float size = Mth.lerp(up, IN_HAND, SIZE);
         pose.pushPose();
         pose.translate(PLACE.x, PLACE.y, PLACE.z);
-        pose.mulPose(grip.tilt());
-        pose.scale(.46f * size, .374f * size, .449f * size);
-        Props.pouch(true, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        pose.mulPose(PouchGrip.held(left).slerp(grip.tilt(), up));
+        pose.scale(size, size, size);
+        Props.heldPouch(PouchGrip.loose(up), pose, buffers, light);
         pose.popPose();
         if (look.die != null && !look.clock.emptyHanded(now)) {
             Vector3f at = hold(grip, grip.die());
+            float edge = PouchGrip.SIZE * SIZE * Math.min(1, 1.6f * up);
             pose.translate(at.x, at.y, at.z);
             pose.mulPose(new Quaternionf(grip.wrist()).mul(grip.spin()));
-            pose.scale(PouchGrip.SIZE * size, PouchGrip.SIZE * size, PouchGrip.SIZE * size);
+            pose.scale(edge, edge, edge);
             Props.die(look.die, pose, buffers, light);
         }
         pose.popPose();

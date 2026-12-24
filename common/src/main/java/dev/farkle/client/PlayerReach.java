@@ -28,6 +28,8 @@ import java.util.WeakHashMap;
  */
 public final class PlayerReach {
     static final float SEAT = 1.22f, NECK = .445f, SCALE = .9375f;
+    /** Half the width of an arm. */
+    static final float ARM_HALF = 2 * SCALE / 16;
     /** How much higher a person gets on the foot rail, and how much further the back may bend from there. */
     static final float RISE = .2f, STRETCH = .36f;
     /** For the furthest dice they also push the hips towards the table, by this much. */
@@ -41,9 +43,7 @@ public final class PlayerReach {
     /** A seat that has been taken or left. */
     private static final class Chair {
         Stance seat;
-        boolean taken;
-        float from;
-        long changed;
+        Glide amount = new Glide(0);
         boolean far; // too far away to glide there
         long posed;
         Poise poise = new Poise();
@@ -57,8 +57,8 @@ public final class PlayerReach {
             posed = now;
         }
 
-        float amount(long now) {
-            return Mth.lerp(Ease.soft(now - changed, 0, MOVE_MS), from, taken ? 1f : 0f);
+        boolean taken() {
+            return amount.end() > 0;
         }
     }
 
@@ -125,8 +125,8 @@ public final class PlayerReach {
             grip = take * (1 - release);
             float cover = Ease.smooth(t, .48f, CupThrow.SLAM) * (1 - Ease.smooth(t, CupThrow.REVEAL, 1.83f));
             // Approach the near wall, curl over the base during inversion and arc back around the rim.
-            Vector3f fist = new Vector3f(center).add(.1f * (1 - cover), .028f + .142f * cover, .197f - .014f * cover);
-            right.lerp(fist, grip);
+            Vector3f side = new Vector3f(.1f * (1 - cover), .028f + .142f * cover, .197f - .014f * cover);
+            right.lerp(touch(cup, center, side, false), grip);
             float arc = 4 * grip * (1 - grip);
             right.add(0, .084f * arc, .112f * arc);
             support = (gather == null ? Ease.smooth(t, -.4f, -.04f) : Ease.smooth(ms, gather.withdraw, gather.duration))
@@ -136,7 +136,7 @@ public final class PlayerReach {
                 if (gather.stowing) support = 0;
                 left.lerp(gather.fist(ms), follow);
             }
-            left.lerp(new Vector3f(center).add(-.192f, .067f, .117f), support);
+            left.lerp(touch(cup, center, new Vector3f(-.192f, .067f, .117f), true), support);
             float free = 4 * support * (1 - support);
             left.add(-.06f * free, .079f * free, .02f * free);
             look += (center.x * .42f - .04f * breath) * grip;
@@ -156,6 +156,11 @@ public final class PlayerReach {
             rise = far;
         }
         return new Poise.Aim(right, left, grip, support, lean, pitch, look, rise);
+    }
+
+    // Where a hand touches the cup on one of its sides.
+    private static Vector3f touch(Matrix4f cup, Vector3f center, Vector3f side, boolean left) {
+        return Grip.touch(cup, CupThrow.HALF, Grip.Arms.OTHERS.way(center, left), side.normalize(), ARM_HALF);
     }
 
     // From the foot rail of the stool the legs lift the body; on the floor it is high enough above the board already.
@@ -190,7 +195,8 @@ public final class PlayerReach {
         return new Stance(player,
                 seat.place().add(-back.x * forward, neck - 1.501 * SCALE * player.getScale(), -back.z * forward),
                 (float) Mth.atan2(back.x, -back.z) * Mth.RAD_TO_DEG, 1, 1, grounded, poise.lean(), torso,
-                pitch, poise.look(), 1, poise.right(), poise.left(), grounded ? null : stool(player.level(), seat.middle, back));
+                pitch, poise.look(), 1, 1, poise.right(), poise.left(),
+                grounded ? null : stool(player.level(), seat.middle, back));
     }
 
     /**
@@ -206,9 +212,16 @@ public final class PlayerReach {
         // On the way up they bend instead of cutting through the body.
         float out = .3f * up * (1 - up);
         return new Stance(player, Vec3.ZERO, 0, 0, 0, false, 0, torso, (float) Math.atan2(way.y, way.z),
-                (float) Math.atan2(-way.x, way.z), .6f * up,
+                (float) Math.atan2(-way.x, way.z), .6f * up, Stance.taken(up),
                 right == null ? Stance.hanging(torso, 1) : Stance.hanging(torso, 1).lerp(right, up).add(0, 0, -out),
                 Stance.hanging(torso, -1).lerp(left, up).add(0, 0, -out), null);
+    }
+
+    /** Where somebody on their feet holds something, a little in front of the hand. */
+    static Vector3f holding(LivingEntity player, boolean left) {
+        float unit = SCALE * player.getScale() / 16;
+        Torso torso = new Torso(waist(false, unit, 0), new Quaternionf(), unit);
+        return torso.shoulder(left ? -1 : 1, 6).add(0, -9 * unit, -5.5f * unit);
     }
 
     /** Turns the space of the player's model into that of the table they sit at, or would sit at. */
@@ -233,21 +246,18 @@ public final class PlayerReach {
         if (chair == null) {
             if (seat == null) return current = player instanceof AbstractClientPlayer person ? PouchLook.stance(person) : null;
             CHAIRS.put(player, chair = new Chair());
-            if (player.tickCount < 40) chair.from = 1; // was sitting there already when they came into sight
         }
         long now = Util.getMillis();
-        if (chair.taken != (seat != null)) {
-            chair.from = chair.seat == null ? chair.from : chair.amount(now);
-            chair.changed = now;
-            chair.taken = seat != null;
-        }
+        boolean changed = chair.taken() != (seat != null);
+        if (chair.seat == null && player.tickCount < 40) chair.amount = new Glide(1); // sat there before they came into sight
+        else chair.amount.go(seat != null ? 1 : 0, MOVE_MS, now);
         if (seat != null) chair.sit(seat, now);
-        if (chair.changed == now) {
+        if (changed) {
             Vec3 way = chair.seat.feet().subtract(player.position());
             chair.far = way.x * way.x + way.z * way.z > 1.5 * 1.5;
         }
-        float amount = chair.amount(now);
-        if (!up || amount <= 0 && !chair.taken || chair.seat.feet().distanceToSqr(player.position()) > 14 * 14) {
+        float amount = chair.amount.at(now);
+        if (!up || amount <= 0 && !chair.taken() || chair.seat.feet().distanceToSqr(player.position()) > 14 * 14) {
             CHAIRS.remove(player);
             return null;
         }

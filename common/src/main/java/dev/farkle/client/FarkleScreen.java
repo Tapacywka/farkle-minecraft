@@ -364,7 +364,7 @@ public class FarkleScreen extends Screen {
     }
 
     private String rivalName() {
-        return session.rival == null ? Hud.strangerName() : session.rival.name();
+        return session.rival == null ? Hud.botName() : session.rival.name();
     }
 
     private Component status(FarkleGame game) {

@@ -6,16 +6,15 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static dev.farkle.client.TableMeshes.SIDES;
-
 /** First-person throw in table space (+x right, +y up, +z towards the player). */
 final class CupThrow {
     /** The seated camera: just behind the near edge, looking down at the middle of the table. */
     static final Vector3f SEAT = new Vector3f(0, .95f, 1.55f);
     static final float SEAT_PITCH = 29;
     static final float DURATION = 2.9f; // seconds
-    static final float CUP_W = .278f;
     static final float CUP_H = .375f;
+    static final float CUP_W = CUP_H * 12 / 16;
+    static final Vector3f HALF = new Vector3f(CUP_W, CUP_H, CUP_W).div(2);
     // Direction changes of the two-handed shake, then the one-handed flip.
     static final float SHAKE_UP = .17f;
     static final float SHAKE_BACK = .285f;
@@ -42,8 +41,8 @@ final class CupThrow {
     // The forearm comes from here: to the right of and behind the seated camera, about at eye level.
     private static final Vector3f ANCHOR = new Vector3f(1.85f, 1.05f, 2.04f);
     /** Cup standing in the near-right corner of the table (its centre). */
-    static final Vector3f REST = new Vector3f(.64f, CUP_H / 2, .64f);
-    private static final float ARM_HALF = ARM_WIDTH * 2 / 16f;
+    static final Vector3f REST = new Vector3f(.625f, CUP_H / 2, .625f);
+    static final float ARM_HALF = ARM_WIDTH * 2 / 16f;
 
     // Seconds since the start of the throw. Cup poses drive both the grip and the dice release.
     private record Key(float t, Vector3f center, float pitch, float roll, boolean stop) {
@@ -72,27 +71,9 @@ final class CupThrow {
             new Key(1.59f, .382f, .529f, .32f, 9, 104),
             new Key(1.68f, .591f, .59f, .395f, 18, 50),
             new Key(1.765f, .68f, .494f, .488f, 16, 20),
-            new Key(1.89f, .653f, .255f, .61f, 3, 5),
+            new Key(1.89f, .628f, .255f, .6f, 3, 3),
             new Key(SET_DOWN, REST, 0, 0, true)
     };
-    // The grip is solved in cup-local coordinates against the tapered eight-sided hull.
-    private static final Vector3f[] HULL = new Vector3f[SIDES * 2];
-    private static final Vector3f[] WALLS = new Vector3f[SIDES];
-    private static final Vector3f[] RAILS = new Vector3f[SIDES];
-    private static final Vector3f[] RIM = new Vector3f[SIDES];
-
-    static {
-        for (int i = 0; i < SIDES; i++) {
-            HULL[i] = TableMeshes.rim(i, .5f, .5f).mul(CUP_W, CUP_H, CUP_W);
-            HULL[i + SIDES] = TableMeshes.rim(i, .414f, -.5f).mul(CUP_W, CUP_H, CUP_W);
-        }
-        for (int i = 0; i < SIDES; i++) {
-            RAILS[i] = new Vector3f(HULL[i]).sub(HULL[i + SIDES]);
-            RIM[i] = new Vector3f(HULL[(i + 1) % SIDES]).sub(HULL[i]);
-            WALLS[i] = new Vector3f(RAILS[i]).cross(RIM[i]).normalize();
-        }
-    }
-
     private CupThrow() {
     }
 
@@ -123,55 +104,18 @@ final class CupThrow {
         // The elbow trails the cup, then drops as the player relaxes the grip.
         Vector3f dir = new Vector3f(t > RELEASE ? REST : center).sub(ANCHOR)
                 .add(.67f * (1 - press) - .25f * sweep, .18f * press, -.2f * sweep).normalize();
-        Vector3f fist = grip(cup, dir, gripRay(t));
+        Vector3f fist = Grip.touch(cup, HALF, dir, gripRay(t), ARM_HALF);
         return armTo(fist, dir);
     }
 
     static Vector3f gripRay(float t) {
         float curl = Ease.smooth(t, .57f, 1.23f) - Ease.smooth(t, 1.38f, 1.74f);
-        return new Vector3f(1 - .84f * curl, .15f + .12f * curl, .78f + .72f * curl);
+        return new Vector3f(1 - .84f * curl, .15f + .12f * curl, .78f + .72f * curl).normalize();
     }
 
     // An approaching wrist stays outside the leather and the raised rim.
     static void clearRim(Matrix4f cup, Vector3f dir, Vector3f wrist) {
-        Vector3f delta = new Vector3f(wrist).sub(cup.getTranslation(new Vector3f()));
-        if (delta.lengthSquared() < 1e-8f) delta.set(-1, 0, 0);
-        Vector3f contact = grip(cup, dir, delta.normalize());
-        if (delta.dot(contact) > delta.dot(wrist)) wrist.set(contact);
-    }
-
-    private static Vector3f grip(Matrix4f cup, Vector3f dir, Vector3f ray) {
-        Quaternionf inv = cup.getNormalizedRotation(new Quaternionf()).conjugate();
-        Vector3f localRay = inv.transform(new Vector3f(ray));
-        Quaternionf rotation = inv.mul(armRotation(dir));
-        Vector3f[] half = {
-                rotation.transform(new Vector3f(ARM_HALF, 0, 0)),
-                rotation.transform(new Vector3f(0, ARM_LENGTH / 2, 0)),
-                rotation.transform(new Vector3f(0, 0, ARM_HALF))
-        };
-        Vector3f axis = new Vector3f();
-        float d = clearance(axis.set(0, 1, 0), half, localRay);
-        for (Vector3f edge : half) {
-            d = Math.min(d, clearance(edge, half, localRay));
-            for (int i = 0; i < SIDES; i++) {
-                d = Math.min(d, clearance(edge.cross(RAILS[i], axis), half, localRay));
-                if (i < SIDES / 2) d = Math.min(d, clearance(edge.cross(RIM[i], axis), half, localRay));
-            }
-        }
-        for (Vector3f face : WALLS) d = Math.min(d, clearance(face, half, localRay));
-        return cup.getTranslation(new Vector3f()).fma(d + .0004f, ray);
-    }
-
-    private static float clearance(Vector3f axis, Vector3f[] half, Vector3f ray) {
-        float speed = axis.dot(ray);
-        if (Math.abs(speed) < 1e-7f) return Float.POSITIVE_INFINITY;
-        float sign = Math.signum(speed);
-        float extent = 0;
-        for (Vector3f p : HULL) extent = Math.max(extent, sign * p.dot(axis));
-        // The hand origin lies on its end face, half an arm length from the box centre.
-        extent += sign * axis.dot(half[1]);
-        for (Vector3f edge : half) extent += Math.abs(edge.dot(axis));
-        return extent / Math.abs(speed);
+        Grip.clear(cup, HALF, dir, wrist, ARM_HALF);
     }
 
     // The left hand briefly steadies the cup at the bottom of the frame, then falls away.
@@ -183,7 +127,7 @@ final class CupThrow {
     static Matrix4f supportingArm(Matrix4f cup, float t) {
         float drop = Ease.smooth(t, .365f, .62f);
         Vector3f dir = cup.getTranslation(new Vector3f()).sub(-1.3f, .82f, 2.12f).normalize();
-        Vector3f fist = grip(cup, dir, new Vector3f(-1, .61f, .15f));
+        Vector3f fist = Grip.touch(cup, HALF, dir, new Vector3f(-1, .61f, .15f).normalize(), ARM_HALF);
         fist.add(-.23f * drop, -.3f * drop, .28f * drop);
         // Left arm pivot is at +6 px, with the palm on the opposite face.
         return armTo(fist, dir).translate(-6 / 16f, 0, 0).rotateY(Mth.PI).translate(-6 / 16f, 0, 0);

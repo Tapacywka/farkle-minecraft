@@ -1,1 +1,3 @@
-{ "values": ["farkle:dice_table", "farkle:dice_board"] }
+{
+  "values": ["farkle:dice_table", "farkle:dice_board"]
+}

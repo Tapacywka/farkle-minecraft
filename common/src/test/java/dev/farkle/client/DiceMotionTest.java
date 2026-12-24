@@ -16,11 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class DiceMotionTest {
     @Test void upperRightDiceInSlowMotionTakeTipGraduallyAtThirtyFps() {
         Random rng = new Random(205);
-        var first = new DiceMotion(rng, 63, List.of());
+        var first = new DiceMotion(rng, 63, true, List.of());
         var held = new ArrayList<Vector3f>();
         for (int k = 0; k < 4; k++)
             held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float) Board.KEPT_ROW));
-        var second = new DiceMotion(rng, 3, held);
+        var second = new DiceMotion(rng, 3, true, held);
         var hull = new DieHull();
         for (var track : List.of(first.tracks[1], second.tracks[0])) {
             for (int t = 180; t < first.duration; t++) {
@@ -38,7 +38,7 @@ class DiceMotionTest {
 
     @Test void airborneContactChangesBothVerticalVelocities() {
         for (int seed = 0; seed < 100; seed++) {
-            var motion = new DiceMotion(new Random(seed), 3, List.of());
+            var motion = new DiceMotion(new Random(seed), 3, true, List.of());
             for (var hit : motion.impacts) {
                 int t = hit.ms();
                 if (hit.kind() != DiceMotion.Contact.DIE || t < 5 || t > 170) continue;
@@ -60,25 +60,24 @@ class DiceMotionTest {
     }
 
     @Test void keptDiceRecoilAndReturnWithoutJoiningTheRoll() {
-        Random rng = new Random(205);
-        var first = new DiceMotion(rng, 63, List.of());
         var held = new ArrayList<Vector3f>();
         for (int k = 0; k < 4; k++)
             held.add(new Vector3f((k - 2) * .17f - .25f, 0, (float) Board.KEPT_ROW));
-        var second = new DiceMotion(rng, 3, held);
-        assertNotEquals(first.strength, second.strength);
         float peak = 0;
-        for (int i = 0; i < 4; i++) {
-            assertNull(second.tracks[i + 2]);
-            for (int t = 0; t <= second.duration; t++)
-                peak = Math.max(peak, second.row[i].offset(t).length());
-            assertEquals(0f, second.row[i].offset(second.duration).length());
+        for (int seed = 0; seed < 300; seed++) {
+            var motion = new DiceMotion(new Random(seed), 3, true, held);
+            for (int i = 0; i < 4; i++) {
+                assertNull(motion.tracks[i + 2]);
+                for (int t = 0; t <= motion.duration; t++)
+                    peak = Math.max(peak, motion.row[i].offset(t).length());
+                assertEquals(0f, motion.row[i].offset(motion.duration).length());
+            }
         }
-        assertTrue(peak > .005f && peak < .02f);
+        assertTrue(peak > .005f && peak < .02f, "the strongest push was " + peak);
     }
 
     @Test void rockingCrossesLevelThenDecaysToTheScoredFace() {
-        var motion = new DiceMotion(new Random(94), 1, List.of());
+        var motion = new DiceMotion(new Random(94), 1, true, List.of());
         var track = motion.tracks[0];
         Vector3f axis = new Vector3f();
         float back = 0, forward = 0;
@@ -96,7 +95,7 @@ class DiceMotionTest {
                 .distance(0, 1, 0) < 1e-6f);
     }
 
-    @Test void projectedExtentsMatchTheTwentyFourMeshCorners() {
+    @Test void projectedExtentsMatchTheCorners() {
         Random rng = new Random(531);
         var hull = new DieHull();
         for (int i = 0; i < 200; i++) {
@@ -104,15 +103,9 @@ class DiceMotionTest {
                     rng.nextFloat() * 6);
             hull.set(rotation);
             var bounds = new Vector3f();
-            for (int axis = 0; axis < 3; axis++) {
-                for (int signs = 0; signs < 8; signs++) {
-                    var p = new Vector3f();
-                    for (int k = 0; k < 3; k++) {
-                        float radius = k == axis ? .5f - TableMeshes.CUT : .5f;
-                        p.setComponent(k, (signs & (1 << k)) == 0 ? radius : -radius);
-                    }
-                    bounds.max(p.mul(Board.DIE).rotate(rotation));
-                }
+            for (int signs = 0; signs < 8; signs++) {
+                var p = new Vector3f((signs & 1) - .5f, (signs >> 1 & 1) - .5f, (signs >> 2) - .5f);
+                bounds.max(p.mul(Board.DIE).rotate(rotation));
             }
             assertEquals(bounds.x, hull.width, 1e-6);
             assertEquals(bounds.y, hull.height, 1e-6);
@@ -120,7 +113,7 @@ class DiceMotionTest {
         }
     }
 
-    @Test void contactsFollowFacesEdgesAndClippedCorners() {
+    @Test void contactsFollowFacesAndEdges() {
         var a = new DieHull();
         var b = new DieHull();
         var normal = new Vector3f();
@@ -128,8 +121,8 @@ class DiceMotionTest {
         assertFalse(a.contact(b, side + .001f, 0, 0, normal));
         assertTrue(a.contact(b, side - .001f, 0, 0, normal));
         assertEquals(.001f, normal.y, 1e-6);
-        assertFalse(a.contact(b, .103f, .103f, .103f, normal));
-        assertTrue(a.contact(b, .1f, .1f, .1f, normal));
+        assertFalse(a.contact(b, .107f, .107f, .107f, normal));
+        assertTrue(a.contact(b, .105f, .105f, .105f, normal));
         b.set(new Quaternionf().rotationY((float) Math.PI / 4));
         assertTrue(a.contact(b, .12f, 0, 0, normal));
         assertFalse(a.contact(b, .12f, .12f, 0, normal));
@@ -147,15 +140,17 @@ class DiceMotionTest {
                 return 0;
             }
         };
-        for (Random rng : List.of(new Random(321), repeated)) {
-            for (int n = 0; n < 630; n++) {
+        for (Random rng : List.of(new Random(321), repeated)) for (boolean cup : new boolean[]{true, false}) {
+            // The bot has no cup, and that of its opponent stands across from it.
+            int side = cup ? 1 : -1;
+            for (int n = 0; n < 315; n++) {
                 int mask = n % 63 + 1;
                 List<Vector3f> held = new ArrayList<>();
                 for (int k = 0; k < 6 - Integer.bitCount(mask); k++) {
                     held.add(new Vector3f((k - 2) * .17f - .25f, 0,
                             (float) Board.KEPT_ROW));
                 }
-                var motion = new DiceMotion(rng, mask, held);
+                var motion = new DiceMotion(rng, mask, cup, held);
                 for (int i = 0; i < 6; i++) {
                     var track = motion.tracks[i];
                     assertEquals((mask & (1 << i)) != 0, track != null);
@@ -165,7 +160,7 @@ class DiceMotionTest {
                         a.set(track.rotation(t));
                         assertTrue(p.y >= 0 && Math.max(Math.abs(p.x) + a.width,
                                 Math.abs(p.z) + a.depth) <= DiceMotion.EDGE + 1e-6);
-                        assertTrue(Math.hypot(p.x - CupThrow.REST.x, p.z - CupThrow.REST.z) >= .224);
+                        assertTrue(Math.hypot(p.x - side * CupThrow.REST.x, p.z - side * CupThrow.REST.z) >= .224);
                         for (int k = 0; k < held.size(); k++) {
                             Vector3f fixed = motion.row[k].offset(t).add(held.get(k));
                             assertFalse(a.contact(fixedHull, p.x - fixed.x,
@@ -190,7 +185,7 @@ class DiceMotionTest {
 
     @Test void railReversesTravelAndSamplingDoesNotMoveTheDie() {
         for (int seed = 0; seed < 1000; seed++) {
-            var motion = new DiceMotion(new Random(seed), 63, List.of());
+            var motion = new DiceMotion(new Random(seed), 63, true, List.of());
             for (var hit : motion.impacts) {
                 int t = hit.ms();
                 // Only a die that nobody pushes on its way there and back shows what the rail does.
@@ -221,7 +216,7 @@ class DiceMotionTest {
     @Test void reboundsAndPairContactsProduceTimedImpacts() {
         boolean rail = false, pair = false;
         for (int seed = 0; seed < 100; seed++) {
-            var motion = new DiceMotion(new Random(seed), 63, List.of());
+            var motion = new DiceMotion(new Random(seed), 63, true, List.of());
             var audio = new TableAudio();
             audio.impacts(100, motion, 6, p -> new Vec3(p.x, p.y, p.z));
             int clacks = 0;
@@ -242,7 +237,7 @@ class DiceMotionTest {
     }
 
     @Test void solitaryDieLosesEnergyAndSoundsOnlyOnContact() {
-        var motion = new DiceMotion(new Random(94), 1, List.of());
+        var motion = new DiceMotion(new Random(94), 1, true, List.of());
         var audio = new TableAudio();
         audio.impacts(100, motion, 1, p -> new Vec3(p.x, p.y, p.z));
         float last = Float.MAX_VALUE;

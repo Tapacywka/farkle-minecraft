@@ -1,101 +1,89 @@
 <p align="right"><a href="#russian"><b>Русская версия ↓</b></a></p>
 
 <p align="center">
-  <img src="docs/images/hero-en.jpg" alt="Farkle, a dice game for Minecraft. Nessa has just turned her cup over, and six dice are in the air above the table." width="100%">
+  <img src="docs/images/hero-en.jpg" alt="Farkle, a dice game for Minecraft. Nessa has turned her cup over, and the dice scatter across the table towards you." width="100%">
 </p>
 
 <p align="center">
-  <em>It was a night to stay indoors.<br>
-  She came in out of the rain with a pouch of peculiar dice.<br>
-  Magnus had been waiting for someone to play. “First to four thousand?”</em>
+  <em>The road was gone under the rain by the time she saw the lamp.<br>
+  Inside there was a fire, a table, and a man turning a leather cup in his hands.<br>
+  “Sit down,” said Magnus. “Four thousand points. The night is long.”</em>
 </p>
 
 <p align="center">
-  <a href="#trailer">The trailer</a> ·
   <a href="#table">The table</a> ·
-  <a href="#rules">Rules</a> ·
+  <a href="#rules">The rules</a> ·
   <a href="#rival">Opponents</a> ·
   <a href="#pouch">The pouch</a> ·
   <a href="#dice">Six dice</a> ·
-  <a href="#board">The travelling board</a> ·
+  <a href="#board">The board</a> ·
   <a href="#install">Installation</a> ·
   <a href="#backstage">Backstage</a>
 </p>
 
-<p align="center">Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3"><b>0.2.0-beta.3</b></a></p>
+<p align="center">
+  Minecraft 1.21.1 · Fabric and NeoForge · English and Russian<br>
+  Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0"><b>0.2.0</b></a>
+</p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="trailer"></a>
-<h2 align="center">One evening at The Last Die</h2>
+<h2 align="center">One night at The Last Die</h2>
 
 <p align="center">
-  <img src="docs/images/trailer.webp" alt="Moments from the trailer: an inn in the rain, a guest at its door, a pouch of dice emptied onto the table, a throw, a lost turn, and one last die rocking on its edge" width="100%">
+  <img src="docs/images/evening.webp" alt="Moments of one evening: the inn in the rain, a guest at its door, a pouch emptied onto the table, a throw, a lost turn, and one last die that rocks on its edge" width="100%">
 </p>
 
-The trailer tells one evening in three minutes. Nessa and Magnus play a whole match to 4,000 points, from the first throw to the last die, and the pictures on this page come from it.
+**Farkle** is an old tavern game. Six dice, one cup, and a single question that comes back with every throw: *once more, or enough?*
 
-Halfway through, Nessa has a thousand and fifty points in her hand and two dice left to throw. She throws them, and the whole turn is gone. When the cup comes back to her, Magnus is four hundred short of victory, and she needs 1,850 in a single turn.
+My mod gives this game a real place in the world of Minecraft. There is no window with buttons in the middle of the screen. There is a table with a wooden board, a leather cup, and dice that rattle, collide, rock on an edge and fall still. You take them with your own hands, and everybody in the room can watch you do it.
 
-<details>
-<summary><b>The match, throw by throw</b></summary>
-
-<br>
-
-These are the dice they set aside. An arrow means the rest were thrown again, and a farkle ends the turn with nothing.
-
-| Turn | Player | Dice | Banked | Magnus : Nessa |
-|---:|---|---|---:|---:|
-| 1 | Magnus | <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 600 | 600 : 0 |
-| 2 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 1,100 | 600 : 1,100 |
-| 3 | Magnus | <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 700 | 1,300 : 1,100 |
-| 4 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 1,050 | 1,300 : 2,150 |
-| 5 | Magnus | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> *hot dice* → <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2,000 | 3,300 : 2,150 |
-| 6 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> *farkle* | — | 3,300 : 2,150 |
-| 7 | Magnus | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> | 300 | 3,600 : 2,150 |
-| 8 | Nessa | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> *hot dice* → <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> *hot dice* → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2,450 | **3,600 : 4,600** |
-
-Magnus brought a favourable die and an even one, Nessa a lucky, a weighted and an odd one. The other dice were ordinary.
-
-</details>
+- Play against **another player**, **somebody who lives nearby** or, when the inn is empty, **on your own**.
+- Every hand, every die and every throw is seen and heard by all who stand around, at the same moment.
+- Carry a pouch with dice of your own and look for **six special ones** in the chests of the world.
+- Set up the big table in your tavern, or take a board along on the road.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="table"></a>
 <p align="center"><img src="docs/images/lantern.svg" alt="Stencil of a lit lantern" width="240"></p>
-<h2 align="center">Chapter I. A table by the fire</h2>
-
-**Farkle** is an old tavern game of luck and nerve. Six dice, one cup, and one question you will be asking yourself all evening: *once more, or enough?*
-
-My mod puts a real table into Minecraft. The dice lie on the wood, not in an interface window. They rattle in the cup, knock against the boards, collide, rock on an edge and fall still. Hands pick up each die and set it aside in a row. Whoever sits opposite sees your every move, and you see theirs. So does everyone else in the room.
+<h2 align="center">Dusk. A table by the fire</h2>
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa turns her cup over, and the dice tumble out, knock against each other and come to rest" width="85%">
+  <img src="docs/images/tavern.jpg" alt="Nessa and Magnus face each other across the table in front of the hearth" width="100%">
 </p>
 
-- Play against **a ghost in a hood**, **another player** or **somebody who lives nearby**, to 1,000, 2,000, 4,000 or 10,000 points.
-- Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch. They also see you look through a pouch in your hands.
-- Six special dice hidden in the chests of the world, and a pouch to keep them in.
-- A large table for the tavern and a board you can take with you.
-- Fabric and NeoForge, in English and Russian.
+The table takes up two blocks by two. Right-click it, and a stool slides under you. Whatever you were holding goes down, your eyes drop to the board, and the cup is already standing at your right hand.
 
-> **Making a table.** Three green carpets in the top row of the crafting grid, three planks of any wood in the middle, a stick in each bottom corner. The table needs a 2×2 space. Right-click it and take a seat.
+| | | |
+|:---:|:---:|:---:|
+| Green carpet | Green carpet | Green carpet |
+| Planks | Planks | Planks |
+| Stick | — | Stick |
+
+Any kind of wood will do. The recipe appears in the book once you have a green carpet.
+
+<p align="center">
+  <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa shakes the cup, turns it over, and the dice tumble out, knock against each other and come to rest" width="85%">
+</p>
+
+Choose how far to play: 1,000, 2,000, 4,000 or 10,000 points. Then shake the cup.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="rules"></a>
 <p align="center"><img src="docs/images/cup.svg" alt="Stencil of dice flying out of a cup" width="280"></p>
-<h2 align="center">Chapter II. Once more, or enough</h2>
+<h2 align="center">The first hour. Once more, or enough</h2>
 
-<p align="center"><em>A thousand and fifty points. Bank them? Or throw two dice for more?</em></p>
+<p align="center"><em>“You have a thousand and fifty,” he said. “I would stop there.”<br>She was already reaching for the last two dice.</em></p>
 
-1. **The throw.** A turn begins with all six dice.
-2. **The choice.** Set aside at least one die that scores.
-3. **The temptation.** Throw the rest and keep building, or score your points and pass the turn.
-4. **The reckoning.** If a throw has no scoring dice at all, that is a *farkle*: everything gathered this turn is gone.
-5. **Hot dice.** All six scored? Take them up again. The points of the turn stay with you.
+1. **Throw** all six dice.
+2. **Set aside** at least one die that scores.
+3. **Decide.** Throw the rest and add to what you have, or score it and pass the cup.
+4. **Beware.** A throw without a single scoring die is a *farkle*. Everything you have gathered this turn is lost.
+5. **Hot dice.** If all six have scored, take them up again and go on. The points of the turn stay with you.
 
-The first to score the chosen number of points wins.
+Whoever is the first to score the chosen number of points wins.
 
 <table>
   <tr>
@@ -103,145 +91,107 @@ The first to score the chosen number of points wins.
     <td width="50%"><img src="docs/images/last-die.jpg" alt="A single die has come to rest showing a one, and the others stand in a row behind it"></td>
   </tr>
   <tr>
-    <td align="center"><em>Nothing scores. The whole turn is lost</em></td>
-    <td align="center"><em>One die left, and it shows a one: hot dice</em></td>
+    <td align="center"><em>Nothing scores. A thousand and fifty points are gone</em></td>
+    <td align="center"><em>One die was left, and it shows a one. All six are hers again</em></td>
   </tr>
 </table>
 
-| Combination | Dice | Points |
+| What you throw | Dice | Points |
 |---|---|---:|
-| A one | <img src="docs/images/die-1.svg" alt="1" width="26"> | **100** |
-| A five | <img src="docs/images/die-5.svg" alt="5" width="26"> | **50** |
-| Three ones | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> | **1,000** |
-| Three of any other kind | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **face × 100**, here 400 |
-| Each extra die of that kind | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **doubles it**, here 800 |
-| One to five | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> | **500** |
-| Two to six | <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **750** |
-| All six in a run | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **1,500** |
+| A one | <img src="docs/images/die-1.svg" alt="1" width="24"> | **100** |
+| A five | <img src="docs/images/die-5.svg" alt="5" width="24"> | **50** |
+| Three ones | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-1.svg" alt="1" width="24"> | **1,000** |
+| Three of another kind | <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> | **100 × the number**, here 400 |
+| Every further die of that kind | <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> | **twice as much**, here 800 |
+| One to five | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> | **500** |
+| Two to six | <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> <img src="docs/images/die-6.svg" alt="6" width="24"> | **750** |
+| One to six | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> <img src="docs/images/die-6.svg" alt="6" width="24"> | **1,500** |
 
 <details>
-<summary><b>Controls at the table</b></summary>
+<summary><b>Keys at the table</b></summary>
 
 <br>
 
-| Key | What happens |
+| Key | What it does |
 |---|---|
-| Left-click a die | Mark it or unmark it |
-| E | Set the marked dice aside and throw the rest |
-| Hold Q | Score your points and pass the turn. With nothing marked, only the dice set aside earlier count |
-| T | Open the rules |
-| O in the menu | Open the settings |
-| Hold Esc | Give up and leave the table |
-| F or Esc after a match | New match or leave |
+| Left-click a die | Picks it or puts it back |
+| E | Sets the picked dice aside and throws the rest |
+| Hold Q | Scores your points and passes the turn. With nothing picked, only the dice set aside before count |
+| T | Opens the rules |
+| Hold Esc | Gives up and leaves the table |
+| F or Esc after a match | A new match, or up from the table |
 
-The menu takes the mouse, W/S and A/D or the arrow keys, Enter and Esc. A and D turn the pages of the rules, which open by themselves the first time you play.
+The menu takes the mouse, W/S and A/D or the arrow keys, Enter and Esc. O opens the settings, T the rules. The rules also open by themselves before your first match.
 
 </details>
 
-<details>
-<summary><b>Settings</b></summary>
-
-Press **O** in the menu of a match, or open them from the list of mods: with [Mod Menu](https://modrinth.com/mod/modmenu) on Fabric, with the Config button on NeoForge. They are kept in `config/farkle.json`.
-
-| Look and sound | |
-|---|---|
-| Size of menus and hints | Small, normal or large, the same for every screen |
-| Volume of the table | From silence to full |
-| Keys during a match | The list of actions beside the board |
-| The view follows a throw | The camera bends a little with the cup |
-| Rules before the first match | They open by themselves |
-| Remember the last match | The menu opens with your last choice |
-
-| Rules of the world | Usually |
-|---|---|
-| Time for a decision between two people | 20 seconds |
-| Wait for one who left | 1 minute |
-| Locals sit down to play | Yes |
-| How far an invitation is heard | 10 blocks |
-| Special dice in chests | Usual |
-
-The rules of a world belong to its server.
-
-</details>
-
-<p align="center"><img src="docs/images/duel.svg" alt="Stencil of two figures on stools at a table, one spilling dice from a cup, a lantern above, barrels and candles on either side" width="100%"></p>
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="rival"></a>
-<h2 align="center">Chapter III. The one across the table</h2>
+<p align="center"><img src="docs/images/duel.svg" alt="Stencil of two figures on stools at a table, one spilling dice from a cup, a lantern above, barrels and candles on either side" width="100%"></p>
+<h2 align="center">Nine o’clock. The one across the table</h2>
 
-<p align="center">
-  <img src="docs/images/tavern.jpg" alt="Nessa and Magnus face each other across the table in front of the hearth, and the guests of the inn look on" width="100%">
-</p>
+### Another player
 
-### A person
+Offer a match and wait. The next one to use the table sees your invitation, sits down on the other side and chooses dice of their own. Chance decides who has the first throw.
 
-Choose a person as your opponent and the table will wait. The second player right-clicks the same table, sees the invitation and the target score, and sits down opposite with dice of their own. Chance decides who throws first.
+From then on you play with your hands. Each of you reaches for the dice, sets them aside in a row, sweeps up the rest and shakes the cup. A far die has to be reached for, so the one across gets up a little and leans over the board. The people of the inn who stand around see the very same match.
 
-Stools appear beneath the players. Each reaches for their own dice, takes them by hand, shakes their own cup. Passers-by see and hear the very same match: the same dice, the same throws, at the same moment.
+### Those who live here
 
-### The stranger
+With **[Easy NPC](https://modrinth.com/mod/easy-npc)** or **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)** the innkeeper can play too. Whoever of them is within ten blocks of the table is listed in the menu under **Nearby**. Choose a name, and they leave their work, open the door if there is one in the way, walk up and take a seat.
 
-If there is nobody to play with, choose **Stranger** and lay out your pouch. While the dice you leave behind go back into it, smoke gathers across the table, and something takes shape in it, slowly, together with the cup in front of it.
+Everybody has a skill and a temper that stay with them for good, and the menu tells you both beforehand. If somebody strikes them they jump up, but the dice stay where they are until they come back. You need neither of these mods to play.
 
-It needs no stool. Its shroud ends in rags that never touch the floor, and cold mist creeps underneath. There is no face in the hood, only the dark and two lights that wander over your dice. The room shows through it, and the dice show through its hands.
+### Nobody at all
 
-It brings a cup and dice of its own, made like yours but cold and blue. Where a one should be, a skull looks up at you. It counts as a one all the same. When the match is over and you get up, it leaves the way it came. If the table stands against a wall, it leans out of the wall.
+In an empty inn choose **Practice**. The place across the table stays empty, and the dice come flying over the far edge of the board. It is only a bot, but it can count.
 
-This is the bot, and it can count.
+| Skill | | Temper | |
+|---|---|---|---|
+| **Novice** | Is glad of every small gain | **Cautious** | Guards what it has |
+| **Regular** | Watches how many dice are left | **Balanced** | Weighs risk against reward |
+| **Expert** | Knows the odds of every throw | **Bold** | Goes for more |
 
-| Skill | How it plays |
-|---|---|
-| Novice | Often banks even a small gain |
-| Regular | Remembers how many dice are left |
-| Expert | Weighs combinations and their odds |
+Neither changes the dice. They are ordinary and honest.
 
-It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the stranger's dice may be ghostly, but they are honest.
+### If somebody gets up
 
-### The locals
+The table remembers the match. Leave the game in the middle of a turn, come back a week later, and everything lies where you left it.
 
-Some evenings the stool across from you is taken by somebody who lives here. When people of **[Easy NPC](https://modrinth.com/mod/easy-npc)** or villagers of **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)** stand within ten blocks of the table, the menu offers you **Nearby**. Choose a name, and they leave whatever they were doing, walk up, sit down and reach for a cup of their own.
-
-Each of them plays in their own way, today and a year from now. The menu tells you beforehand whom you are about to face: a cautious novice or a bold expert. Strike one of them in the middle of a match and they will jump up, but the dice stay where they are until they come back. Get up yourself, and they will wait for a minute. The mod works without either of the two.
+Between two people the clock is running: **20 seconds** for a decision, or the turn passes and its points are lost; **one minute** to come back to the table while the other one is still sitting there. A bot or a neighbour does not hurry you. Break the table, and the match is over without a winner.
 
 <details>
 <summary><b>For those who build taverns</b></summary>
 
 <br>
 
-- **An invitation in a dialog.** In Easy NPC, give a dialog button a *Custom Action* and write `farkle:play`. It opens the nearest table with this NPC as the opponent.
-- **A character of your choice.** Scoreboard tags set the skill (`farkle.easy`, `farkle.normal`, `farkle.hard`) and the temper (`farkle.cautious`, `farkle.balanced`, `farkle.bold`): `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Somebody with `farkle.none` is never asked.
-- **Who can play.** The entity type tag `farkle:dice_players` lists them, and a data pack can add others whose body is that of a player.
+- **An invitation in a dialog.** Give a dialog button of Easy NPC a *Custom Action* and write `farkle:play`. It opens the nearest table with this character as the opponent.
+- **A skill and a temper of your choice.** Scoreboard tags set them: `farkle.easy`, `farkle.normal`, `farkle.hard` and `farkle.cautious`, `farkle.balanced`, `farkle.bold`. For example `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Somebody with `farkle.none` is never asked.
+- **More players.** The entity type tag `farkle:dice_players` lists who can sit at a table. A data pack can add others that have the body of a player.
 
 </details>
-
-### If a match is cut short
-
-The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup.
-
-Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The stranger is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="pouch"></a>
 <p align="center"><img src="docs/images/pouch.svg" alt="Stencil of a tied leather pouch with a die beside it" width="280"></p>
-<h2 align="center">Chapter IV. The pouch on your belt</h2>
+<h2 align="center">Ten o’clock. What she had on her belt</h2>
 
-<p align="center"><em>Every player carries a pouch. The way they untie it tells you who came to play and who came to win.</em></p>
+<p align="center"><em>The cord came loose, and the dice ran out over the board like something alive.<br>Magnus counted the colours and stopped smiling.</em></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Nessa empties her pouch: coloured dice pour out onto the green leather"></td>
-    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view of the open pouch: a hand reaches for a coloured die, and the row of six chosen dice lies below"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Nessa tips her pouch over, and coloured dice pour out onto the board"></td>
+    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view: a hand reaches for a coloured die beside the empty pouch, and the row of six chosen dice lies below"></td>
   </tr>
   <tr>
-    <td align="center"><em>Your opponent chooses their dice</em></td>
-    <td align="center"><em>Choose your six, and may the odds be yours</em></td>
+    <td align="center"><em>She empties her pouch</em></td>
+    <td align="center"><em>You choose six for the match</em></td>
   </tr>
 </table>
 
-It is sewn from the same leather as your cup. Before a match your character takes it from the belt, sets it on the table and pulls its neck open with both hands. Then the left hand tips it over, the dice pour out onto the board, two short shakes bring out the last of them, and the empty pouch stays lying beside them. Click a die and it takes its place among your six. Once you have chosen, the palm sweeps the rest back in, the cord is drawn tight, and the pouch goes back to the belt. A match never uses up your collection, and ordinary dice fill any empty places.
-
-**Making a pouch.** Three pieces of leather and two pieces of string. The recipe appears in the book once you have found leather.
+A pouch holds 18 dice. Before a match you take it from your belt, pull its neck open with both hands and tip it over. Click a die, and it takes the place of an ordinary one in your six. When you are done, the palm sweeps the others back in and the cord is drawn tight. A match never uses up your dice.
 
 | | | |
 |:---:|:---:|:---:|
@@ -254,17 +204,17 @@ It is sewn from the same leather as your cup. Before a match your character take
 
 <br>
 
-**In your hand.** A pouch holds 18 dice.
+**In your hand**
 
-- **Right-click** opens the collection. Scroll to browse, drag to rotate, hold Shift for the odds of each face, press Esc to close.
-- **Shift + right-click** puts one die from your other hand into the pouch. If that hand is empty, it takes out the die added last.
-- Every pouch keeps its own collection. If it drops when you die, pick it up: the dice are still inside.
+- **Right-click** lifts it to your eyes. Scroll takes out one die after the other, dragging turns it, Shift shows its odds, Esc ties the pouch up again. Others see you do that.
+- **Shift + right-click** puts one die from your other hand into it. With that hand empty, it gives you the die that was added last.
+- Every pouch keeps its own dice, also when it lies on the ground.
 
-**At the table.** The game takes the first pouch with dice in it, looking in your main hand, then the other hand, then the inventory.
+**At the table**
 
-- **Left-click** a die to take it into your six, and again to return it.
-- **Right-click** lifts a die for a closer look. Hold the left button and drag to turn it; right-click or Esc puts it back.
-- **Shift** shows the odds, **Enter** confirms your choice, **Esc** returns to the match settings.
+- The game takes the first pouch with dice in it: from your main hand, then the other hand, then the inventory.
+- **Left-click** takes a die into your six or gives it back. **Right-click** lifts it for a closer look; drag to turn it, right-click or Esc to put it down.
+- **Shift** shows the odds, **Enter** begins, **Esc** goes back to the menu.
 
 </details>
 
@@ -272,33 +222,33 @@ It is sewn from the same leather as your cup. Before a match your character take
 
 <a id="dice"></a>
 <p align="center"><img src="docs/images/chest.svg" alt="Stencil of a locked chest, a cross from a map and a die" width="280"></p>
-<h2 align="center">Chapter V. Six dice, six roads</h2>
+<h2 align="center">Midnight. Where such dice come from</h2>
 
-<p align="center"><em>Anyone can play with an honest die. The others you will have to go and find.</em></p>
+<p align="center"><em>“The green one I found where the monsters come from.<br>The pale one, the sea gave back.”</em></p>
 
 <p align="center">
   <img src="docs/images/odds-en.jpg" alt="A favourable die held above the pouch, with the odds of its six faces: 33.3, 0, 5.6, 5.6, 33.3 and 22.2 percent" width="100%">
 </p>
 
-Open the pouch in your hand, hold Shift, and every die will tell you what it is worth.
+An honest die comes with every cup. The other six lie at the bottom of old chests.
 
-| | Die | What they say of it | Where to look | Chance per chest |
+| | Die | What it does | Where it lies | Chance |
 |:---:|---|---|---|---:|
-| <img src="docs/images/die-even.png" alt="" width="48"> | **Even** | Fond of order and of pairs. Even numbers are four times as likely | Chest minecart in an abandoned mineshaft | 15% |
-| <img src="docs/images/die-odd.png" alt="" width="48"> | **Odd** | Argues with the first about everything. Odd numbers are four times as likely | Monster room with a spawner | 15% |
-| <img src="docs/images/die-lucky.png" alt="" width="48"> | **Lucky** | Went down with its owner but kept its luck. Ones and sixes are most likely | Treasure chest of a shipwreck | 10% |
-| <img src="docs/images/die-favourable.png" alt="" width="48"> | **Favourable** | Will never show you a two. Favours ones and fives | Buried treasure | 8% |
-| <img src="docs/images/die-pie.png" alt="" width="48"> | **Pie** | Smells of cinnamon and sand. Someone has eaten the five and the six | Desert pyramid | 2% |
-| <img src="docs/images/die-weighted.png" alt="" width="48"> | **Weighted** | There is something inside. Two rolls in three land on one | Ancient city | 0.5% |
+| <img src="docs/images/die-even.png" alt="" width="48"> | **Even** | Even numbers are four times as likely | Chest minecart of an abandoned mineshaft | 15% |
+| <img src="docs/images/die-odd.png" alt="" width="48"> | **Odd** | Odd numbers are four times as likely | Monster room with a spawner | 15% |
+| <img src="docs/images/die-lucky.png" alt="" width="48"> | **Lucky** | Ones and sixes are most likely | Treasure chest of a shipwreck | 10% |
+| <img src="docs/images/die-favourable.png" alt="" width="48"> | **Favourable** | Loves ones and fives, never shows a two | Buried treasure | 8% |
+| <img src="docs/images/die-pie.png" alt="" width="48"> | **Pie** | Loves ones. Somebody has eaten the five and the six | Desert pyramid | 2% |
+| <img src="docs/images/die-weighted.png" alt="" width="48"> | **Weighted** | Two throws in three end with a one | Ancient city | 0.5% |
 
-The chance is rolled once, when a chest is first filled. Chests that have already been opened will not gain a die.
+The chance is rolled once, when a chest is filled. One that has been opened before will not gain a die.
 
 <details>
-<summary><b>Exact odds of every face</b></summary>
+<summary><b>The odds of every face</b></summary>
 
 <br>
 
-| Die | <img src="docs/images/die-1.svg" alt="1" width="22"> | <img src="docs/images/die-2.svg" alt="2" width="22"> | <img src="docs/images/die-3.svg" alt="3" width="22"> | <img src="docs/images/die-4.svg" alt="4" width="22"> | <img src="docs/images/die-5.svg" alt="5" width="22"> | <img src="docs/images/die-6.svg" alt="6" width="22"> |
+| Die | <img src="docs/images/die-1.svg" alt="1" width="24"> | <img src="docs/images/die-2.svg" alt="2" width="24"> | <img src="docs/images/die-3.svg" alt="3" width="24"> | <img src="docs/images/die-4.svg" alt="4" width="24"> | <img src="docs/images/die-5.svg" alt="5" width="24"> | <img src="docs/images/die-6.svg" alt="6" width="24"> |
 |---|---:|---:|---:|---:|---:|---:|
 | Ordinary | 16.7% | 16.7% | 16.7% | 16.7% | 16.7% | 16.7% |
 | Even | 6.7% | 26.7% | 6.7% | 26.7% | 6.7% | 26.7% |
@@ -314,45 +264,65 @@ The chance is rolled once, when a chest is first filled. Chests that have alread
 
 <a id="board"></a>
 <p align="center"><img src="docs/images/board.svg" alt="Stencil of a portable board with raised edges, three dice and a cup on it" width="280"></p>
-<h2 align="center">Chapter VI. The travelling board</h2>
-
-<p align="center"><em>The tavern ends where the roof does. The game does not.</em></p>
+<h2 align="center">Before dawn. A board for the road</h2>
 
 <p align="center">
   <img src="docs/images/board-rain.jpg" alt="The dice board lies on the grass beside a campfire in the rain, with two cups on it and a lantern on a barrel nearby" width="100%">
 </p>
 
-Lay the board on grass, on a floor, or on four barrels standing together. The rules, the pouch and the opponents are the same; only the view sits lower.
+An inn ends where its roof does. The game does not. Lay the board on grass, on a floor or on four barrels that stand together, sit down on the ground and play by the same rules.
 
 | | | |
 |:---:|:---:|:---:|
 | Green carpet | Green carpet | Green carpet |
 | Planks | Planks | Planks |
 
-- The board covers 2×2 blocks. Each quarter needs a full, flat block beneath it: slabs, chests and gaps will not do.
-- **Shift + right-click** places the board on barrels; without Shift the barrel opens.
-- **Right-click** starts a match. **Shift + right-click** with empty hands takes the board back into your inventory.
-- Take away the support, and the board drops as an item.
+- It covers two blocks by two, and each quarter needs a full, flat block below.
+- **Shift + right-click** puts it on barrels. Without Shift you open the barrel.
+- **Right-click** begins a match. **Shift + right-click** with empty hands takes the board back.
+- Take away what it lies on, and it drops as an item.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="install"></a>
-<h2 align="center">Chapter VII. The road to the tavern</h2>
+<h2 align="center">Morning. The way to the inn</h2>
 
-You need Minecraft 1.21.1 and Java 21. For multiplayer, both the server and every player need the mod.
+You need Minecraft 1.21.1 and Java 21. To play together, the server and every player need the mod. Put one of these files into your `mods` folder.
 
-Download the file for your loader from the [0.2.0-beta.3 release](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3) and put it in your `mods` folder.
-
-| Loader | File | Also required |
+| Loader | File | Also needed |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-fabric-1.21.1-0.2.0-beta.3.jar) | Fabric Loader 0.16.9 or newer, Fabric API for 1.21.1 |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-neoforge-1.21.1-0.2.0-beta.3.jar) | NeoForge 21.1.80 or newer for 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-fabric-1.21.1-0.2.0.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-neoforge-1.21.1-0.2.0.jar) | NeoForge 21.1.80 or newer |
 
-This is a beta: everything on this page is in it, but save a copy of a world you care about before you add the mod.
+Update the server and all players together. In Creative mode everything is in the tab of functional blocks, or use `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-In Creative mode the table, board, pouch and dice are in the Functional Blocks tab. You can also use `/give @s farkle:dice_table`, or `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
+<details>
+<summary><b>Settings</b></summary>
 
-**Not here yet:** stakes. The inn in the pictures is not part of the mod either; it is built from ordinary Minecraft blocks.
+<br>
+
+Press **O** in the menu of a match, or open them from the list of mods: with [Mod Menu](https://modrinth.com/mod/modmenu) on Fabric, with the Config button on NeoForge. They are kept in `config/farkle.json`.
+
+| Look and sound | |
+|---|---|
+| Size of menus and hints | Small, normal or large, the same on every screen |
+| Volume of the table | From silence to full |
+| Keys during a match | The list of actions beside the board |
+| The view follows a throw | The camera bends a little with the cup |
+| Rules before the first match | They open by themselves |
+| Remember the last match | The menu opens with your last choice |
+
+| Rules of the world | At first |
+|---|---|
+| Time for a decision between two people | 20 seconds |
+| Wait for one who left | 1 minute |
+| Locals sit down to play | Yes |
+| How far an invitation is heard | 10 blocks |
+| Special dice in chests | Usual |
+
+The rules of a world belong to its server.
+
+</details>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -365,7 +335,7 @@ In Creative mode the table, board, pouch and dice are in the Functional Blocks t
 
 <br>
 
-To build the mod yourself, point `JAVA_HOME` at JDK 21 and run in PowerShell:
+Point `JAVA_HOME` at JDK 21 and run in PowerShell:
 
 ```powershell
 git clone https://github.com/Tapacywka/farkle-minecraft.git
@@ -373,69 +343,73 @@ cd farkle-minecraft
 .\gradlew.bat build
 ```
 
-The finished files appear in `fabric/build/libs` and `neoforge/build/libs`. Install the JAR without the `-sources` or `-javadoc` suffix.
+The files for the game are in `fabric/build/libs` and `neoforge/build/libs`, without `-sources` or `-javadoc` in their names.
 
 | Command | What it checks |
 |---|---|
-| `.\gradlew.bat :common:test` | Rules, movement of hands and dice, sound |
-| `.\gradlew.bat :fabric:runGametest` | Matches, the pouch, the table and the board on a Minecraft test server |
+| `.\gradlew.bat :common:test` | Rules, dice, hands, models, textures, languages |
+| `.\gradlew.bat :fabric:runGametest` | Whole matches on a Minecraft test server |
 
-The code for both loaders is in `common`, the code for each of them in `fabric` and `neoforge`.
-
-</details>
-
-<details>
-<summary><b>How the dice fall</b></summary>
-
-<br>
-
-The server runs the match: `TableMatch` rolls the dice and checks every move. Clients receive the finished steps and the seed of the throw. The dice fly the same way for everyone at the table.
-
-Before a throw is shown, `DiceMotion` works out the position and rotation of every die for every millisecond. `DieHull` tests rotated dice for overlap with the separating axis theorem, taking their cut corners into account. Colliding dice exchange momentum along the contact normal, vertically as well. The strength of a throw varies within 16% of its base value. An impact may nudge a die that has been set aside; it returns to its place and keeps its value.
-
-The raised edges contain the dice at any height. Towards the end of a throw new bounces are damped. As it slows, a die rocks on an edge and comes to rest on the nearest face, with the rolled number on top. The picture and `TableAudio` follow one clock: each knock lands with its impact.
+What both loaders share is in `common`, the rest in `fabric` and `neoforge`.
 
 </details>
 
 <details>
-<summary><b>Table and board models</b></summary>
+<summary><b>How dice and hands move</b></summary>
 
 <br>
 
-The table and the board are two independent objects, each built from four quarters in `common/src/main/resources/assets/farkle/models/block/`. One block is 16 model units.
+The server throws the dice and checks every move. The players only receive the faces and a seed, and from the seed every client works out the same tumble.
+
+`DiceMotion` does that before the throw is shown: one position and one turn for every millisecond. `DieHull` finds out whether two dice touch, whatever way they are turned, and they pass on their speed. A die that is set aside can be nudged, but it returns to its place. At the end each one tips over its nearest edge, and the number of the server comes to lie on top.
+
+Hands never let go of a moment. `OwnArms` begins every movement of your arms where the last one has brought them, `Poise` does the same for those across the table and gives their backs some weight, and `Grip` keeps every fist outside of the cup and the pouch it holds. The sounds follow the same clock, so a knock is heard when a die hits the wood.
+
+</details>
+
+<details>
+<summary><b>Models and textures</b></summary>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/things.png" alt="The models of the mod: a die, the cup, the pouch tied, loose and open, and the stool" width="100%">
+</p>
+
+Everything is an ordinary JSON model made of boxes and can be opened in Blockbench as it is.
 
 | Files | What they are |
 |---|---|
-| `dice_table_0…3` | Table, 32×32, tabletop at Y = 14 |
-| `dice_board_0…3` | Board raised to the height of the table |
-| `dice_board_ground_0…3` | The same board on its own, bottom at Y = 0: 28×28, playing field 25×25 at Y = 2, top of the edges at Y = 3 |
+| `models/block/dice_table_0…3` | The four quarters of the table |
+| `models/block/dice_board_0…3` | Those of the board on the table |
+| `models/block/dice_board_ground_0…3` | Those of the board on its own |
+| `models/item/` | Seven dice, the cup, the stool and the pouch: tied, loose and open |
 
-In the world, `blockstates/dice_table.json` combines two models for each quarter, `blockstates/dice_board.json` takes the board alone. The height of the playing field comes from `surface()` in the block class. If you shrink the board, scale the game coordinates in `Board`, the dice and the cup as well.
+A face as large as a block has 32 by 32 pixels. A die has a texture for each of its faces, the cup, the pouch and the stool have one of 64 by 64 each, and what no face shows is transparent.
 
-The table, the board, the dice, the pouch and the stranger come from small painters in `tools`, run from the project root with Node.js 22 or newer. A normal build does not need them.
+Small scripts in `tools` draw all of it. They run with Node.js 22 or newer from the root of the project; a build does not need them.
 
-| Command | What it makes |
+| File | What it does |
 |---|---|
-| `node tools/table.mjs` | Models and textures of the table and the board |
-| `node tools/dice.mjs` | Dice, cups and the pouch |
-| `node tools/ghost.mjs` | The stranger |
+| `node tools/table.mjs` | Makes the table and the board |
+| `node tools/things.mjs` | Makes the dice, the cup, the pouch and the stool |
+| `tools/materials.mjs` | Wood, brass, leather, bone and rope for all of them |
+| `tools/assets.mjs` | Writes textures and JSON in one format |
 
 </details>
 
 <details>
-<summary><b>Sound</b></summary>
+<summary><b>Sounds</b></summary>
 
 <br>
 
-The Blocks slider sets the volume. For every event the game picks one of four recordings, and `TableAudio` decides where and when it plays.
+They are cut from field recordings on Freesound, all under [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
 
-The sounds are cut from Freesound field recordings under [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
+- the cup and the dice in it: [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
+- dice on wood: [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
+- leather: [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
 
-- shaking, setting down the cup and gathering dice: [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
-- impacts and rolling: [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
-- the creak of leather: [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
-
-The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table`, and the build does not contact Freesound. To process the recordings again, run `node tools/sounds.mjs`; it needs curl and FFmpeg with the libvorbis encoder. The script downloads missing files to `common/build/field`, checks their SHA-256, cuts the fragments and overwrites the OGG files and `sounds.json`.
+`node tools/sounds.mjs` cuts them again. It needs curl and FFmpeg with libvorbis, downloads what is missing to `common/build/field` and checks it.
 
 </details>
 
@@ -446,14 +420,14 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 </p>
 
 <p align="center">
-  <em>The rain has not stopped, and the window of The Last Die is still lit.<br>
-  Once more, or enough?</em>
+  <em>In the morning the rain had stopped. The cup was still on the table,<br>
+  and under it, though nobody had thrown, lay six dice.</em>
 </p>
 
 <p align="center">
-  <sub>I am <b>Tapacywka</b>, and this is my mod. Licensed under <a href="LICENSE">CC0 1.0</a>.<br>
-  I filmed the pictures in the game for the trailer and added cinematic light and depth of field. I picked the dice<br>
-  of that match; the rules and the scoring are the real ones. Not affiliated with Mojang or Microsoft.</sub>
+  <sub>I am <b>Tapacywka</b>, and this is my mod. It is free for any use under <a href="LICENSE">CC0 1.0</a>.<br>
+  The pictures were filmed in the game, with cinematic light and depth of field added. The inn is built from ordinary blocks<br>
+  and is not part of the mod. Not affiliated with Mojang or Microsoft.</sub>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -465,247 +439,197 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <br>
 
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Фаркл — игра в кости для Minecraft. Несса только что опрокинула стаканчик, и шесть костей летят над столом." width="100%">
+  <img src="docs/images/hero.jpg" alt="Фаркл — игра в кости для Minecraft. Несса опрокинула стаканчик, и кости разлетаются по столу прямо на вас." width="100%">
 </p>
 
 <p align="center">
-  <em>В такую ночь из дома не выходят.<br>
-  Она пришла из дождя с мешочком необычных костей.<br>
-  Магнус давно ждал, с кем бы сыграть. «До четырёх тысяч?»</em>
+  <em>Когда она увидела фонарь, дороги под дождём уже не было.<br>
+  Внутри горел огонь, стоял стол, и человек вертел в руках кожаный стаканчик.<br>
+  — Садись, — сказал Магнус. — До четырёх тысяч. Ночь длинная.</em>
 </p>
 
 <p align="center">
-  <a href="#ru-trailer">Трейлер</a> ·
   <a href="#ru-table">Стол</a> ·
   <a href="#ru-rules">Правила</a> ·
-  <a href="#ru-rival">Соперник</a> ·
+  <a href="#ru-rival">Соперники</a> ·
   <a href="#ru-pouch">Мешочек</a> ·
   <a href="#ru-dice">Шесть костей</a> ·
-  <a href="#ru-board">Доска в дорогу</a> ·
+  <a href="#ru-board">Доска</a> ·
   <a href="#ru-install">Установка</a> ·
   <a href="#ru-backstage">За кулисами</a>
 </p>
 
-<p align="center">Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3"><b>0.2.0-beta.3</b></a></p>
+<p align="center">
+  Minecraft 1.21.1 · Fabric и NeoForge · русский и английский<br>
+  Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0"><b>0.2.0</b></a>
+</p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<a id="ru-trailer"></a>
-<h2 align="center">Один вечер в «Последней кости»</h2>
+<h2 align="center">Одна ночь в «Последней кости»</h2>
 
 <p align="center">
-  <img src="docs/images/trailer.webp" alt="Мгновения из трейлера: трактир под дождём, гостья у двери, кости высыпаются из мешочка на стол, бросок, потерянный ход и последняя кость, которая качается на ребре" width="100%">
+  <img src="docs/images/evening.webp" alt="Мгновения одного вечера: трактир под дождём, гостья у двери, кости высыпаются из мешочка на стол, бросок, потерянный ход и последняя кость, которая качается на ребре" width="100%">
 </p>
 
-Трейлер рассказывает об одном вечере за три минуты. Несса и Магнус играют целую партию до 4000 очков, от первого броска до последней кости, и кадры на этой странице взяты оттуда.
+**Фаркл** — старая трактирная игра. Шесть костей, один стаканчик и один вопрос, который возвращается с каждым броском: *ещё раз или хватит?*
 
-В середине партии у Нессы на руках тысяча пятьдесят очков и две кости. Она бросает их, и весь ход сгорает. Когда стаканчик возвращается к ней, Магнусу до победы не хватает четырёхсот, а ей нужно 1850 за один ход.
+Мой мод даёт этой игре настоящее место в мире Minecraft. Посреди экрана нет окошка с кнопками. Есть стол с деревянной доской, кожаный стаканчик и кости, которые гремят, сталкиваются, качаются на ребре и замирают. Вы берёте их своими руками, и все, кто есть в комнате, это видят.
 
-<details>
-<summary><b>Партия бросок за броском</b></summary>
-
-<br>
-
-Показаны отложенные кости. Стрелка значит, что остальные бросили снова, а фаркл заканчивает ход ни с чем.
-
-| Ход | Игрок | Кости | Записано | Магнус : Несса |
-|---:|---|---|---:|---:|
-| 1 | Магнус | <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 600 | 600 : 0 |
-| 2 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> | 1100 | 600 : 1100 |
-| 3 | Магнус | <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 700 | 1300 : 1100 |
-| 4 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 1050 | 1300 : 2150 |
-| 5 | Магнус | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> *горячие кости* → <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2000 | 3300 : 2150 |
-| 6 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> *фаркл* | — | 3300 : 2150 |
-| 7 | Магнус | <img src="docs/images/die-1.svg" alt="1" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-5.svg" alt="5" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> | 300 | 3600 : 2150 |
-| 8 | Несса | <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> → <img src="docs/images/die-1.svg" alt="1" width="20"> *горячие кости* → <img src="docs/images/die-2.svg" alt="2" width="20"> <img src="docs/images/die-3.svg" alt="3" width="20"> <img src="docs/images/die-4.svg" alt="4" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> <img src="docs/images/die-6.svg" alt="6" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> *горячие кости* → <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-1.svg" alt="1" width="20"> <img src="docs/images/die-5.svg" alt="5" width="20"> | 2450 | **3600 : 4600** |
-
-Магнус принёс благосклонную и чётную кости, Несса — счастливую, утяжелённую и нечётную. Остальные были обычными.
-
-</details>
+- Играйте **с другим игроком**, **с тем, кто живёт поблизости**, а если в трактире пусто — **в одиночку**.
+- Каждую руку, каждую кость и каждый бросок видят и слышат все вокруг, в одно и то же мгновение.
+- Носите мешочек со своими костями и ищите **шесть особых** в сундуках мира.
+- Поставьте большой стол в своей таверне или возьмите доску с собой в дорогу.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-table"></a>
 <p align="center"><img src="docs/images/lantern.svg" alt="Трафарет: зажжённый фонарь" width="240"></p>
-<h2 align="center">Глава I. Стол у огня</h2>
-
-**Фаркл** — старая трактирная игра на удачу и выдержку. Шесть костей, один стаканчик и один вопрос, который придётся задавать себе весь вечер: *ещё раз или хватит?*
-
-Мой мод ставит в Minecraft настоящий стол. Кости лежат на нём, а не в окошке интерфейса: их встряхивают в стаканчике, они стучат о дерево, сталкиваются, покачиваются на ребре и замирают. Руки берут каждую кость и откладывают её в ряд. Тот, кто сидит напротив, видит ваши движения, а вы — его. И все остальные в зале тоже.
+<h2 align="center">Сумерки. Стол у огня</h2>
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают" width="85%">
+  <img src="docs/images/tavern.jpg" alt="Несса и Магнус сидят друг напротив друга за столом перед очагом" width="100%">
 </p>
 
-- Партия **с призраком в капюшоне**, **с другим игроком** или **с тем, кто живёт поблизости**, до 1000, 2000, 4000 или 10 000 очков.
-- Всё, что вы делаете за столом, видно и слышно остальным: бросок, выбор костей, раскрытый мешочек. Видно и то, как вы перебираете кости в мешочке, который держите в руках.
-- Шесть особых костей, которые прячутся в сундуках мира, и мешочек, чтобы их хранить.
-- Большой стол для таверны и доска, которую можно взять с собой.
-- Fabric и NeoForge, русский и английский языки.
+Стол занимает два блока на два. Нажмите по нему ПКМ — и под вами окажется табурет. То, что было в руках, опускается, взгляд ложится на доску, а у правой руки уже стоит стаканчик.
 
-> **Как поставить стол.** Верхний ряд верстака — три зелёных ковра, средний — три любые доски, нижний — палки по краям. Столу нужно место 2×2. Нажмите по нему ПКМ и садитесь.
+| | | |
+|:---:|:---:|:---:|
+| Зелёный ковёр | Зелёный ковёр | Зелёный ковёр |
+| Доски | Доски | Доски |
+| Палка | — | Палка |
+
+Дерево подойдёт любое. Рецепт появится в книге, как только у вас будет зелёный ковёр.
+
+<p align="center">
+  <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса встряхивает стаканчик, опрокидывает его, кости высыпаются, сталкиваются и замирают" width="85%">
+</p>
+
+Решите, до скольких играть: 1000, 2000, 4000 или 10 000 очков. И встряхните стаканчик.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-rules"></a>
 <p align="center"><img src="docs/images/cup.svg" alt="Трафарет: кости вылетают из стаканчика" width="280"></p>
-<h2 align="center">Глава II. Ещё раз или хватит</h2>
+<h2 align="center">Первый час. Ещё раз или хватит</h2>
 
-<p align="center"><em>Тысяча пятьдесят очков. Записать? Или бросить ещё две кости?</em></p>
+<p align="center"><em>— У тебя тысяча пятьдесят, — сказал он. — Я бы остановился.<br>Она уже тянулась к двум последним костям.</em></p>
 
-1. **Бросок.** Ход начинается со всех шести костей.
-2. **Выбор.** Отложите хотя бы одну кость, которая приносит очки.
-3. **Искушение.** Бросьте остальные и копите дальше — или запишите очки и передайте ход.
-4. **Расплата.** Если в броске нет ни одной кости с очками, это *фаркл*: всё, что накоплено за ход, сгорает.
-5. **Горячие кости.** Все шесть принесли очки? Берите их снова, очки хода остаются с вами.
+1. **Бросьте** все шесть костей.
+2. **Отложите** хотя бы одну, которая приносит очки.
+3. **Решайте.** Бросить остальные и копить дальше — или записать очки и передать стаканчик.
+4. **Берегитесь.** Бросок без единой кости с очками — это *фаркл*. Всё, что накоплено за ход, сгорает.
+5. **Горячие кости.** Если очки принесли все шесть, берите их снова. Очки хода остаются с вами.
 
 Побеждает тот, кто первым запишет выбранное число очков.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/farkle.jpg" alt="Несса подняла взгляд от стола и сложила руки, рядом стоят в ряд её четыре кости"></td>
-    <td width="50%"><img src="docs/images/last-die.jpg" alt="Одинокая кость остановилась на единице, за ней в ряд стоят остальные"></td>
+    <td width="50%"><img src="docs/images/farkle.jpg" alt="Несса сложила руки и смотрит поверх стола, рядом с ней ряд из четырёх костей"></td>
+    <td width="50%"><img src="docs/images/last-die.jpg" alt="Одна кость остановилась единицей вверх, остальные стоят в ряд позади неё"></td>
   </tr>
   <tr>
-    <td align="center"><em>Ни одного очка. Весь ход сгорел</em></td>
-    <td align="center"><em>Осталась одна кость, и на ней единица: горячие кости</em></td>
+    <td align="center"><em>Очков нет. Тысяча пятьдесят сгорели</em></td>
+    <td align="center"><em>Оставалась одна кость, и на ней единица. Все шесть снова её</em></td>
   </tr>
 </table>
 
-| Комбинация | Кости | Очки |
+| Что выпало | Кости | Очки |
 |---|---|---:|
-| Единица | <img src="docs/images/die-1.svg" alt="1" width="26"> | **100** |
-| Пятёрка | <img src="docs/images/die-5.svg" alt="5" width="26"> | **50** |
-| Три единицы | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-1.svg" alt="1" width="26"> | **1000** |
-| Три одинаковых | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **число × 100**, здесь 400 |
-| Каждая следующая такая же | <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> | **вдвое больше**, здесь 800 |
-| От одного до пяти | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> | **500** |
-| От двух до шести | <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **750** |
-| Все шесть подряд | <img src="docs/images/die-1.svg" alt="1" width="26"> <img src="docs/images/die-2.svg" alt="2" width="26"> <img src="docs/images/die-3.svg" alt="3" width="26"> <img src="docs/images/die-4.svg" alt="4" width="26"> <img src="docs/images/die-5.svg" alt="5" width="26"> <img src="docs/images/die-6.svg" alt="6" width="26"> | **1500** |
+| Единица | <img src="docs/images/die-1.svg" alt="1" width="24"> | **100** |
+| Пятёрка | <img src="docs/images/die-5.svg" alt="5" width="24"> | **50** |
+| Три единицы | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-1.svg" alt="1" width="24"> | **1000** |
+| Три одинаковых | <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> | **100 × число**, здесь 400 |
+| Каждая следующая такая же | <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> | **вдвое больше**, здесь 800 |
+| От одного до пяти | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> | **500** |
+| От двух до шести | <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> <img src="docs/images/die-6.svg" alt="6" width="24"> | **750** |
+| От одного до шести | <img src="docs/images/die-1.svg" alt="1" width="24"> <img src="docs/images/die-2.svg" alt="2" width="24"> <img src="docs/images/die-3.svg" alt="3" width="24"> <img src="docs/images/die-4.svg" alt="4" width="24"> <img src="docs/images/die-5.svg" alt="5" width="24"> <img src="docs/images/die-6.svg" alt="6" width="24"> | **1500** |
 
 <details>
-<summary><b>Управление за столом</b></summary>
+<summary><b>Клавиши за столом</b></summary>
 
 <br>
 
-| Клавиша | Что происходит |
+| Клавиша | Что она делает |
 |---|---|
-| ЛКМ по кости | Отметить кость или снять отметку |
-| E | Отложить отмеченные кости и бросить остальные |
-| Удерживать Q | Записать очки и передать ход. Если ничего не отмечено, записывается только отложенное раньше |
-| T | Открыть правила |
-| O в меню | Открыть настройки |
+| ЛКМ по кости | Выбирает её или возвращает |
+| E | Откладывает выбранные кости и бросает остальные |
+| Удерживать Q | Записывает очки и передаёт ход. Если ничего не выбрано, считаются только отложенные раньше |
+| T | Открывает правила |
 | Удерживать Esc | Сдаться и встать из-за стола |
 | F или Esc после партии | Новая партия или выход |
 
-В меню работают мышь, W/S и A/D или стрелки, Enter и Esc. Правила листаются клавишами A и D. При первой игре они откроются сами.
+В меню работают мышь, W/S и A/D или стрелки, Enter и Esc. O открывает настройки, T — правила. Перед первой партией правила откроются сами.
 
 </details>
 
-<details>
-<summary><b>Настройки</b></summary>
-
-Нажмите **O** в меню партии или откройте их из списка модов: на Fabric через [Mod Menu](https://modrinth.com/mod/modmenu), на NeoForge кнопкой «Настройки». Они хранятся в `config/farkle.json`.
-
-| Вид и звук | |
-|---|---|
-| Размер меню и подсказок | Мелкий, обычный или крупный, одинаковый на всех экранах |
-| Громкость стола | От тишины до полной |
-| Клавиши в партии | Список действий рядом с доской |
-| Взгляд следует за броском | Камера слегка наклоняется вслед за стаканчиком |
-| Правила перед первой партией | Открываются сами |
-| Помнить прошлую партию | Меню открывается с последним выбором |
-
-| Правила мира | Обычно |
-|---|---|
-| Время на решение в партии двух человек | 20 секунд |
-| Ждать ушедшего игрока | 1 минута |
-| Жители садятся играть | Да |
-| Как далеко слышно приглашение | 10 блоков |
-| Особые кости в сундуках | Обычно |
-
-Правила мира задаёт сервер.
-
-</details>
-
-<p align="center"><img src="docs/images/duel.svg" alt="Трафарет: двое на табуретах за столом, один бросает кости из стаканчика, над ними фонарь, по краям бочки и свечи" width="100%"></p>
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-rival"></a>
-<h2 align="center">Глава III. Тот, кто сидит напротив</h2>
+<p align="center"><img src="docs/images/duel.svg" alt="Трафарет: двое на табуретах за столом, один высыпает кости из стаканчика, над ними фонарь, по бокам бочки и свечи" width="100%"></p>
+<h2 align="center">Девять часов. Тот, кто сидит напротив</h2>
 
-<p align="center">
-  <img src="docs/images/tavern.jpg" alt="Несса и Магнус сидят друг напротив друга за столом перед очагом, гости трактира смотрят" width="100%">
-</p>
+### Другой игрок
 
-### Человек
+Предложите партию и ждите. Следующий, кто подойдёт к столу, увидит приглашение, сядет с другой стороны и выберет свои кости. Кому бросать первым, решит случай.
 
-Выберите соперником человека, и стол будет ждать. Второй игрок нажимает ПКМ по тому же столу, видит приглашение и цель партии и садится напротив со своими костями. Кому бросать первым, решает случай.
+Дальше вы играете руками. Каждый тянется к костям, откладывает их в ряд, сгребает остальные и трясёт стаканчик. До дальней кости просто так не достать, поэтому сидящий напротив привстаёт и наклоняется над доской. Все, кто стоит вокруг, видят ту же самую партию.
 
-Под игроками появляются табуреты. Каждый тянется к своим костям, берёт их рукой, трясёт свой стаканчик. Прохожие видят и слышат ту же партию: те же кости, те же броски, в то же время.
+### Те, кто здесь живёт
 
-### Незнакомец
+С **[Easy NPC](https://modrinth.com/mod/easy-npc)** или **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)** сыграть может и хозяин трактира. Все, кто находится в десяти блоках от стола, перечислены в меню под словами **«Кто рядом»**. Выберите имя, и он оставит свои дела, откроет дверь, если она на пути, подойдёт и сядет.
 
-Если играть не с кем, выберите «Незнакомца» и выложите мешочек. Пока лишние кости возвращаются в него, по ту сторону стола сгущается дым, и в дыму кто-то медленно проступает вместе со стаканом перед собой.
+У каждого есть мастерство и характер, которые останутся с ним навсегда, и меню назовёт их заранее. Если его ударить, он вскочит, но кости останутся лежать, пока он не вернётся. Для игры эти моды не нужны.
 
-Табурет ему не нужен. Саван внизу расходится лохмотьями и до пола не достаёт, а под ним стелется холодный туман. Лица под капюшоном нет: там темнота и два огонька, которые блуждают по вашим костям. Сквозь него видно комнату, сквозь ладони — кубики.
+### Никого
 
-Стакан и кости у него свои: такие же, как у вас, только холодные и синие. А там, где должна быть единица, на вас смотрит череп. Считается он всё равно за единицу. Кончится партия, вы встанете, и он уйдёт так же, как пришёл. Если стол стоит вплотную к стене, он высунется прямо из неё.
+В пустом трактире выбирайте **«Тренировку»**. Место напротив останется пустым, а кости прилетят из-за дальнего края доски. Это всего лишь бот, но считать он умеет.
 
-Это бот, и считать он умеет.
+| Мастерство | | Характер | |
+|---|---|---|---|
+| **Новичок** | Рад каждой мелочи | **Осторожный** | Бережёт то, что есть |
+| **Бывалый** | Следит, сколько костей осталось | **Уравновешенный** | Соизмеряет риск и выигрыш |
+| **Мастер** | Знает шансы каждого броска | **Азартный** | Идёт за большим |
 
-| Мастерство | Как играет |
-|---|---|
-| Новичок | Часто забирает даже небольшой выигрыш |
-| Бывалый | Помнит, сколько костей осталось |
-| Мастер | Сравнивает комбинации и шансы на успех |
+На кости это не влияет. Они обычные и честные.
 
-Характер у него тоже есть: **осторожный** бережёт набранное, **уравновешенный** соизмеряет риск и выигрыш, **азартный** идёт до последнего. Ни мастерство, ни характер не меняют вероятности: кости у незнакомца хоть и призрачные, но честные.
+### Если кто-то встал
 
-### Местные
+Стол помнит партию. Выйдите из игры посреди хода, вернитесь через неделю — всё лежит так, как вы оставили.
 
-Бывает, что табурет напротив занимает тот, кто здесь живёт. Если рядом со столом, не дальше десяти блоков, есть люди из **[Easy NPC](https://modrinth.com/mod/easy-npc)** или жители **[MCA Reborn](https://modrinth.com/mod/minecraft-comes-alive-reborn)**, в меню появляется «Кто рядом». Выберите имя — и человек бросит свои дела, подойдёт, сядет и возьмётся за собственный стаканчик.
-
-Каждый из них играет по-своему, и сегодня, и через год. Меню заранее скажет, кто перед вами: осторожный новичок или азартный мастер. Ударьте такого соперника посреди партии — он вскочит, но кости останутся лежать, пока он не вернётся. Встанете сами — он подождёт минуту. Без этих двух модов всё тоже работает.
+Между двумя игроками часы идут: **20 секунд** на решение, иначе ход уходит, а его очки сгорают; **минута**, чтобы вернуться к столу, пока второй ещё сидит за ним. Бот и сосед вас не торопят. Сломаете стол — партия закончится без победителя.
 
 <details>
 <summary><b>Тем, кто строит таверны</b></summary>
 
 <br>
 
-- **Приглашение в разговоре.** В Easy NPC назначьте кнопке диалога действие *Custom Action* и впишите `farkle:play`. Откроется ближайший стол, а соперником станет этот NPC.
-- **Характер по выбору.** Метки задают мастерство (`farkle.easy`, `farkle.normal`, `farkle.hard`) и нрав (`farkle.cautious`, `farkle.balanced`, `farkle.bold`): `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Того, у кого есть метка `farkle.none`, играть не позовут.
-- **Кто умеет играть.** Их перечисляет тег существ `farkle:dice_players`. Набор данных может добавить и других, если тело у них как у игрока.
+- **Приглашение в разговоре.** Дайте кнопке диалога Easy NPC действие *Custom Action* и впишите `farkle:play`. Она откроет ближайший стол, и соперником будет этот персонаж.
+- **Мастерство и характер на ваш выбор.** Их задают метки: `farkle.easy`, `farkle.normal`, `farkle.hard` и `farkle.cautious`, `farkle.balanced`, `farkle.bold`. Например, `/tag @e[type=easy_npc:humanoid,limit=1,sort=nearest] add farkle.hard`. Того, у кого есть `farkle.none`, никогда не позовут.
+- **Больше игроков.** Кто может сесть за стол, перечислено в теге сущностей `farkle:dice_players`. Набор данных может добавить туда других, у кого тело игрока.
 
 </details>
-
-### Если партия прервалась
-
-Партию ведёт сервер, и она хранится вместе со столом. Вышли из игры посреди хода — вернитесь к столу и нажмите ПКМ: всё лежит так, как вы оставили. Если ушёл соперник, его кости подождут в стаканчике.
-
-Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Незнакомец никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-pouch"></a>
 <p align="center"><img src="docs/images/pouch.svg" alt="Трафарет: завязанный кожаный мешочек и кость рядом" width="280"></p>
-<h2 align="center">Глава IV. Мешочек на поясе</h2>
+<h2 align="center">Десять часов. Что было у неё на поясе</h2>
 
-<p align="center"><em>У каждого игрока есть мешочек. По тому, как его развязывают, видно, кто пришёл играть, а кто — выигрывать.</em></p>
+<p align="center"><em>Шнурок поддался, и кости разбежались по доске, как живые.<br>Магнус сосчитал цвета и перестал улыбаться.</em></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Несса раскрывает мешочек: цветные кости высыпаются на зелёную кожу"></td>
-    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Вид от первого лица: рука тянется к цветной кости в раскрытом мешочке, внизу лежит ряд из шести выбранных"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Несса переворачивает мешочек, и на доску сыплются цветные кости"></td>
+    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Вид от первого лица: рука тянется к цветной кости рядом с пустым мешочком, ниже лежит ряд из шести выбранных"></td>
   </tr>
   <tr>
-    <td align="center"><em>Соперник выбирает, чем играть</em></td>
-    <td align="center"><em>Выберите свои шесть, и пусть вам повезёт</em></td>
+    <td align="center"><em>Она высыпает свой мешочек</em></td>
+    <td align="center"><em>Вы выбираете шесть для партии</em></td>
   </tr>
 </table>
 
-Он сшит из той же кожи, что и ваш стаканчик. Перед партией персонаж снимает мешочек с пояса, ставит на стол и двумя руками растягивает горловину. Потом левая рука наклоняет его, кости высыпаются на доску, два коротких встряхивания — и пустой мешочек ложится рядом. Нажмите на кость, и она займёт место в вашей шестёрке. Когда выбор сделан, ладонь сгребает остальные обратно, шнурок затягивается, и мешочек возвращается на пояс. Партия коллекцию не расходует, а свободные места занимают обычные кости.
-
-**Как сшить.** Три куска кожи и две нити; рецепт появится в книге, когда вы добудете кожу.
+В мешочке помещается 18 костей. Перед партией вы снимаете его с пояса, распускаете горловину двумя руками и переворачиваете. Нажмите на кость, и она займёт место обычной в вашей шестёрке. Когда выбор сделан, ладонь сгребает остальные обратно, и шнурок затягивается. Партия костей не расходует.
 
 | | | |
 |:---:|:---:|:---:|
@@ -718,51 +642,51 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 <br>
 
-**В руке.** Мешочек вмещает 18 костей.
+**В руке**
 
-- **ПКМ** открывает коллекцию. Колесо перебирает кости, мышь вращает, Shift показывает шансы граней, Esc закрывает.
-- **Shift + ПКМ** кладёт в мешочек одну кость из другой руки. Если рука пуста, достаёт последнюю добавленную.
-- Каждый мешочек хранит свою коллекцию. Если он выпал после смерти, подберите его — кости внутри.
+- **ПКМ** поднимает его к глазам. Колесо достаёт кости одну за другой, мышь поворачивает кость, Shift показывает её шансы, Esc завязывает мешочек. Остальные видят, как вы это делаете.
+- **Shift + ПКМ** кладёт в него одну кость из другой руки. Если та пуста, достаёт кость, положенную последней.
+- Каждый мешочек хранит свои кости, даже когда лежит на земле.
 
-**За столом.** Игра берёт непустой мешочек из основной руки, затем из второй, затем первый в инвентаре.
+**За столом**
 
-- **ЛКМ** по кости берёт её в шестёрку, повторное нажатие возвращает обратно.
-- **ПКМ** поднимает кость к глазам. Зажмите ЛКМ и двигайте мышью, чтобы её повернуть; ПКМ или Esc вернёт на место.
-- **Shift** показывает шансы, **Enter** подтверждает выбор, **Esc** возвращает к настройкам партии.
+- Игра берёт первый мешочек, в котором есть кости: из основной руки, потом из другой, потом из инвентаря.
+- **ЛКМ** берёт кость в вашу шестёрку или возвращает её. **ПКМ** поднимает кость, чтобы рассмотреть; мышью её можно повернуть, ПКМ или Esc кладёт обратно.
+- **Shift** показывает шансы, **Enter** начинает партию, **Esc** возвращает в меню.
 
 </details>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-dice"></a>
-<p align="center"><img src="docs/images/chest.svg" alt="Трафарет: запертый сундук, крестик с карты и кость" width="280"></p>
-<h2 align="center">Глава V. Шесть костей и шесть дорог</h2>
+<p align="center"><img src="docs/images/chest.svg" alt="Трафарет: запертый сундук, крест с карты и кость" width="280"></p>
+<h2 align="center">Полночь. Откуда берутся такие кости</h2>
 
-<p align="center"><em>Честной костью играет каждый. За остальными придётся сходить.</em></p>
+<p align="center"><em>— Зелёную я нашла там, откуда лезут твари.<br>А светлую вернуло море.</em></p>
 
 <p align="center">
-  <img src="docs/images/odds.jpg" alt="Благосклонная кость в руке над мешочком и шансы её граней: 33,3, 0, 5,6, 5,6, 33,3 и 22,2 процента" width="100%">
+  <img src="docs/images/odds.jpg" alt="Благосклонная кость над мешочком и шансы её шести граней: 33,3, 0, 5,6, 5,6, 33,3 и 22,2 процента" width="100%">
 </p>
 
-Откройте мешочек в руке, зажмите Shift, и каждая кость сама скажет, чего стоит.
+Честная кость есть в каждом стаканчике. Остальные шесть лежат на дне старых сундуков.
 
-| | Кость | Что о ней говорят | Где искать | Шанс на сундук |
+| | Кость | Что она умеет | Где лежит | Шанс |
 |:---:|---|---|---|---:|
-| <img src="docs/images/die-even.png" alt="" width="48"> | **Чётная** | Любит порядок и пары. 2, 4 и 6 выпадают вчетверо чаще | Вагонетка с сундуком в заброшенной шахте | 15% |
-| <img src="docs/images/die-odd.png" alt="" width="48"> | **Нечётная** | Спорит с первой во всём. 1, 3 и 5 выпадают вчетверо чаще | Сокровищница со спаунером | 15% |
-| <img src="docs/images/die-lucky.png" alt="" width="48"> | **Счастливая** | Утонула вместе с хозяином, но удачу сохранила. Чаще всего 1 и 6 | Сокровища затонувшего корабля | 10% |
-| <img src="docs/images/die-favourable.png" alt="" width="48"> | **Благосклонная** | Двойку не покажет никогда. Чаще всего 1 и 5 | Зарытое сокровище | 8% |
-| <img src="docs/images/die-pie.png" alt="" width="48"> | **Кость пирога** | Пахнет корицей и песком. Пятёрки и шестёрки кто-то съел | Пирамида в пустыне | 2% |
-| <img src="docs/images/die-weighted.png" alt="" width="48"> | **Утяжелённая** | Внутри что-то есть. Две единицы на три броска | Древний город | 0,5% |
+| <img src="docs/images/die-even.png" alt="" width="48"> | **Чётная** | Чётные числа выпадают вчетверо чаще | Вагонетка с сундуком в заброшенной шахте | 15% |
+| <img src="docs/images/die-odd.png" alt="" width="48"> | **Нечётная** | Нечётные числа выпадают вчетверо чаще | Комната со спавнером | 15% |
+| <img src="docs/images/die-lucky.png" alt="" width="48"> | **Счастливая** | Чаще всего выпадают единица и шестёрка | Сундук с сокровищами на затонувшем корабле | 10% |
+| <img src="docs/images/die-favourable.png" alt="" width="48"> | **Благосклонная** | Любит единицы и пятёрки, двойку не покажет никогда | Зарытый клад | 8% |
+| <img src="docs/images/die-pie.png" alt="" width="48"> | **Кость пирога** | Любит единицы. Пятёрку и шестёрку кто-то съел | Пирамида в пустыне | 2% |
+| <img src="docs/images/die-weighted.png" alt="" width="48"> | **Утяжелённая** | Два броска из трёх заканчиваются единицей | Древний город | 0,5% |
 
-Шанс проверяется один раз, когда сундук наполняется впервые. Уже открытые сундуки не пополнятся.
+Шанс проверяется один раз, когда сундук наполняется. В том, который уже открывали, кость не появится.
 
 <details>
-<summary><b>Точные шансы граней</b></summary>
+<summary><b>Шансы каждой грани</b></summary>
 
 <br>
 
-| Кость | <img src="docs/images/die-1.svg" alt="1" width="22"> | <img src="docs/images/die-2.svg" alt="2" width="22"> | <img src="docs/images/die-3.svg" alt="3" width="22"> | <img src="docs/images/die-4.svg" alt="4" width="22"> | <img src="docs/images/die-5.svg" alt="5" width="22"> | <img src="docs/images/die-6.svg" alt="6" width="22"> |
+| Кость | <img src="docs/images/die-1.svg" alt="1" width="24"> | <img src="docs/images/die-2.svg" alt="2" width="24"> | <img src="docs/images/die-3.svg" alt="3" width="24"> | <img src="docs/images/die-4.svg" alt="4" width="24"> | <img src="docs/images/die-5.svg" alt="5" width="24"> | <img src="docs/images/die-6.svg" alt="6" width="24"> |
 |---|---:|---:|---:|---:|---:|---:|
 | Обычная | 16,7% | 16,7% | 16,7% | 16,7% | 16,7% | 16,7% |
 | Чётная | 6,7% | 26,7% | 6,7% | 26,7% | 6,7% | 26,7% |
@@ -778,45 +702,65 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 <a id="ru-board"></a>
 <p align="center"><img src="docs/images/board.svg" alt="Трафарет: переносная доска с бортиками, на ней три кости и стаканчик" width="280"></p>
-<h2 align="center">Глава VI. Доска в дорогу</h2>
-
-<p align="center"><em>Таверна кончается там, где кончается крыша. Игра — нет.</em></p>
+<h2 align="center">Перед рассветом. Доска в дорогу</h2>
 
 <p align="center">
-  <img src="docs/images/board-rain.jpg" alt="Доска для костей лежит на траве у костра под дождём, на ней два стаканчика, рядом на бочке горит фонарь" width="100%">
+  <img src="docs/images/board-rain.jpg" alt="Доска для игры лежит на траве у костра под дождём, на ней два стаканчика, рядом на бочке стоит фонарь" width="100%">
 </p>
 
-Доску можно положить на траву, на пол или на четыре бочки, поставленные рядом. Правила, мешочек и соперник те же, только камера опускается ниже.
+Трактир кончается там же, где его крыша. Игра — нет. Положите доску на траву, на пол или на четыре бочки, стоящие рядом, сядьте прямо на землю и играйте по тем же правилам.
 
 | | | |
 |:---:|:---:|:---:|
 | Зелёный ковёр | Зелёный ковёр | Зелёный ковёр |
 | Доски | Доски | Доски |
 
-- Доска занимает 2×2 блока. Под каждой четвертью нужна полная ровная опора: полублоки, сундуки и ямы не подойдут.
-- **Shift + ПКМ** ставит доску на бочки, иначе бочка откроется.
-- **ПКМ** начинает партию. **Shift + ПКМ** пустыми руками забирает доску в инвентарь.
-- Если убрать опору, доска упадёт предметом.
+- Она занимает два блока на два, и под каждой четвертью нужен целый ровный блок.
+- **Shift + ПКМ** кладёт её на бочки. Без Shift откроется бочка.
+- **ПКМ** начинает партию. **Shift + ПКМ** пустыми руками забирает доску.
+- Уберите то, на чём она лежит, и она выпадет предметом.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <a id="ru-install"></a>
-<h2 align="center">Глава VII. Дорога в таверну</h2>
+<h2 align="center">Утро. Дорога к трактиру</h2>
 
-Понадобятся Minecraft 1.21.1 и Java 21. Для сетевой игры мод нужен и серверу, и каждому игроку.
-
-Скачайте файл для своего загрузчика со страницы [релиза 0.2.0-beta.3](https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0-beta.3) и положите его в папку `mods`.
+Нужны Minecraft 1.21.1 и Java 21. Чтобы играть вместе, мод должен быть и на сервере, и у каждого игрока. Положите один из этих файлов в папку `mods`.
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-fabric-1.21.1-0.2.0-beta.3.jar) | Fabric Loader 0.16.9 или новее, Fabric API для 1.21.1 |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0-beta.3.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0-beta.3/farkle-neoforge-1.21.1-0.2.0-beta.3.jar) | NeoForge 21.1.80 или новее для 1.21.1 |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-fabric-1.21.1-0.2.0.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-neoforge-1.21.1-0.2.0.jar) | NeoForge 21.1.80 или новее |
 
-Это бета: в ней есть всё, что описано на этой странице, но перед установкой сделайте копию мира, который вам дорог.
+Сервер и всех игроков обновляйте вместе. В творческом режиме всё лежит на вкладке функциональных блоков; можно и командой: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-В творческом режиме стол, доска, мешочек и кости лежат во вкладке функциональных блоков. Команды для выдачи: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
+<details>
+<summary><b>Настройки</b></summary>
 
-**Чего пока нет:** ставок. Сам трактир с картинок тоже не входит в мод: он построен из обычных блоков Minecraft.
+<br>
+
+Нажмите **O** в меню партии или откройте их из списка модов: на Fabric через [Mod Menu](https://modrinth.com/mod/modmenu), на NeoForge кнопкой настроек. Они хранятся в `config/farkle.json`.
+
+| Вид и звук | |
+|---|---|
+| Размер меню и подсказок | Мелкий, обычный или крупный, одинаковый на всех экранах |
+| Громкость стола | От тишины до полной |
+| Клавиши во время партии | Список действий рядом с доской |
+| Взгляд следит за броском | Камера немного наклоняется вместе со стаканчиком |
+| Правила перед первой партией | Открываются сами |
+| Помнить последнюю партию | Меню откроется с вашим прошлым выбором |
+
+| Правила мира | Сначала |
+|---|---|
+| Время на решение между двумя игроками | 20 секунд |
+| Сколько ждать ушедшего | 1 минута |
+| Местные садятся играть | Да |
+| Как далеко слышно приглашение | 10 блоков |
+| Особые кости в сундуках | Обычно |
+
+Правила мира принадлежат его серверу.
+
+</details>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -825,11 +769,11 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 <h2 align="center">За кулисами</h2>
 
 <details>
-<summary><b>Сборка и проверки</b></summary>
+<summary><b>Сборка и проверка</b></summary>
 
 <br>
 
-Чтобы собрать мод самому, укажите JDK 21 в `JAVA_HOME` и выполните в PowerShell:
+Укажите в `JAVA_HOME` путь к JDK 21 и выполните в PowerShell:
 
 ```powershell
 git clone https://github.com/Tapacywka/farkle-minecraft.git
@@ -837,87 +781,91 @@ cd farkle-minecraft
 .\gradlew.bat build
 ```
 
-Готовые файлы появятся в `fabric/build/libs` и `neoforge/build/libs`. Для установки берите JAR без суффиксов `-sources` и `-javadoc`.
+Файлы для игры появятся в `fabric/build/libs` и `neoforge/build/libs`; нужны те, у которых в имени нет `-sources` и `-javadoc`.
 
-| Команда | Что проверяет |
+| Команда | Что она проверяет |
 |---|---|
-| `.\gradlew.bat :common:test` | Правила, движения рук и костей, звук |
-| `.\gradlew.bat :fabric:runGametest` | Партии, мешочек, стол и доску на тестовом сервере Minecraft |
+| `.\gradlew.bat :common:test` | Правила, кости, руки, модели, текстуры, языки |
+| `.\gradlew.bat :fabric:runGametest` | Целые партии на тестовом сервере Minecraft |
 
-Код для обоих загрузчиков лежит в `common`, код каждого из них — в `fabric` и `neoforge`.
-
-</details>
-
-<details>
-<summary><b>Как падают кости</b></summary>
-
-<br>
-
-Партию ведёт сервер: `TableMatch` бросает кости и проверяет каждый ход. Клиенты получают готовые шаги и зерно броска. У всех за столом кости летят одинаково.
-
-Перед показом `DiceMotion` рассчитывает положение и поворот каждой кости на каждую миллисекунду. `DieHull` проверяет пересечение повёрнутых костей методом разделяющих осей с учётом срезанных углов. При столкновении кости обмениваются импульсом по нормали к контакту, в том числе по вертикали. Сила броска меняется в пределах 16 % от базовой. Удар может слегка сдвинуть отложенную кость, и она вернётся на место, сохранив значение.
-
-Бортики ограничивают движение при любой высоте. Ближе к концу броска новые отскоки гасятся. Замедляясь, кость покачивается на ребре и останавливается на ближайшей грани, выпавшим числом вверх. Картинка и `TableAudio` идут по одним часам: стук совпадает с ударом.
+Общее для обоих загрузчиков лежит в `common`, остальное — в `fabric` и `neoforge`.
 
 </details>
 
 <details>
-<summary><b>Модели стола и доски</b></summary>
+<summary><b>Как движутся кости и руки</b></summary>
 
 <br>
 
-Стол и доска — два самостоятельных объекта, каждый собран из четырёх четвертей в `common/src/main/resources/assets/farkle/models/block/`. В блоке 16 единиц модели.
+Кости бросает сервер, он же проверяет каждый ход. Игроки получают только грани и число, из которого каждый клиент вычисляет один и тот же полёт.
+
+`DiceMotion` делает это до того, как бросок покажут: одно положение и один поворот на каждую миллисекунду. `DieHull` узнаёт, коснулись ли две кости, как бы они ни были повёрнуты, и они передают друг другу скорость. Отложенную кость можно задеть, но она вернётся на место. В конце каждая переваливается через ближайшее ребро, и сверху оказывается число, которое выбрал сервер.
+
+У рук нет пропущенных мгновений. `OwnArms` начинает каждое движение ваших рук там, где закончилось прошлое, `Poise` делает то же для сидящих напротив и даёт их спинам вес, а `Grip` не пускает кулак внутрь стаканчика или мешочка, который он держит. Звуки идут по тем же часам, поэтому стук слышен тогда, когда кость ударяется о дерево.
+
+</details>
+
+<details>
+<summary><b>Модели и текстуры</b></summary>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/things.png" alt="Модели мода: кость, стаканчик, мешочек завязанный, распущенный и открытый, табурет" width="100%">
+</p>
+
+Всё это обычные JSON-модели из прямоугольников, их можно открыть в Blockbench как есть.
 
 | Файлы | Что это |
 |---|---|
-| `dice_table_0…3` | Стол 32×32, верх столешницы на Y = 14 |
-| `dice_board_0…3` | Доска, поднятая на высоту стола |
-| `dice_board_ground_0…3` | Та же доска отдельно, низ на Y = 0: 28×28, игровое поле 25×25 на Y = 2, верх бортиков на Y = 3 |
+| `models/block/dice_table_0…3` | Четыре четверти стола |
+| `models/block/dice_board_0…3` | Четверти доски на столе |
+| `models/block/dice_board_ground_0…3` | Четверти доски самой по себе |
+| `models/item/` | Семь костей, стаканчик, табурет и мешочек: завязанный, распущенный и открытый |
 
-В мире `blockstates/dice_table.json` совмещает по две модели на каждую четверть, а `blockstates/dice_board.json` берёт одну доску. Высоту игрового поля задаёт `surface()` в классе блока. При уменьшении доски нужно также масштабировать координаты игры в `Board`, кости и стаканчик.
+На грани размером с блок 32 на 32 пикселя. У кости своя текстура на каждую грань, у стаканчика, мешочка и табурета по одной 64 на 64, а то, что не видно ни на одной грани, прозрачно.
 
-Стол, доску, кости, мешочек и незнакомца рисуют небольшие программы из папки `tools`. Их запускают из корня проекта, нужен Node.js 22 или новее. Для обычной сборки они не нужны.
+Рисуют всё это небольшие скрипты из `tools`. Им нужен Node.js 22 или новее, запускать из корня проекта; для сборки они не нужны.
 
-| Команда | Что создаёт |
+| Файл | Что он делает |
 |---|---|
-| `node tools/table.mjs` | Модели и текстуры стола и доски |
-| `node tools/dice.mjs` | Кости, стаканчики и мешочек |
-| `node tools/ghost.mjs` | Незнакомца |
+| `node tools/table.mjs` | Стол и доску |
+| `node tools/things.mjs` | Кости, стаканчик, мешочек и табурет |
+| `tools/materials.mjs` | Дерево, латунь, кожу, кость и шнурок для них всех |
+| `tools/assets.mjs` | Записывает текстуры и JSON в одном виде |
 
 </details>
 
 <details>
-<summary><b>Звук</b></summary>
+<summary><b>Звуки</b></summary>
 
 <br>
 
-Громкость регулируется ползунком «Блоки». Для каждого события игра выбирает одну из четырёх записей, а место и время задаёт `TableAudio`.
+Они вырезаны из записей с Freesound, все под [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
 
-Использованы фрагменты полевых записей с Freesound под лицензией [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
+- стаканчик и кости в нём: [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
+- кости о дерево: [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
+- кожа: [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
 
-- встряхивание, постановка стаканчика и сбор костей — [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
-- удары и перекаты — [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
-- скрип кожи — [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
-
-Готовые звуки лежат в `common/src/main/resources/assets/farkle/sounds/table`, и сборка не обращается к Freesound. Чтобы обработать записи заново, запустите `node tools/sounds.mjs`; понадобятся curl и FFmpeg с кодировщиком libvorbis. Скрипт загрузит недостающие файлы в `common/build/field`, проверит их SHA-256, нарежет фрагменты и перезапишет OGG и `sounds.json`.
+`node tools/sounds.mjs` вырежет их заново. Ему нужны curl и FFmpeg с libvorbis; недостающее он скачает в `common/build/field` и проверит.
 
 </details>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
-  <img src="docs/images/inn.jpg" alt="Трактир ночью под дождём, тёплый свет в окнах и светящаяся вывеска «Последняя кость»" width="100%">
+  <img src="docs/images/inn.jpg" alt="Трактир ночью под дождём, в окнах тёплый свет, горит вывеска «Последняя кость»" width="100%">
 </p>
 
 <p align="center">
-  <em>Дождь не кончился, и окно «Последней кости» ещё горит.<br>
-  Ещё раз или хватит?</em>
+  <em>К утру дождь кончился. Стаканчик всё ещё стоял на столе,<br>
+  а под ним, хотя никто не бросал, лежали шесть костей.</em>
 </p>
 
 <p align="center">
-  <sub>Я — <b>Tapacywka</b>, и это мой мод. Лицензия — <a href="LICENSE">CC0 1.0</a>.<br>
-  Кадры я снял в игре для трейлера и добавил киношный свет и глубину резкости. Броски той партии я подобрал,<br>
-  правила и подсчёт очков настоящие. Мод не связан с Mojang и Microsoft.</sub>
+  <sub>Я <b>Tapacywka</b>, и это мой мод. Пользуйтесь им как угодно, лицензия <a href="LICENSE">CC0 1.0</a>.<br>
+  Кадры сняты в игре, к ним добавлены кинематографичный свет и глубина резкости. Трактир построен из обычных блоков<br>
+  и в мод не входит. Проект не связан с Mojang и Microsoft.</sub>
 </p>
 
 </details>

@@ -1,14 +1,13 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Pouch;
-import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Handle;
+import dev.farkle.table.TableNet;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
@@ -20,7 +19,7 @@ final class PouchSelection {
     final List<DieKind> collection;
     private final FarkleSession session;
     final PouchSpread spread;
-    private final ScreenSpot[] hits;
+    final ScreenSpot[] hits;
     private final DieHint hint = new DieHint();
     private long fullUntil, turnedAt;
     private float yaw, pitch;
@@ -99,7 +98,7 @@ final class PouchSelection {
         long now = session.frameTime();
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (spread.closing()) { // the menu comes at once
-                if (pouch().end() == Pouch.End.CANCEL) session.selection = null;
+                if (pouch().end() == Pouch.End.CANCEL) session.dropSelection();
             } else if (pouch().held() >= 0) {
                 if (!spread.busy(now)) putBack(now);
             } else {
@@ -120,8 +119,7 @@ final class PouchSelection {
             turnedAt = now;
             tell(Handle.Act.TURN, -1);
         }
-        // The dice stay where they are until the one across the table is there to see them thrown.
-        return spread.done(now) && (pouch().end() != Pouch.End.THROW || session.stranger.settled(now));
+        return spread.done(now);
     }
 
     void hud(GuiGraphics g, Font font, Canvas canvas, int x, int y, boolean shift, long now) {
@@ -149,19 +147,17 @@ final class PouchSelection {
         g.drawString(font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
     }
 
-    void render(long now, Matrix4f clip, PoseStack pose, MultiBufferSource buffers, int light) {
-        spread.render(now, clip, hits, pose, buffers, light);
-        // The hands come into the picture as the viewer bends over the table and stay in it while they put the pouch away.
+    /** What moves the arms now. */
+    Object work(long now) {
+        return spread.gathering(now) != null ? spread.gathering(now) : pouch().end();
+    }
+
+    /** One of the viewer's arms, or null while it is out of the picture. */
+    @Nullable Matrix4f arm(boolean left, long now) {
+        // The hands come into the picture as the viewer bends over the table. They stay until there is nothing left to do.
         float away = spread.gathering(now) != null ? 0 : .94f * (spread.closing() ? spread.leaving(now)
                 : 1 - Ease.smooth((session.camera.lean(now) - .28f) / .72f));
-        if (away >= .94f) return;
-        var side = session.ownSide();
-        pose.pushPose();
-        pose.translate(side.middle().x, side.middle().y, side.middle().z);
-        pose.mulPose(side.turn());
-        pose.translate(0, 0, away);
-        float up = spread.closing() ? 1 - session.camera.lean(now) : 0;
-        Props.arms(spread.arm(true, now, up), spread.arm(false, now, up), pose, buffers, light);
-        pose.popPose();
+        if (away >= .94f) return null;
+        return spread.arm(left, now, spread.closing() ? 1 - session.camera.lean(now) : 0).translateLocal(0, 0, away);
     }
 }

@@ -1,68 +1,12 @@
 {
   "multipart": [
-    {
-      "when": {
-        "corner": "0"
-      },
-      "apply": {
-        "model": "farkle:block/dice_table_0"
-      }
-    },
-    {
-      "when": {
-        "corner": "0"
-      },
-      "apply": {
-        "model": "farkle:block/dice_board_0"
-      }
-    },
-    {
-      "when": {
-        "corner": "1"
-      },
-      "apply": {
-        "model": "farkle:block/dice_table_1"
-      }
-    },
-    {
-      "when": {
-        "corner": "1"
-      },
-      "apply": {
-        "model": "farkle:block/dice_board_1"
-      }
-    },
-    {
-      "when": {
-        "corner": "2"
-      },
-      "apply": {
-        "model": "farkle:block/dice_table_2"
-      }
-    },
-    {
-      "when": {
-        "corner": "2"
-      },
-      "apply": {
-        "model": "farkle:block/dice_board_2"
-      }
-    },
-    {
-      "when": {
-        "corner": "3"
-      },
-      "apply": {
-        "model": "farkle:block/dice_table_3"
-      }
-    },
-    {
-      "when": {
-        "corner": "3"
-      },
-      "apply": {
-        "model": "farkle:block/dice_board_3"
-      }
-    }
+    { "when": { "corner": "0" }, "apply": { "model": "farkle:block/dice_table_0" } },
+    { "when": { "corner": "0" }, "apply": { "model": "farkle:block/dice_board_0" } },
+    { "when": { "corner": "1" }, "apply": { "model": "farkle:block/dice_table_1" } },
+    { "when": { "corner": "1" }, "apply": { "model": "farkle:block/dice_board_1" } },
+    { "when": { "corner": "2" }, "apply": { "model": "farkle:block/dice_table_2" } },
+    { "when": { "corner": "2" }, "apply": { "model": "farkle:block/dice_board_2" } },
+    { "when": { "corner": "3" }, "apply": { "model": "farkle:block/dice_table_3" } },
+    { "when": { "corner": "3" }, "apply": { "model": "farkle:block/dice_board_3" } }
   ]
 }

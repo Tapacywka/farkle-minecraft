@@ -15,6 +15,12 @@ final class Ease {
         return smooth((t - from) / (to - from));
     }
 
+    /** How far something has gone back after this time when it had to come to a halt and turn around first. */
+    static float back(float since, float turning) {
+        float t = Math.min(since, turning);
+        return since - 2 * t + (turning > 0 ? t * t / turning : 0);
+    }
+
     /** Gentler still: even the force behind the movement comes and goes without a jolt. */
     static float soft(float t, float from, float to) {
         float u = Math.clamp((t - from) / (to - from), 0, 1);

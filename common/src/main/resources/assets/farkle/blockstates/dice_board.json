@@ -1,16 +1,8 @@
 {
   "variants": {
-    "corner=0": {
-      "model": "farkle:block/dice_board_ground_0"
-    },
-    "corner=1": {
-      "model": "farkle:block/dice_board_ground_1"
-    },
-    "corner=2": {
-      "model": "farkle:block/dice_board_ground_2"
-    },
-    "corner=3": {
-      "model": "farkle:block/dice_board_ground_3"
-    }
+    "corner=0": { "model": "farkle:block/dice_board_ground_0" },
+    "corner=1": { "model": "farkle:block/dice_board_ground_1" },
+    "corner=2": { "model": "farkle:block/dice_board_ground_2" },
+    "corner=3": { "model": "farkle:block/dice_board_ground_3" }
   }
 }

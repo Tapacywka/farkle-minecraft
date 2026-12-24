@@ -230,12 +230,6 @@ public final class FarkleClient {
         return setup == null ? null : setup.row(player);
     }
 
-    /** The stranger who comes to the one who puts their pouch away here, handed over to the match that begins, or null. */
-    static @Nullable Stranger coming(BlockPos table) {
-        TableSetup setup = setup(table);
-        return setup == null ? null : setup.handOver();
-    }
-
     static @Nullable Component company(BlockPos table) {
         TableSetup setup = setup(table);
         var level = Minecraft.getInstance().level;
@@ -257,9 +251,9 @@ public final class FarkleClient {
             SETUPS.put(table, setup = new TableSetup(table.getBlockPos(), block.surface()));
         }
         FarkleSession match = at(table);
-        setup.follow(table.sitters(), viewer.getUUID(), id -> (match == null || !match.plays(id))
-                && viewer.level().getPlayerByUUID(id) instanceof AbstractClientPlayer player && player.isAlive()
-                && player.distanceToSqr(Vec3.atLowerCornerOf(table.getBlockPos()).add(1, 0, 1)) < 81,
+        setup.follow(table.sitters(), viewer.getUUID(), id -> match != null && match.plays(id),
+                id -> viewer.level().getPlayerByUUID(id) instanceof AbstractClientPlayer player && player.isAlive()
+                        && player.distanceToSqr(Vec3.atLowerCornerOf(table.getBlockPos()).add(1, 0, 1)) < 81,
                 viewer.level().getGameTime(), Util.getMillis());
         if (setup.isEmpty()) SETUPS.remove(table);
     }
@@ -291,7 +285,6 @@ public final class FarkleClient {
         followSetup(table);
         FarkleSession at = at(table);
         if (at == null) return;
-        at.stranger.tick();
         at.tickAlone();
         if (at.deserted(table::isAttended)) WATCHED.remove(table);
     }
@@ -325,6 +318,11 @@ public final class FarkleClient {
 
     public static double zoom(double fov) {
         return !active(session) ? fov : session.camera.zoom(fov, Util.getMillis());
+    }
+
+    /** How far the player has lowered what they had in their hands before they sat down, 0..1. */
+    public static float handsDown() {
+        return !active(session) ? 0 : session.camera.opened(Util.getMillis());
     }
 
     /** Camera override while sitting at the table, or null to keep the vanilla camera. */

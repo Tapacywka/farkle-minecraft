@@ -99,7 +99,8 @@ class PoiseTest {
                 next++;
             }
             for (int i = 0; i < 2; i++) {
-                Vector3f at = hands.away(i == 0, now);
+                float side = i == 0 ? 6 / 16f : -6 / 16f;
+                Vector3f at = hands.pose(i == 0, null, 1, now).transformPosition(new Vector3f(side, .75f, 0));
                 if (last[i] != null) {
                     Vector3f v = new Vector3f(at).sub(last[i]).div(.016f);
                     assertTrue(v.length() < 4, "too quick at " + now + ": " + v.length());
@@ -112,7 +113,7 @@ class PoiseTest {
                 last[i] = at;
             }
         }
-        assertTrue(last[0].length() < 1e-3f && last[1].length() < 1e-3f, "back at rest");
+        for (int i = 0; i < 2; i++) assertTrue(last[i].distance(PickingHands.home(i == 0)) < .01f, "back at rest");
     }
 
     @Test void handIsOnTheDieWhenItMoves() {

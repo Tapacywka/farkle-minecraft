@@ -1,48 +1,54 @@
 // Builds the table and the board: their textures, models and block states. One texel = 1/32 block.
 // Run with node tools/table.mjs from the project root.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { assets, paint } from './png.mjs';
+import { json, model, sheet } from './assets.mjs';
+import { brass, FIELD, noise, OAK, rivet, shade, WALNUT, wood } from './materials.mjs';
 
-const noise = (x, y) => Math.sin((x * 13 + y * 71 + 29) * 35.12) * 43758.54 % 1;
-const shade = (rgb, v) => rgb.map((c, i) => Math.round(c + v * [1, .82, .57][i]));
-const walnut = [105, 60, 37], bronze = [185, 125, 58];
-const grain = (x, y) => 4 * noise(x, y) + 7 * noise(Math.floor((x + y * 5) / 8), y) + 4 * Math.sin(x * .33 + y * 7);
-const texture = (name, pixel) => paint('block/' + name, 64, 64, pixel, false);
+const SIDE = 64;
+
+function texture(name, pixel) {
+  const s = sheet(SIDE, SIDE);
+  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) s.put(x, y, pixel(x, y));
+  s.save('block/' + name);
+}
+
+/** Which of the boards this pixel is on, and the shade its edges give it. The gaps lie the same way from both ends. */
+function board(p, gaps) {
+  const n = gaps.filter(gap => gap <= p).length, at = n ? p - gaps[n - 1] : p + 1;
+  return { n, at, edge: at === 0 ? -34 : at === 1 ? 8 : gaps[n] === p + 1 ? -9 : 0 };
+}
+
+/** A dark eye in a board and the fibres that go around it. */
+function knot(u, v) {
+  const far = Math.hypot(u / 1.7, v);
+  return far < .9 ? -30 : far < 1.4 ? -14 : far < 2.1 ? 6 : 0;
+}
 
 texture('tavern_oak', (x, y) => {
-  const a = Math.min(x, 63 - x), b = Math.min(y, 63 - y), d = Math.min(a, b);
+  const a = Math.min(x, SIDE - 1 - x), b = Math.min(y, SIDE - 1 - y), d = Math.min(a, b), far = Math.max(a, b);
   if (d < 4) {
-    // Brass corner straps and recessed square pins.
-    if (Math.max(a, b) < 8) {
-      if (a === 2 && b === 2 || Math.max(a, b) === 6 && d === 2) return [72, 43, 29];
-      return shade(bronze, [30, 8, -9, -41][d] + noise(x, y) * 8);
-    }
-    return shade(walnut, [25, 0, -10, -37][d] + (a < b ? grain(y, x) : grain(x, y)));
+    // Brass corner straps with their pins, and the rails between them.
+    if (far < 8) return a === 2 && b === 2 || far === 6 && d === 2 ? shade([72, 44, 30], 9 * noise(x, y)) : brass(x, y, d);
+    return a < b ? wood(WALNUT, y, x, [24, 2, -10, -38][d]) : wood(WALNUT, x, y, [24, 2, -10, -38][d]);
   }
-  const row = Math.floor((y - 4) / 8), v = (y - 4) % 8;
-  const tone = [-8, 5, -2, 7, -4, 3, -7][row];
-  const dx = x - [15, 44, 21, 52, 10, 37, 29][row], dy = v - (row % 2 ? 3 : 4);
-  const r = dx * dx + 5 * dy * dy;
-  const knot = r < 4 ? -28 : r < 10 ? 9 : r < 18 ? -12 : 0;
-  const bevel = [-20, 7, 0, 0, 0, 0, 1, -4][v];
-  return shade([150, 96, 57], tone + grain(x, y) + bevel + knot + (d === 4 ? -23 : d === 5 ? -7 : 0));
+  const { n, at, edge } = board(y - 4, [7, 15, 23, 32, 40, 48]);
+  const eye = knot(x - [15, 44, 21, 52, 10, 37, 29][n], at - (n % 2 ? 3 : 4));
+  return wood(FIELD, x, y, [-7, 5, -2, 7, -4, 4, -6][n] + edge + eye + (d === 4 ? -24 : d === 5 ? -8 : 0), n);
 });
 
+// Mouldings in the upper quarter, then the underside, and upright wood below.
 texture('tavern_frame', (x, y) => {
-  if (y < 8) return shade(walnut, [20, -3, -27, 18, 0, -7, -15, -32][y] + grain(x, y));
-  if (y < 16) return shade(bronze, [25, 8, -10, -40][y % 4] + grain(x, y));
-  if (y < 32) return shade(walnut, grain(x, y) + (y === 16 ? -26 : 0));
-  return shade(walnut, grain(y, x) + [9, 1, -4, -14, 0, 6, 2, -9][x % 8]);
+  if (y < 8) return wood(WALNUT, x, y, [22, -2, -27, 18, 0, -7, -16, -34][y]);
+  if (y < 16) return brass(x, y, y % 4);
+  if (y < 32) return wood(WALNUT, x, y, y === 16 ? -26 : -3);
+  return wood(WALNUT, y, x, [10, 2, -3, -14, 0, 6, 2, -10][x % 8]);
 });
 
 texture('inn_table', (x, y) => {
-  const d = Math.min(x, y, 63 - x, 63 - y);
-  const a = Math.min(x, 63 - x), b = Math.min(y, 63 - y);
-  if (a >= 2 && a <= 3 && b >= 2 && b <= 3) return shade([66, 39, 23], (a + b - 5) * 20);
-  const tone = [6, -4, 9, -2, 7, -6, 3, 6][x >> 3];
-  const seam = [-22, 7, 0, 0, 2, 0, -1, -5][x % 8];
-  return shade([102, 65, 41], grain(y, x) + tone + seam + (d === 0 ? 18 : d === 1 ? 4 : 0));
+  const a = Math.min(x, SIDE - 1 - x), b = Math.min(y, SIDE - 1 - y), d = Math.min(a, b);
+  if (a >= 2 && a <= 3 && b >= 2 && b <= 3) return rivet(x, y);
+  const { n, edge } = board(x, [8, 17, 26, 37, 46, 55]);
+  return wood(OAK, y, x, [6, -4, 8, -2, 6, -5, 3][n] + edge + (d === 0 ? 19 : d === 1 ? 5 : 0), n);
 });
 
 // The table and the removable board have separate origins, surfaces and texture sets.
@@ -56,13 +62,14 @@ const boardTextures = {
 const tableHeight = 14, boardHeight = 2, inset = 2, rail = 1.5;
 assert.equal(tableHeight + boardHeight, 16);
 
-const blocks = assets + 'models/block/', items = assets + 'models/item/';
-const display = JSON.parse(readFileSync(items + 'dice_table.json')).display;
-
-function save(path, elements, textures, display) {
-  const header = JSON.stringify({ parent: 'minecraft:block/block', textures, display }, null, 2).slice(0, -2);
-  writeFileSync(path, header + ',\n  "elements": [\n    ' + elements.map(e => JSON.stringify(e)).join(',\n    ') + '\n  ]\n}\n');
-}
+const turned = (rotation, scale, translation) => ({ rotation, translation, scale: [scale, scale, scale] });
+const display = {
+  gui: turned([30, 225, 0], .32), ground: turned([0, 0, 0], .12, [0, 3, 0]), fixed: turned([0, 0, 0], .25),
+  thirdperson_righthand: turned([75, 45, 0], .18, [0, 2.5, 0]),
+  firstperson_righthand: turned([0, 45, 0], .2), firstperson_lefthand: turned([0, 225, 0], .2)
+};
+const save = (name, elements, textures, display) =>
+  model(name, { parent: 'minecraft:block/block', textures, display, elements });
 
 function translate(elements, dx, dy, dz) {
   const shift = ([x, y, z]) => [x + dx, y + dy, z + dz];
@@ -78,7 +85,7 @@ function quarter(i) {
     if (east) [x, X] = [16 - X, 16 - x];
     if (south) [z, Z] = [16 - Z, 16 - z];
     const faces = {};
-    const uv = (a, b, c, d, texture = '#frame') => ({ texture, uv: [a / 2, b / 2, c / 2, d / 2] });
+    const uv = (a, b, c, d, texture = '#frame') => ({ uv: [a / 2, b / 2, c / 2, d / 2], texture });
     const side = (a, b) => uv(a, band, b, band + Y - y);
     if (z !== 0 || !south) faces.north = side(32 - ox - X, 32 - ox - x);
     if (Z !== 16 || south) faces.south = side(ox + x, ox + X);
@@ -139,14 +146,14 @@ for (let i = 0; i < 4; i++) {
   tableAll.push(...offset(table));
   boardAll.push(...offset(board));
   for (const [name, parts, textures] of [['dice_table', table, tableTextures], ['dice_board', mountedOnTable(board), boardTextures]]) {
-    save(blocks + name + '_' + i + '.json', parts, textures);
+    save('block/' + name + '_' + i, parts, textures);
     multipart.push({ when: { corner: String(i) }, apply: { model: 'farkle:block/' + name + '_' + i } });
   }
-  save(blocks + 'dice_board_ground_' + i + '.json', board, boardTextures);
+  save('block/dice_board_ground_' + i, board, boardTextures);
   variants['corner=' + i] = { model: 'farkle:block/dice_board_ground_' + i };
 }
-writeFileSync(assets + 'blockstates/dice_table.json', JSON.stringify({ multipart }, null, 2) + '\n');
-writeFileSync(assets + 'blockstates/dice_board.json', JSON.stringify({ variants }, null, 2) + '\n');
+json('blockstates/dice_table', { multipart });
+json('blockstates/dice_board', { variants });
 
 assert.equal(Math.max(...tableAll.map(e => e.to[1])), tableHeight);
 assert.equal(Math.min(...boardAll.map(e => e.from[1])), 0);
@@ -157,5 +164,5 @@ for (const [i, a] of all.entries()) {
   }
   for (const f of Object.values(a.faces)) assert(f.uv.every(v => v >= 0 && v <= 16));
 }
-save(items + 'dice_table.json', all, { ...tableTextures, field: boardTextures.field }, display);
-save(items + 'dice_board.json', boardAll, boardTextures, display);
+save('item/dice_table', all, { ...tableTextures, field: boardTextures.field }, display);
+save('item/dice_board', boardAll, boardTextures, display);

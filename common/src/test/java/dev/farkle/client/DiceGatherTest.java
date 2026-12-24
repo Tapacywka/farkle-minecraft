@@ -42,9 +42,9 @@ class DiceGatherTest {
             for (int ms = 0; ms <= CupLoad.HIDDEN_MS; ms++) {
                 for (int i = 0; i < count; i++) {
                     Vector3f p = load.position(i, ms);
-                    assertTrue(p.y - .053f >= -.43f * CupThrow.CUP_H);
+                    assertTrue(p.y - .053f >= CupLoad.BOTTOM);
                     assertTrue(p.y + .053f <= .5f * CupThrow.CUP_H);
-                    assertTrue(Math.abs(p.z) <= CupLoad.travel(p.y, p.x) + 1e-6f);
+                    assertTrue(Math.max(Math.abs(p.x), Math.abs(p.z)) + .053f <= CupLoad.HOLLOW);
                     if (i >= 2) assertTrue(p.y - load.position(i - 2, ms).y >= Board.DIE - 1e-6f);
                     travel = Math.max(travel, p.distance(CupLoad.rest(i, count)));
                 }

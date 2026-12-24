@@ -1,8 +1,8 @@
 {
   "values": [
-    {"id": "easy_npc:humanoid", "required": false},
-    {"id": "easy_npc:humanoid_slim", "required": false},
-    {"id": "mca:male_villager", "required": false},
-    {"id": "mca:female_villager", "required": false}
+    { "id": "easy_npc:humanoid", "required": false },
+    { "id": "easy_npc:humanoid_slim", "required": false },
+    { "id": "mca:male_villager", "required": false },
+    { "id": "mca:female_villager", "required": false }
   ]
 }

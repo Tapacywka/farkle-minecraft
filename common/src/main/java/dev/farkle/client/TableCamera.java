@@ -10,7 +10,7 @@ public final class TableCamera {
     static final int LEAN_MS = 580;
     /** The view from above: how far down it looks, and the eye in table space. */
     static final float PICK_PITCH = 70;
-    static final Vector3f PICK_EYE = new Vector3f(0, 1.48f, .69f);
+    static final Vector3f PICK_EYE = new Vector3f(0, 1.535f, .717f);
     private static final int OPEN_MS = 600;
     /** The table is framed the same whatever the player's own setting. */
     private static final double FOV = 70;
@@ -19,48 +19,32 @@ public final class TableCamera {
     public record View(Vec3 pos, float yaw, float pitch) {
     }
 
-    private boolean open;
-    private long openedAt, closedAt = Long.MIN_VALUE / 2;
-    private boolean leaning;
-    private long leanStart = Long.MIN_VALUE / 2;
-    private float leanFrom;
+    private final Glide opened = new Glide(0), lean = new Glide(0);
 
     void open(long now) {
-        open = true;
-        openedAt = now;
+        opened.go(1, OPEN_MS, now);
     }
 
     void close(long now) {
-        open = false;
-        closedAt = now;
+        opened.go(0, TableKeys.EXIT_MS, now);
     }
 
     /** 0 = the player's own view, 1 = that at the table. */
-    private float opened(long now) {
-        return Ease.smooth(open ? (now - openedAt) / (float) OPEN_MS : 1 - (now - closedAt) / (float) TableKeys.EXIT_MS);
-    }
-
-    /** Back in the seat at once. */
-    void sitUp() {
-        leaning = false;
-        leanStart = Long.MIN_VALUE / 2;
-        leanFrom = 0;
+    float opened(long now) {
+        return opened.at(now);
     }
 
     void lean(boolean wanted, long now) {
-        if (wanted == leaning) return;
-        leanFrom = lean(now);
-        leanStart = now;
-        leaning = wanted;
+        lean.go(wanted ? 1 : 0, LEAN_MS, now);
     }
 
     /** How far they lean over the table, 0..1. */
     float lean(long now) {
-        return Mth.lerp(Ease.soft(now - leanStart, 0, LEAN_MS), leanFrom, leaning ? 1f : 0f);
+        return lean.at(now);
     }
 
     boolean leaning() {
-        return leaning;
+        return lean.end() > 0;
     }
 
     double zoom(double fov, long now) {

@@ -3,6 +3,7 @@ package dev.farkle.client;
 import dev.farkle.DicePouch;
 import dev.farkle.table.Pouch;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -25,12 +26,20 @@ final class PouchMotion {
     /** Both hands are at the neck; it is open; the left one has the pouch from above; dice fall out of it; it lies aside. */
     static final int NECK = 1020, OPEN = 1360, GRIP = 1550, POUR = 1800, LAID = 2650;
     static final float HALF = Board.DIE / 2;
+    /** How high the pouch is up to its hem. */
+    static final float HEM = .3125f;
+    /** Where its shoulder begins, and from its middle to the side of the belly and to that of the hem, tied and open. */
+    private static final float SHOULDER = HEM * 9.5f / 16, SIDE = HEM * 7 / 16, TIED_HEM = HEM * 4.5f / 16,
+            OPEN_HEM = HEM * 7.5f / 16;
+    /** Just inside the hem, and how high the middle of the belly is while the hem lies on the board. */
+    static final Vector3f MOUTH = new Vector3f(0, HEM - .012f, 0);
+    static final float LIES = .146f;
     /** The middle of the dice on the board. */
     static final Vector3f PLACE = new Vector3f(-.07f, 0, .2f);
     private static final Vector3f BELT = new Vector3f(-.37f, -.33f, 1.19f), STAND = new Vector3f(-.36f, 0, .32f);
     // The belly of the pouch: it turns around this point.
     private static final Vector3f BELLY = new Vector3f(0, .1f, 0);
-    private static final Vector3f OVER = new Vector3f(-.44f, .32f, .3f), ASIDE = new Vector3f(-.61f, .084f, .43f);
+    private static final Vector3f OVER = new Vector3f(-.44f, .32f, .3f), ASIDE = new Vector3f(-.61f, .103f, .43f);
     private static final float PITCH = .148f;
     /** The size of packed dice, compared to those on the board. */
     static final float PACKED = .68f;
@@ -96,6 +105,24 @@ final class PouchMotion {
             return p.mul(size).rotate(turn).mul(1, flat, 1).add(at);
         }
 
+        /** How large its model is drawn. The fewer dice there are in it, the further it sinks in. */
+        Vector3f shape() {
+            float wide = 1 - .06f * empty;
+            return new Vector3f(wide, 1 - .1f * empty, wide).mul(size);
+        }
+
+        /** Moves a hand out of the leather, away from the belly and from the hem. At the belt it simply hangs in the hand. */
+        private Vector3f outside(Vector3f hand, boolean left, Grip.Arms arms) {
+            Vector3f way = arms.way(hand, left), clear = new Vector3f(hand);
+            for (int part = 0; part < 2; part++) {
+                float low = part * SHOULDER, high = part == 0 ? SHOULDER : HEM;
+                float wide = part == 0 ? SIDE : Mth.lerp(loose, TIED_HEM, OPEN_HEM);
+                Matrix4f box = new Matrix4f().translate(point(new Vector3f(0, (low + high) / 2, 0))).rotate(turn);
+                Grip.clear(box, new Vector3f(wide, (high - low) / 2, wide).mul(size), way, clear, arms.half());
+            }
+            return hand.lerp(clear, Ease.smooth(1.1f - at.z, 0, .4f));
+        }
+
         Bag with(float loose, float empty) {
             return new Bag(at, turn, size, loose, empty, flat);
         }
@@ -147,29 +174,29 @@ final class PouchMotion {
         return new Vector3f(from).lerp(to, u).add(0, 4 * arc * u * (1 - u), 0);
     }
 
-    /** A hand that holds the neck from its side. */
-    static Vector3f neck(Bag bag, boolean left) {
-        float out = PouchMesh.ring(PouchMesh.NECK, bag.loose, bag.empty)[0] + .045f;
-        return bag.point(new Vector3f(left ? -out : out, .215f, .01f));
+    /** A hand that holds the hem from its side. */
+    static Vector3f neck(Bag bag, boolean left, Grip.Arms arms) {
+        float out = Mth.lerp(bag.loose, TIED_HEM, OPEN_HEM) + .012f;
+        return bag.outside(bag.point(new Vector3f(left ? -out : out, .86f * HEM, .01f)), left, arms);
     }
 
     /** A hand that holds the belly from the side that comes to lie on top. */
-    static Vector3f top(Bag bag) {
-        return bag.point(new Vector3f(-.165f, .1f, .02f));
+    static Vector3f top(Bag bag, Grip.Arms arms) {
+        return bag.outside(bag.point(new Vector3f(-.165f, .1f, .02f)), true, arms);
     }
 
     /** The left hand carries the pouch, pulls it open, tips it over and lays it aside; it starts and ends at rest. */
-    static Vector3f left(float t, Vector3f rest) {
-        if (t < GRAB) return go(rest, neck(bag(GRAB), true), t, 0, GRAB, .1f);
-        if (t < LAID) return neck(bag(t), true).lerp(top(bag(t)), Ease.soft(t, OPEN - 20, GRIP + 60));
-        return go(top(bag(LAID)), rest, t, LAID, READY, .04f);
+    static Vector3f left(float t, Vector3f rest, Grip.Arms arms) {
+        if (t < GRAB) return go(rest, neck(bag(GRAB), true, arms), t, 0, GRAB, .1f);
+        if (t < LAID) return neck(bag(t), true, arms).lerp(top(bag(t), arms), Ease.soft(t, OPEN - 20, GRIP + 60));
+        return go(top(bag(LAID), arms), rest, t, LAID, READY, .04f);
     }
 
     /** The right hand helps to open the neck. */
-    static Vector3f right(float t, Vector3f rest) {
-        if (t < NECK) return go(rest, neck(bag(NECK), false), t, NECK - 420, NECK, .06f);
-        if (t < OPEN) return neck(bag(t), false);
-        return go(neck(bag(OPEN), false), rest, t, OPEN + 20, OPEN + 440, .06f);
+    static Vector3f right(float t, Vector3f rest, Grip.Arms arms) {
+        if (t < NECK) return go(rest, neck(bag(NECK), false, arms), t, NECK - 420, NECK, .06f);
+        if (t < OPEN) return neck(bag(t), false, arms);
+        return go(neck(bag(OPEN), false, arms), rest, t, OPEN + 20, OPEN + 440, .06f);
     }
 
     /** They get up from the seat to reach the far side of the dice, 0..1. */
@@ -225,7 +252,7 @@ final class PouchMotion {
         var heap = heap(i);
         if (t <= start) return new Vector4f(bag(t).point(heap), 0);
         float side = (i % 3 - 1) * .045f;
-        Vector3f lip = new Vector3f(side * .4f, .275f, side);
+        Vector3f lip = new Vector3f(side * .4f, HEM, side);
         if (t < out) return new Vector4f(bag(t).point(heap.lerp(lip, (t - start) / SLIDE)), 0);
         Vector3f from = bag(out).point(lip);
         float u = Math.min(1, (t - out) / FLIGHT), along = 1 - (1 - u) * (1 - u) * (1 - .35f * u);

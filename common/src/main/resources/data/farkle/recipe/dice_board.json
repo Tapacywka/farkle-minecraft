@@ -2,9 +2,6 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": ["CCC", "PPP"],
-  "key": {
-    "C": { "item": "minecraft:green_carpet" },
-    "P": { "tag": "minecraft:planks" }
-  },
+  "key": { "C": { "item": "minecraft:green_carpet" }, "P": { "tag": "minecraft:planks" } },
   "result": { "id": "farkle:dice_board", "count": 1 }
 }

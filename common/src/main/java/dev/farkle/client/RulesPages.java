@@ -1,13 +1,12 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.farkle.FarkleMod;
+import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleRules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.Arrays;
@@ -15,7 +14,6 @@ import java.util.Arrays;
 /** The two help pages: basic rules with a labelled diagram, then every scoring combination. */
 final class RulesPages {
     static final int COUNT = 2;
-    private static final ResourceLocation DIE = FarkleMod.id("textures/entity/carved_die.png");
     private static final int TITLE = 0xF2E3A6;
     private static final int HEADING = 0xE8C25A;
     private static final int BODY = 0xE6E1D3;
@@ -86,9 +84,9 @@ final class RulesPages {
         // The score sheet as it is drawn during the game, with what each row means.
         int ty = cy + 64;
         int tx = x0 + 84; // leaves the right column free with the longest names
-        Hud.panel(g, tx, ty, Hud.scoreWidth(font, name, Hud.strangerName()),
+        Hud.panel(g, tx, ty, Hud.scoreWidth(font, name, Hud.botName()),
                 Hud.SCORE_H);
-        int nameCenter = Hud.scoreTable(g, font, tx, ty, name, Hud.strangerName(), goal,
+        int nameCenter = Hud.scoreTable(g, font, tx, ty, name, Hud.botName(), goal,
                 Math.min(1650, goal / 2), 250, 100, 0, 150, 0);
         rightAligned(g, font, italic("farkle.rules.scored"), tx - 12, ty + 17);
         rightAligned(g, font, italic("farkle.rules.unscored"), tx - 12, ty + 29);
@@ -130,12 +128,11 @@ final class RulesPages {
     }
 
     static void die(GuiGraphics g, int x, int y, int face, int size) {
-        die(g, DIE, x, y, face, size);
+        die(g, DieKind.ORDINARY, x, y, face, size);
     }
 
-    static void die(GuiGraphics g, ResourceLocation texture, int x, int y, int face, int size) {
-        int side = 32;
-        g.blit(texture, x, y, size, size, (face - 1) * side, 0, side, side, 6 * side, side);
+    static void die(GuiGraphics g, DieKind kind, int x, int y, int face, int size) {
+        g.blit(TableModels.texture(kind, face), x, y, size, size, 0, 0, 32, 32, 32, 32);
     }
 
     private static Component italic(String key) {

@@ -39,18 +39,15 @@ class PouchGripTest {
         assertTrue(hasty.emptyHanded(600), "closed before anything was taken");
     }
 
-    @Test void contactTracksTurnedChamferedDie() {
+    @Test void contactTracksTurnedDie() {
         float half = PouchGrip.SIZE / 2;
         for (int i = 0; i < 100; i++) {
             var grip = PouchGrip.sample(1000, 565, i * .149f, i * -.217f);
             var direction = new Vector3f(.7f, -.62f, .8f).sub(grip.die()).normalize();
             float max = 0;
             for (int x : new int[]{-1, 1}) for (int y : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
-                for (int axis = 0; axis < 3; axis++) {
-                    var p = new Vector3f(x, y, z).mul(half);
-                    p.setComponent(axis, p.get(axis) * (1 - 2 * TableMeshes.CUT));
-                    max = Math.max(max, p.rotate(grip.spin()).rotate(grip.wrist()).dot(direction));
-                }
+                var p = new Vector3f(x, y, z).mul(half);
+                max = Math.max(max, p.rotate(grip.spin()).rotate(grip.wrist()).dot(direction));
             }
             assertEquals(max - .009f, grip.fist().distance(grip.die()), .00001f);
         }

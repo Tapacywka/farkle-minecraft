@@ -4,13 +4,9 @@
   "package": "dev.farkle.mixin",
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "MobMixin",
-    "WalkNodeEvaluatorMixin"
-  ],
+  "mixins": ["MobMixin", "WalkNodeEvaluatorMixin"],
   "client": [
     "CameraMixin",
-    "DiceItemMixin",
     "GameRendererMixin",
     "HeldItemLayerMixin",
     "KeyboardHandlerMixin",
@@ -24,7 +20,5 @@
     "SeatedLayersMixin",
     "SeatedSightMixin"
   ],
-  "injectors": {
-    "defaultRequire": 1
-  }
+  "injectors": { "defaultRequire": 1 }
 }

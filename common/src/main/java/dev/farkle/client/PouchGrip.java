@@ -8,6 +8,18 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
                  Quaternionf spin, float lift) {
     static final int CYCLE = 1130;
     static final float SIZE = .151f;
+    /** How much larger the pouch is than on the table, and how far its bottom is below its middle. */
+    static final float LARGE = 1.3f, DEEP = .19f;
+
+    /** How a pouch that is simply held is seen by its owner: from above and a little from the side. */
+    static Quaternionf held(boolean left) {
+        return new Quaternionf().rotationX(.42f).rotateY(left ? -.14f : .14f);
+    }
+
+    /** How far its mouth is open after this part of the way to the eyes. */
+    static float loose(float rise) {
+        return Ease.smooth(rise, .3f, .95f);
+    }
 
     /** What is done with a pouch in the hand: it is taken up, one die after the other is drawn, it is put away. */
     static final class Clock {
@@ -15,7 +27,8 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
         private static final int FIRST = 255;
         private final long opened;
         private long changed, closing = -1;
-        private float from;
+        /** How far from the inside of the pouch the hand was then, and how long it takes to turn around. */
+        private float from, turning;
 
         Clock(long now) {
             opened = now;
@@ -31,9 +44,9 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
             changed = now;
         }
 
-        /** The hand has not got any die yet. */
+        /** The hand has not got any die yet, or has let the last one go. */
         boolean emptyHanded(long now) {
-            return (closing < 0 ? now : closing) - opened < FIRST;
+            return (closing < 0 ? now : closing) - opened < FIRST || closing >= 0 && phase(now) <= 0;
         }
 
         /** The hand has the other one by now. */
@@ -43,8 +56,10 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
 
         void close(long now) {
             if (closing >= 0) return;
+            float phase = phase(now);
+            turning = phase > 0 && phase < CYCLE / 2f ? 200 : 0;
+            from = Math.min(CYCLE / 2f, Math.abs(phase));
             closing = now;
-            from = Math.min(CYCLE / 2f, Math.abs(closing - changed - CYCLE / 2f));
         }
 
         boolean closing() {
@@ -52,16 +67,16 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
         }
 
         boolean done(long now) {
-            return closing >= 0 && now - closing > from + 410;
+            return closing >= 0 && now - closing > from + turning + 410;
         }
 
         private float phase(long now) {
-            return closing < 0 ? now - changed - CYCLE / 2f : Math.max(0, from - (now - closing));
+            return closing < 0 ? now - changed - CYCLE / 2f : Math.max(0, from - Ease.back(now - closing, turning));
         }
 
-        /** 0 = at the belt, 1 = in front of the eyes. */
+        /** 0 = where the player holds it otherwise, 1 = in front of the eyes. */
         float rise(long now) {
-            return Ease.soft(now - opened, 0, 476) * (closing < 0 ? 1 : 1 - Ease.soft(now - closing - from, -50, 390));
+            return Ease.soft(now - opened, 0, 476) * (closing < 0 ? 1 : 1 - Ease.soft(now - closing - from - turning, -50, 390));
         }
 
         PouchGrip grip(long now, float yaw, float pitch) {

@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -12,11 +13,13 @@ final class DiceMotion {
     // One sample a millisecond, the clock of the renderer.
     private static final float DT = .001f;
     static final float EDGE = (float) Board.FIELD_EDGE;
-    /** No die comes closer than this to the middle of a standing cup. */
-    static final float CUP_ROOM = .225f;
+    /** The middle of no die comes closer than this to the side of a standing cup. */
+    static final float CUP_ROOM = .085f;
     private final DieHull held = new DieHull();
     private final Vector3f contact = new Vector3f();
     private static final float GRAVITY = 10.5f;
+    /** Dice without a cup fly in from beyond the edge of the board for this long before their tracks begin. */
+    static final int TOSS_MS = 320;
 
     enum Contact { BOARD, DIE, RAIL }
     record Impact(int ms, Contact kind, float x, float z, float speed) {
@@ -27,6 +30,8 @@ final class DiceMotion {
     final Recoil[] row;
     final int duration;
     final float strength;
+    /** The dice come out of a cup, not from the edge of the board. */
+    private final boolean cup;
 
     // Kept dice can give a little under a strike, but never leave their slots.
     static final class Recoil {
@@ -71,6 +76,8 @@ final class DiceMotion {
         private int settle = -1, tipMs;
         private float rockAngle, angularX, angularZ;
         private float x, z, vx, vz, h, vy, spin;
+        /** The speed one that is thrown without a cup begins with. */
+        private @Nullable Vector3f toss;
         float yaw;
 
         Track(int steps) {
@@ -78,13 +85,26 @@ final class DiceMotion {
             turns = new Quaternionf[steps + 1];
         }
 
-        // y is the clearance of the lowest corner, not the height of the centre.
+        /** @return y is the clearance of the lowest corner, not the height of the centre */
         Vector3f position(long ms) {
-            return new Vector3f(points[Math.clamp(ms, 0, points.length - 1)]);
+            Vector3f first = points[0];
+            if (ms >= 0 || toss == null) return new Vector3f(points[Math.clamp(ms, 0, points.length - 1)]);
+            float u = Math.max(0, 1 + ms / (float) TOSS_MS), back = 1 - u, time = TOSS_MS * DT;
+            Vector3f from = new Vector3f(.3f * first.x, .1f, 1.02f), speed = new Vector3f(first).sub(from).mul(1.3f / time);
+            // It arrives with the speed the tumble begins with, at the top of its arc.
+            Vector3f p = new Vector3f(from).mul(back * back * (1 + 2 * u)).fma(u * back * back * time, speed)
+                    .fma(u * u * (3 - 2 * u), first).fma(-u * u * back * time, toss);
+            return p.setComponent(1, first.y + (from.y - first.y) * back * back);
         }
 
         Quaternionf rotation(long ms) {
-            return new Quaternionf(turns[Math.clamp(ms, 0, turns.length - 1)]);
+            Quaternionf first = turns[0];
+            if (ms >= 0 || toss == null) return new Quaternionf(turns[Math.clamp(ms, 0, turns.length - 1)]);
+            Quaternionf step = new Quaternionf(first).conjugate().premul(turns[1]);
+            float sin = (float) Math.sqrt(step.x * step.x + step.y * step.y + step.z * step.z);
+            if (sin < 1e-7f) return new Quaternionf(first);
+            float angle = 2 * (float) Math.atan2(sin, step.w) * Math.max(ms, -TOSS_MS);
+            return new Quaternionf().rotationAxis(angle, step.x / sin, step.y / sin, step.z / sin).mul(first);
         }
 
         // Follows the velocity in board space and tips onto the nearest face near rest. The whole track is relabelled by a
@@ -150,8 +170,9 @@ final class DiceMotion {
         }
     }
 
-    DiceMotion(Random rng, int mask, List<Vector3f> obstacles) {
-        duration = 338 + Track.SETTLE_MS;
+    DiceMotion(Random rng, int mask, boolean cup, List<Vector3f> obstacles) {
+        this.cup = cup;
+        duration = (cup ? 338 : 744) + Track.SETTLE_MS;
         row = obstacles.stream().map(p -> new Recoil(p, duration)).toArray(Recoil[]::new);
         int steps = duration;
         int count = Integer.bitCount(mask);
@@ -169,11 +190,17 @@ final class DiceMotion {
                 case 4 -> .139f;
                 default -> index == 5 ? 0 : .182f;
             };
-            d.x = CupThrow.SPILL.x + r * (float) Math.cos(a);
-            d.z = CupThrow.SPILL.z + r * (float) Math.sin(a);
-            d.vx = rng.nextFloat() * 1.48f - .83f;
-            d.vz = rng.nextFloat() * 1.48f - .75f;
-            d.vy = .54f + .46f * rng.nextFloat();
+            d.x = (cup ? CupThrow.SPILL.x : 0) + r * (float) Math.cos(a);
+            d.z = (cup ? CupThrow.SPILL.z : .35f) + r * (float) Math.sin(a);
+            if (cup) {
+                d.vx = rng.nextFloat() * 1.48f - .83f;
+                d.vz = rng.nextFloat() * 1.48f - .75f;
+                d.vy = .54f + .46f * rng.nextFloat();
+            } else {
+                d.h = .32f + .15f * rng.nextFloat();
+                d.vx = (rng.nextFloat() - .5f) * 3.2f;
+                d.vz = -1.1f - 1.8f * rng.nextFloat();
+            }
             index++;
         }
         for (Track d : tracks) if (d != null) d.spin = .72f + rng.nextFloat() * .3f;
@@ -183,6 +210,8 @@ final class DiceMotion {
             d.vx *= strength;
             d.vz *= strength;
             d.vy *= strength;
+            d.h *= strength;
+            if (!cup) d.toss = new Vector3f(d.vx, 0, d.vz);
         }
         for (int step = 0; step <= steps; step++) {
             int ms = step;
@@ -233,7 +262,7 @@ final class DiceMotion {
             }
         } else {
             float speed = (float) Math.hypot(d.vx, d.vz);
-            float drag = 2.8f * DT;
+            float drag = (cup ? 2.8f : 4.5f) * DT;
             float scale = speed > drag ? 1 - drag / speed : 0;
             d.vx *= scale;
             d.vz *= scale;
@@ -258,13 +287,22 @@ final class DiceMotion {
     }
 
     // The cup of the one who throws is back in its corner before the dice have settled.
+    // The only cup on the board of the bot stands across from its edge.
     private boolean avoidCup(Track d, int ms) {
-        float dx = d.x - CupThrow.REST.x, dz = d.z - CupThrow.REST.z;
-        float distance = (float) Math.hypot(dx, dz);
+        int side = cup ? 1 : -1;
+        Vector3f gap = fromCup(side * d.x, side * d.z);
+        float distance = gap.length();
         if (distance >= CUP_ROOM || d.h >= CupThrow.CUP_H) return false;
-        contact.set(distance == 0 ? 1 : dx / distance, CUP_ROOM - distance,
-                distance == 0 ? 0 : dz / distance);
+        if (distance == 0) gap.set(-1, 0, 0);
+        else gap.div(distance);
+        contact.set(side * gap.x, CUP_ROOM - distance, side * gap.z);
         return resolve(d, null, null, contact.x, 0, contact.z, ms);
+    }
+
+    /** The way from the nearest side of the cup in its corner to this place on the board. */
+    static Vector3f fromCup(float x, float z) {
+        float dx = x - CupThrow.REST.x, dz = z - CupThrow.REST.z, half = CupThrow.CUP_W / 2;
+        return new Vector3f(dx - Math.clamp(dx, -half, half), 0, dz - Math.clamp(dz, -half, half));
     }
 
     private boolean collide(Track a, Track b, Recoil r, int ms) {

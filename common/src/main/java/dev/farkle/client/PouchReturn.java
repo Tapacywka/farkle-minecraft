@@ -49,11 +49,11 @@ final class PouchReturn {
         lanes = new Lane[rests.length];
         float middle = PouchMotion.PLACE.z;
         add(new Vector3f(.42f, .085f, .7f), new Vector3f(-.455f, .085f, .665f),
-                PouchMotion.Bag.lying(new Vector3f(-.6f, .118f, .5f), -.78f), .1f, .5f, 9);
+                PouchMotion.Bag.lying(new Vector3f(-.5f, PouchMotion.LIES, .4f), -1), .1f, .5f, 9);
         add(new Vector3f(.37f, .062f, middle + .13f), new Vector3f(-.24f, .062f, middle + .1f),
-                PouchMotion.Bag.lying(new Vector3f(-.61f, .118f, middle + .1f), 0), .3f, middle - .06f, .5f);
+                PouchMotion.Bag.lying(new Vector3f(-.61f, PouchMotion.LIES, middle + .1f), 0), .3f, middle - .06f, .5f);
         add(new Vector3f(.37f, .062f, middle - .17f), new Vector3f(-.13f, .062f, middle + .05f),
-                PouchMotion.Bag.lying(new Vector3f(-.6f, .118f, middle + .04f), 0), .43f, -9, middle - .06f);
+                PouchMotion.Bag.lying(new Vector3f(-.6f, PouchMotion.LIES, middle + .04f), 0), .43f, -9, middle - .06f);
         in = sweeps.isEmpty() ? FIRST : end(sweeps.size() - 1);
         up = in + 340;
         tied = up + 300;
@@ -67,7 +67,7 @@ final class PouchReturn {
         if (dice.isEmpty()) return;
         var sweep = new Sweep(from, to, bag, closer, dice);
         Vector3f way = sweep.way(), across = new Vector3f(-way.z, 0, way.x),
-                mouth = bag.point(new Vector3f(0, .25f, 0)).sub(from);
+                mouth = bag.point(new Vector3f(PouchMotion.MOUTH)).sub(from);
         // Dice that lie one behind the other are pushed as a line.
         dice.sort(Comparator.comparingDouble(i -> new Vector3f(rests[i]).sub(from).dot(way)));
         for (int n = 0; n < dice.size(); n++) {
@@ -103,11 +103,6 @@ final class PouchReturn {
         return up + 60;
     }
 
-    /** Nothing is left to look at on the board. */
-    int look() {
-        return in + 40;
-    }
-
     /** They sit down again once the pouch is tied. */
     float rise(float s) {
         return 1 - Ease.soft(s, tied, duration - 60);
@@ -136,13 +131,13 @@ final class PouchReturn {
 
     // --- the hands ---
 
-    Vector3f left(float s, Vector3f rest) {
-        if (s < TAKE) return PouchMotion.go(rest, PouchMotion.top(bag(TAKE)), s, 0, TAKE, .1f);
-        if (s < belt) return PouchMotion.top(bag(s)).lerp(PouchMotion.neck(bag(s), true), Ease.soft(s, in + 40, up));
-        return PouchMotion.go(PouchMotion.neck(bag(belt), true), rest, s, belt, duration, .06f);
+    Vector3f left(float s, Vector3f rest, Grip.Arms arms) {
+        if (s < TAKE) return PouchMotion.go(rest, PouchMotion.top(bag(TAKE), arms), s, 0, TAKE, .1f);
+        if (s < belt) return PouchMotion.top(bag(s), arms).lerp(PouchMotion.neck(bag(s), true, arms), Ease.soft(s, in + 40, up));
+        return PouchMotion.go(PouchMotion.neck(bag(belt), true, arms), rest, s, belt, duration, .06f);
     }
 
-    Vector3f right(float s, Vector3f rest) {
+    Vector3f right(float s, Vector3f rest, Grip.Arms arms) {
         Vector3f from = rest;
         int since = 0;
         for (int i = 0; i < sweeps.size(); i++) {
@@ -152,12 +147,12 @@ final class PouchReturn {
             from = sweep.to;
             since = end(i);
         }
-        if (s < up) return PouchMotion.go(from, PouchMotion.neck(bag(up), false), s, since, up, .1f);
+        if (s < up) return PouchMotion.go(from, PouchMotion.neck(bag(up), false, arms), s, since, up, .1f);
         if (s < tied) {
-            return PouchMotion.neck(bag(s), false)
+            return PouchMotion.neck(bag(s), false, arms)
                     .add(new Vector3f(.07f, .01f, .04f).mul(4 * Ease.soft(s, up, tied) * (1 - Ease.soft(s, up, tied))));
         }
-        return PouchMotion.go(PouchMotion.neck(bag(tied), false), rest, s, tied, duration - 100, .05f);
+        return PouchMotion.go(PouchMotion.neck(bag(tied), false, arms), rest, s, tied, duration - 100, .05f);
     }
 
     private static float stroke(int sweep, float s) {
@@ -175,11 +170,11 @@ final class PouchReturn {
         float reach = new Vector3f(sweep.to).sub(sweep.from).setComponent(1, 0).length();
         // How far it has been pushed, and how far it is to the mouth, which comes to meet it.
         float pushed = Math.max(0, reach * stroke + PALM + HALF + lane.before * Board.DIE - lane.start);
-        Vector3f mouth = sweep.bag(stroke).point(new Vector3f(0, .25f, 0)).add(-way.z * lane.side, 0, way.x * lane.side);
+        Vector3f mouth = sweep.bag(stroke).point(new Vector3f(PouchMotion.MOUTH)).add(-way.z * lane.side, 0, way.x * lane.side);
         float ahead = new Vector3f(mouth).sub(sweep.from).dot(way) - lane.start, left = Math.max(.07f, ahead);
         // One that lies beside the mouth from the beginning waits until the pouch or the hand comes to it.
         float beside = Math.max(0,
-                lane.start - new Vector3f(sweep.bag.point(new Vector3f(0, .25f, 0))).sub(sweep.from).dot(way));
+                lane.start - new Vector3f(sweep.bag.point(new Vector3f(PouchMotion.MOUTH))).sub(sweep.from).dot(way));
         float past = -ahead - beside - (beside > 0 ? .04f : 0);
         return new float[]{Math.min(1, pushed / left), Math.max(pushed - left, past), mouth.x, mouth.z, -way.z * lane.side,
                 way.x * lane.side};
@@ -192,6 +187,11 @@ final class PouchReturn {
 
     /** @return where this die is, and in w its size compared to one on the board */
     Vector4f die(int i, float s) {
+        // Blends nearby moments, so that it slips over the lip without a jerk.
+        return at(i, s).mul(.4f).fma(.3f, at(i, s - 36)).fma(.3f, at(i, s + 36));
+    }
+
+    private Vector4f at(int i, float s) {
         float[] way = way(i, s);
         // One that lies close to the mouth waits until the pouch is held to the board there.
         float held = Ease.soft(s, start(lanes[i].sweep) - 60, start(lanes[i].sweep) + 160),
@@ -200,7 +200,7 @@ final class PouchReturn {
         p.y = rests[i].y * size;
         // Over the lip in the middle of the mouth, then down into the belly.
         var bag = bag(s);
-        Vector3f door = bag.point(new Vector3f(0, .3f, 0)).add(way[4], 0, way[5]);
+        Vector3f door = bag.point(new Vector3f(0, PouchMotion.HEM + .02f, 0)).add(way[4], 0, way[5]);
         door.y = Math.min(door.y, .054f);
         p.lerp(door, held * Ease.soft(way[1], -.22f, -.04f));
         return new Vector4f(p.lerp(bag.point(PouchMotion.heap(i)), inside(i, s)), size);

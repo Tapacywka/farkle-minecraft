@@ -1,36 +1,85 @@
 package dev.farkle;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.farkle.game.DieKind;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResourcesTest {
-    private static final Path ROOT = Path.of("src/main/resources");
+    private static final Path RESOURCES = Path.of("src/main/resources");
+    /** Whatever fits into a line of this length stays in it. */
+    private static final int LINE = 100;
 
-    private static JsonObject read(String path) throws IOException {
-        return JsonParser.parseString(Files.readString(ROOT.resolve(path))).getAsJsonObject();
+    private static String read(Path file) throws IOException {
+        return Files.readString(file).replace("\r", "");
     }
 
-    private static List<String> names(String folder) throws IOException {
-        try (var files = Files.list(ROOT.resolve(folder))) {
-            return files.map(file -> file.getFileName().toString()).sorted().toList();
+    /** All JSON is laid out the same way, see tools/assets.mjs. */
+    @Test void everyFileHasTheSameFormat() throws IOException {
+        for (Path root : List.of(RESOURCES, Path.of("../fabric/src"))) try (var files = Files.walk(root)) {
+            for (Path file : files.filter(f -> f.toString().matches(".*\\.(json|mcmeta)")).toList()) {
+                String text = read(file);
+                assertEquals(format(JsonParser.parseString(text), "", true) + "\n", text, file.toString());
+            }
         }
     }
 
-    /** Every language has the same texts in the same order, with as many gaps to fill in. */
-    @Test void theLanguagesSayTheSame() throws IOException {
-        JsonObject english = read("assets/farkle/lang/en_us.json"), russian = read("assets/farkle/lang/ru_ru.json");
+    private static String format(JsonElement value, String indent, boolean top) {
+        if (value.isJsonPrimitive()) return value.toString();
+        boolean list = value.isJsonArray();
+        String deeper = indent + "  ", line = String.join(", ", parts(value, ""));
+        if (line.isEmpty()) return list ? "[]" : "{}";
+        boolean names = list && value.getAsJsonArray().size() > 3 && value.getAsJsonArray().get(0).toString().startsWith("\"");
+        if (!top && !names && !line.contains("\n") && indent.length() + line.length() <= LINE) {
+            return list ? "[" + line + "]" : "{ " + line + " }";
+        }
+        return (list ? "[" : "{") + "\n" + deeper + String.join(",\n" + deeper, parts(value, deeper)) + "\n" + indent
+                + (list ? "]" : "}");
+    }
+
+    private static List<String> parts(JsonElement value, String indent) {
+        List<String> parts = new ArrayList<>();
+        if (value instanceof JsonArray list) list.forEach(v -> parts.add(format(v, indent, false)));
+        else ((JsonObject) value).entrySet()
+                .forEach(e -> parts.add("\"" + e.getKey() + "\": " + format(e.getValue(), indent, false)));
+        return parts;
+    }
+
+    /** Every language says the same things in the same order, with the same gaps to fill. */
+    @Test void theLanguagesAreAlike() throws IOException {
+        JsonObject english = language("en_us"), russian = language("ru_ru");
         assertEquals(List.copyOf(english.keySet()), List.copyOf(russian.keySet()));
         for (String key : english.keySet()) {
-            assertEquals(english.get(key).getAsString().split("%s", -1).length,
-                    russian.get(key).getAsString().split("%s", -1).length, key);
+            assertEquals(gaps(english.get(key).getAsString()), gaps(russian.get(key).getAsString()), key);
+            assertFalse(russian.get(key).getAsString().isBlank(), key);
+        }
+        for (DieKind kind : DieKind.values()) {
+            assertTrue(english.has("item.farkle." + kind.id()) && english.has("farkle.die." + kind.id()), kind.id());
+        }
+    }
+
+    private static JsonObject language(String name) throws IOException {
+        return json("assets/farkle/lang/" + name + ".json");
+    }
+
+    private static JsonObject json(String path) throws IOException {
+        return JsonParser.parseString(read(RESOURCES.resolve(path))).getAsJsonObject();
+    }
+
+    private static List<String> names(String folder) throws IOException {
+        try (var files = Files.list(RESOURCES.resolve(folder))) {
+            return files.map(file -> file.getFileName().toString()).sorted().toList();
         }
     }
 
@@ -38,8 +87,12 @@ class ResourcesTest {
     @Test void everyRecipeIsUnlocked() throws IOException {
         assertEquals(names("data/farkle/recipe"), names("data/farkle/advancement/recipes/misc"));
         for (String name : names("data/farkle/recipe")) {
-            assertEquals("farkle:" + name.replace(".json", ""), read("data/farkle/advancement/recipes/misc/" + name)
+            assertEquals("farkle:" + name.replace(".json", ""), json("data/farkle/advancement/recipes/misc/" + name)
                     .getAsJsonObject("rewards").getAsJsonArray("recipes").get(0).getAsString());
         }
+    }
+
+    private static List<String> gaps(String text) {
+        return Pattern.compile("%(\\d\\$)?s").matcher(text).results().map(r -> r.group()).toList();
     }
 }

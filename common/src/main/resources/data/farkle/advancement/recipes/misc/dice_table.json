@@ -5,10 +5,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": { "items": [{ "items": "minecraft:green_carpet" }] }
     },
-    "has_recipe": {
-      "trigger": "minecraft:recipe_unlocked",
-      "conditions": { "recipe": "farkle:dice_table" }
-    }
+    "has_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "farkle:dice_table" } }
   },
   "requirements": [["has_carpet", "has_recipe"]],
   "rewards": { "recipes": ["farkle:dice_table"] }

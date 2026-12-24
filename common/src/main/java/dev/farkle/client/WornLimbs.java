@@ -32,6 +32,10 @@ public final class WornLimbs {
         return limb < 2 ? new Vector3f(way, 0, 0) : new Vector3f(0, 0, way);
     }
 
+    static boolean marked(HumanoidModel<?> model) {
+        return model.rightArm.x == FAR;
+    }
+
     static void mark(HumanoidModel<?> model) {
         ModelPart[] limbs = {model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
         for (int i = 0; i < limbs.length; i++) {

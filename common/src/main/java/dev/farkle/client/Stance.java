@@ -18,22 +18,36 @@ import org.joml.Vector3f;
  * @param seated 0 = standing upright, 1 = in the seat
  * @param moved  0 = where the player really stands, 1 = at the table
  * @param eyes   how far they look at what they do instead of where the player looks, 0..1
+ * @param taken  how far the arms have left the pose the game gives them, 0..1
  * @param stool  the place of the stool on the floor, or null when they sit on something else
  */
 public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, float moved, boolean folded, float lean,
-                     Torso torso, float pitch, float look, float eyes, Vector3f right, Vector3f left, Vec3 stool) {
+                     Torso torso, float pitch, float look, float eyes, float taken, Vector3f right, Vector3f left, Vec3 stool) {
+    /** After this part of the way the limbs are entirely in the new pose. */
+    static float taken(float way) {
+        return Ease.smooth(2.5f * way);
+    }
 
     Stance rising(float amount, boolean far) {
         if (amount >= 1) return this;
         Torso t = new Torso(torso.waist(), new Quaternionf().slerp(torso.turn(), amount), torso.unit());
         return new Stance(player, feet, yaw, amount, far ? amount > 0 ? 1 : 0 : amount, folded, lean, t, pitch, look, amount,
-                hanging(t, 1).lerp(right, amount), hanging(t, -1).lerp(left, amount), stool);
+                taken(amount), hanging(t, 1).lerp(right, amount), hanging(t, -1).lerp(left, amount), stool);
     }
 
-    /** Draws the stool from the place the model is drawn from. It is pushed up from the floor as its owner sits down. */
+    /** Draws the stool from the place the model is drawn from. */
     public void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 standing, float partialTick) {
+        drawStool(pose, buffers, player.getPosition(partialTick).add(offset(standing, partialTick)));
+    }
+
+    /**
+     * It is pushed up from the floor as its owner sits down.
+     *
+     * @param from where the pose is
+     */
+    void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 from) {
         if (stool == null || seated <= 0) return;
-        Vec3 at = stool.subtract(player.getPosition(partialTick).add(offset(standing, partialTick)));
+        Vec3 at = stool.subtract(from);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(180 - yaw));

@@ -4,12 +4,13 @@ import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.Util;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.InteractionHand;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -114,16 +115,22 @@ public final class PouchScreen extends Screen {
         var p = g.pose();
         p.pushPose();
         float size = Math.min(height * .83f, width * .7f);
-        p.translate(width * .5f, height * (.51f + .65f * (1 - rise)), 180);
+        p.translate(width * .5f, height * .51f, 180);
         p.scale(size, -size, size);
         var buffers = minecraft.renderBuffers().bufferSource();
         int light = 0xf000f0;
+        // It comes from where the game draws it in the hand, as large as it is there.
+        boolean left = (hand == InteractionHand.MAIN_HAND) == (minecraft.player.getMainArm() == HumanoidArm.LEFT);
+        Vector3f at = new Vector3f((left ? -.594f : .594f) * height / size, -.33f * height / size, 0).lerp(center, rise);
         p.pushPose();
-        p.translate(center.x, center.y, center.z);
-        p.mulPose(tilt);
-        p.scale(.46f, .374f, .449f);
-        Props.pouch(true, p, buffers, light, OverlayTexture.NO_OVERLAY);
+        p.translate(at.x, at.y, at.z);
+        p.mulPose(PouchGrip.held(left).slerp(tilt, rise));
+        float grown = Mth.lerp(rise, .92f * height / size, 1);
+        p.scale(grown, grown, grown);
+        Props.heldPouch(PouchGrip.loose(rise), p, buffers, light);
         p.popPose();
+        // The arms come up from below and take hold of it on the way.
+        p.translate(at.x - center.x, at.y - center.y - .5f * (1 - rise), 0);
         if (!dice.isEmpty() && !clock.emptyHanded(now)) {
             p.pushPose();
             p.translate(grip.die().x, grip.die().y, grip.die().z);

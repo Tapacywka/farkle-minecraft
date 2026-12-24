@@ -3,8 +3,8 @@ package dev.farkle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Pouch;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +21,8 @@ import java.util.List;
  */
 final class PouchSpread implements Handwork {
     private static final Vector3f OWN_VIEW = new Vector3f(0, .92f, .48f), HELD = new Vector3f(.06f, .4f, .8f);
+    /** How long it takes to turn around in the middle of the opening. */
+    private static final int TURN = 260;
     private final TableSide side;
     private final boolean outside;
     private final TableAudio audio;
@@ -86,8 +88,8 @@ final class PouchSpread implements Handwork {
 
     /** The moment of the opening that is shown now, unless the pouch is put away. */
     private float time(long now) {
-        float t = Math.clamp(((closed < 0 ? now : closed) - opened) / PouchMotion.PACE, 0, PouchMotion.READY);
-        return closed < 0 ? t : Math.max(0, t - (now - closed) / PouchMotion.PACE);
+        if (closed < 0) return Math.clamp((now - opened) / PouchMotion.PACE, 0, PouchMotion.READY);
+        return Math.max(0, undone - Ease.back(now - closed, TURN) / PouchMotion.PACE);
     }
 
     private PouchMotion.Bag bag(long now) {
@@ -96,7 +98,7 @@ final class PouchSpread implements Handwork {
 
     /** How long it takes to put it away. */
     private int away() {
-        return back != null ? back.duration : Math.round(undone * PouchMotion.PACE);
+        return back != null ? back.duration : Math.round(undone * PouchMotion.PACE) + TURN;
     }
 
     /** Whether the last thing its owner did is still being shown. */
@@ -109,19 +111,13 @@ final class PouchSpread implements Handwork {
         return closed >= 0;
     }
 
-    /** The dice are chosen and the rest goes back into the pouch. That is when the stranger begins to appear. */
-    boolean hiding(long now) {
-        return closed >= 0 && pouch.end() == Pouch.End.THROW && now >= closed;
-    }
-
-    /** The pouch leaves the board, and its owner looks up at whoever has come. */
-    boolean lifted(long now) {
-        return hiding(now) && now >= closed + (back == null ? 0 : back.look());
-    }
-
-    /** How far the hands have gone with the pouch, 0..1. */
+    /** How far the hands have gone with the pouch, 0..1. They stay for the dice that go into the cup. */
     float leaving(long now) {
-        return Ease.smooth((now - closed - away() + 420) / 400f);
+        return switch (pouch.end()) {
+            case CANCEL -> Ease.smooth((now - closed - away() + 420) / 400f);
+            case STOW -> now < closed + away() ? 0 : 1;
+            default -> 0;
+        };
     }
 
     boolean opening(long now) {
@@ -278,9 +274,10 @@ final class PouchSpread implements Handwork {
     public Vector3f hand(boolean left, long now) {
         Vector3f rest = !outside ? PickingHands.home(left) : PlayerReach.rest(left).lerp(PlayerReach.support(left), rise(now));
         if (exchange != null && exchange.active(now)) return exchange.wrist(exchange.left(true) == left, now, rest);
+        var arms = outside ? Grip.Arms.OTHERS : Grip.Arms.OWN;
         float t = time(now);
-        Vector3f hand = back != null ? left ? back.left(now - closed, rest) : back.right(now - closed, rest)
-                : left ? PouchMotion.left(t, rest) : PouchMotion.right(t, rest);
+        Vector3f hand = back != null ? left ? back.left(now - closed, rest, arms) : back.right(now - closed, rest, arms)
+                : left ? PouchMotion.left(t, rest, arms) : PouchMotion.right(t, rest, arms);
         if (left || moving < 0) return hand;
         float age = now - moveStart;
         if (returning && age >= finish) return hand;
@@ -299,7 +296,7 @@ final class PouchSpread implements Handwork {
     Matrix4f arm(boolean left, long now, float up) {
         if (gathering(now) != null) return gather.arm(left, gather.elapsed(now));
         Vector3f at = hand(left, now);
-        Matrix4f arm = CupThrow.reach(at, new Vector3f(at).sub(left ? -.78f : .78f, .55f, 1.62f).normalize(), left);
+        Matrix4f arm = CupThrow.reach(at, Grip.Arms.OWN.way(at, left), left);
         // The fist stays, the sleeve extends past the near edge of the overhead view.
         float extra = .56f * Ease.smooth((.33f - at.z) / .79f) + 1.1f * up;
         return arm.translate(0, .75f, 0).scale(1, 1 + extra, 1).translate(0, -.75f, 0);
@@ -344,8 +341,17 @@ final class PouchSpread implements Handwork {
         return i < count() ? pouch.dice().get(i) : DieKind.ORDINARY;
     }
 
-    /** @param toClip projects the dice for the mouse of their owner, or null */
-    void render(long now, Matrix4f toClip, @Nullable ScreenSpot[] hits, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** All of it once more, after its owner has turned away. */
+    void render(float scale, PoseStack pose, MultiBufferSource buffers, int light) {
+        render(Util.getMillis(), scale, null, null, pose, buffers, light);
+    }
+
+    /**
+     * @param scale  how large it all is drawn, 0..1
+     * @param toClip projects the dice for the mouse of their owner, or null
+     */
+    void render(long now, float scale, Matrix4f toClip, @Nullable ScreenSpot[] hits, PoseStack pose, MultiBufferSource buffers,
+            int light) {
         float ease = 1 - (float) Math.exp(-Math.max(0, now - lastFrame) / 62f);
         lastFrame = now;
         if (returning && now >= moveStart + finish) {
@@ -358,14 +364,14 @@ final class PouchSpread implements Handwork {
         float t = time(now);
         var bag = bag(now);
         boolean gone = closed >= 0 && now >= closed + away();
-        if (!gone && (back != null || t > PouchMotion.GRAB - 40)) leather(bag, pose, buffers, light);
+        if (!gone && (back != null || t > PouchMotion.GRAB - 40)) leather(bag, scale, pose, buffers, light);
         for (int i = 0; i < count() + Pouch.ROW; i++) {
             if (hits != null) hits[i].hide();
             boolean packs = packs(i);
             if (packs && (gone || !PouchMotion.visible(bag))) continue;
             if (!packs && gather != null && now >= gather.start) continue;
             Vector3f p = rest(i);
-            float size = Board.DIE;
+            float size = Board.DIE * scale;
             var turn = new Quaternionf().rotateY(apart(i) && i < count() ? .3f * Mth.sin(i * 7) : 0);
             if (packs && back != null) {
                 var way = back.die(i, now - closed);
@@ -393,41 +399,42 @@ final class PouchSpread implements Handwork {
             if (!within) Props.shadow(pose, buffers, at, size, light, side.surface());
             if (hits != null) hits[i].project(toClip, pose, at);
             Quaternionf lies = new Quaternionf(side.turn()).mul(turn).mul(Board.FACE_UP[i < count() ? i % 6 : i - count()]);
-            Props.die(kind(i), Props.Make.SOLID, at, lies, size, pose, buffers, light);
+            Props.die(kind(i), at, lies, size, pose, buffers, light);
         }
-        loading(now, pose, buffers, light);
+        loading(now, scale, pose, buffers, light);
     }
 
-    private void leather(PouchMotion.Bag bag, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void leather(PouchMotion.Bag bag, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
         Vec3 at = side.at(bag.at());
         Vector3f belly = bag.point(new Vector3f(0, .1f, 0));
         if (Math.max(Math.abs(belly.x), Math.abs(belly.z)) < .8f) {
-            Props.shadow(pose, buffers, side.at(belly.add(0, .02f, 0)), .27f, light, side.surface());
+            Props.shadow(pose, buffers, side.at(belly.add(0, .02f, 0)), .27f * scale, light, side.surface());
         }
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.scale(1, bag.flat(), 1);
         pose.mulPose(side.turn());
         pose.mulPose(bag.turn());
-        pose.scale(bag.size(), bag.size(), bag.size());
-        Props.pouch(PouchMesh.shaped(bag.loose(), bag.empty()), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        Vector3f shape = bag.shape().mul(scale);
+        pose.scale(shape.x, shape.y, shape.z);
+        Props.pouch(bag.loose(), pose, buffers, light);
         pose.popPose();
     }
 
     // The row on its way into the cup.
-    private void loading(long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void loading(long now, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
         if (gathering(now) == null) return;
         int ms = gather.elapsed(now);
         for (int slot = 0; slot < Pouch.ROW; slot++) {
             if (!gather.visible(slot, ms)) continue;
             Vec3 at = side.at(gather.position(slot, ms));
-            if (!gather.released(slot, ms)) Props.shadow(pose, buffers, at, Board.DIE, light, side.surface());
+            if (!gather.released(slot, ms)) Props.shadow(pose, buffers, at, Board.DIE * scale, light, side.surface());
             Quaternionf turn = new Quaternionf(side.turn()).rotateY(gather.yaw(slot, ms, 0))
                     .mul(Board.FACE_UP[pouch.face(slot) - 1]);
-            Props.die(pouch.kind(slot), Props.Make.SOLID, at, turn, Board.DIE, pose, buffers, light);
+            Props.die(pouch.kind(slot), at, turn, Board.DIE * scale, pose, buffers, light);
         }
         int inside = 0;
         while (inside < packed.length && ms >= gather.landing(inside)) inside++;
-        Props.cup(side, gather.cup(ms, outside), packed, inside, Props.Make.SOLID, pose, buffers, light);
+        Props.cup(side, gather.cup(ms, outside).scale(scale), packed, inside, pose, buffers, light);
     }
 }

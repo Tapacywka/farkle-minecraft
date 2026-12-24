@@ -101,30 +101,30 @@ class PouchMotionTest {
 
     /** Where a point of the table is in the pouch. */
     private static Vector3f inside(PouchMotion.Bag bag, Vector3f p) {
-        return bag.turn().transformInverse(p.sub(bag.at()).div(1, bag.flat(), 1)).div(bag.size());
+        return bag.turn().transformInverse(p.sub(bag.at()).div(1, bag.flat(), 1)).div(bag.shape());
     }
+
+    private static final Grip.Arms ARMS = Grip.Arms.OTHERS;
+    private static final float[] TIED = TableModelsTest.widths(TableModels.POUCH),
+            OPEN = TableModelsTest.widths(TableModels.OPEN_POUCH);
 
     /** How far out the leather is at this height, or less than nothing above the hem and under the bottom. */
     private static float wide(PouchMotion.Bag bag, float y) {
-        for (int k = 0; k < PouchMesh.HEM; k++) {
-            float[] low = PouchMesh.ring(k, bag.loose(), bag.empty()), high = PouchMesh.ring(k + 1, bag.loose(), bag.empty());
-            if (y >= low[1] && y <= high[1]) return Mth.lerp((y - low[1]) / (high[1] - low[1]), low[0], high[0]);
-        }
-        return -1;
+        float[] widths = bag.loose() > .5f ? OPEN : TIED;
+        int layer = Mth.floor(y / PouchMotion.HEM * widths.length);
+        return layer < 0 || layer >= widths.length ? -1 : widths[layer] * PouchMotion.HEM;
     }
 
     /** How far a corner of this die sticks out of the leather, at most; 0 while it is outside or all inside. */
     private static float pokes(PouchMotion.Bag bag, Vector3f at, float size, Quaternionf turn) {
-        float hem = .25f, worst = 0;
+        float hem = PouchMotion.HEM, worst = 0;
         Vector3f middle = inside(bag, new Vector3f(at));
         if (middle.y < 0 || middle.y > hem || Math.hypot(middle.x, middle.z) > wide(bag, middle.y)) return 0;
-        for (int c = 0; c < 8; c++) for (int cut = 0; cut < 3; cut++) {
+        for (int c = 0; c < 8; c++) {
             var corner = new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f);
-            corner.setComponent(cut, corner.get(cut) * (1 - 2 * TableMeshes.CUT));
             Vector3f p = inside(bag, corner.mul(size * DIE).rotate(turn).add(at));
-            if (p.y > hem) continue;
-            float r = wide(bag, Math.max(0, p.y)), x = Math.abs(p.x), z = Math.abs(p.z);
-            worst = Math.max(worst, Math.max(-p.y, Math.max(Math.max(x, z) - r, (x + z - 1.5f * r) / 1.42f)));
+            if (p.y >= hem) continue;
+            worst = Math.max(worst, Math.max(-p.y, Math.max(Math.abs(p.x), Math.abs(p.z)) - wide(bag, Math.max(0, p.y))));
         }
         return worst;
     }
@@ -203,6 +203,11 @@ class PouchMotionTest {
         assertTrue(worst < .001f, where);
     }
 
+    /** When every die is back in the pouch: a little before its cord is drawn. */
+    private static int swept(PouchReturn back) {
+        return back.drawn() - 360;
+    }
+
     /** The palm pushes every die into the mouth: none jumps, is left behind or goes through another one's place in the line. */
     @Test void theHandSweepsAllDiceBack() {
         for (boolean all : new boolean[]{false, true}) for (int n : new int[]{1, 2, 7, 12, 18}) {
@@ -220,15 +225,15 @@ class PouchMotionTest {
                     if (s < back.falls(i)) assertTrue(p.y > .6f * DIE / 2, where + " in the board");
                     last = at;
                 }
-                assertTrue(back.falls(i) < back.look() + 40, "left behind: " + i);
-                var end = back.die(i, back.look());
-                Vector3f belly = back.bag(back.look()).point(new Vector3f(0, .1f, 0));
+                assertTrue(back.falls(i) < swept(back) + 40, "left behind: " + i);
+                var end = back.die(i, swept(back));
+                Vector3f belly = back.bag(swept(back)).point(new Vector3f(0, .1f, 0));
                 assertTrue(belly.distance(end.x, end.y, end.z) < .13f,
                         n + " " + i + " is not inside: " + belly.distance(end.x, end.y, end.z));
             }
             Vector3f left = null, right = null;
             for (int s = 0; s <= back.duration; s += 5) {
-                Vector3f a = back.left(s, LEFT), b = back.right(s, RIGHT);
+                Vector3f a = back.left(s, LEFT, ARMS), b = back.right(s, RIGHT, ARMS);
                 if (left != null) {
                     assertTrue(a.distance(left) < .035f && b.distance(right) < .035f,
                             n + " a hand jumps at " + s + ": " + a.distance(left) + " " + b.distance(right));
@@ -269,9 +274,8 @@ class PouchMotionTest {
     @Test void handsLetTheDicePass() {
         var motion = new PouchMotion(7);
         for (int t = PouchMotion.POUR; t <= PouchMotion.READY; t += 10) for (boolean left : new boolean[]{true, false}) {
-            Vector3f hand = left ? PouchMotion.left(t, LEFT) : PouchMotion.right(t, RIGHT);
-            var arm = CupThrow.reach(hand, new Vector3f(hand).sub(left ? -.78f : .78f, .55f, 1.62f).normalize(),
-                    left).invert();
+            Vector3f hand = left ? PouchMotion.left(t, LEFT, Grip.Arms.OWN) : PouchMotion.right(t, RIGHT, Grip.Arms.OWN);
+            var arm = CupThrow.reach(hand, Grip.Arms.OWN.way(hand, left), left).invert();
             for (int i = 0; i < 13; i++) {
                 Vector3f rest = i < 7 ? PouchMotion.spot(i) : PouchMotion.row(i - 7);
                 var p = motion.die(i, t, rest);
@@ -294,12 +298,12 @@ class PouchMotionTest {
         for (boolean left : new boolean[]{true, false}) {
             Vector3f rest = left ? LEFT : RIGHT, last = null;
             for (int t = 0; t <= PouchMotion.READY; t += 4) {
-                Vector3f p = left ? PouchMotion.left(t, rest) : PouchMotion.right(t, rest);
+                Vector3f p = left ? PouchMotion.left(t, rest, ARMS) : PouchMotion.right(t, rest, ARMS);
                 if (last != null) assertTrue(p.distance(last) < .035f, left + " " + t + ": " + p.distance(last));
                 last = p;
             }
             assertTrue(last.distance(rest) < 1e-3f);
-            assertTrue((left ? PouchMotion.left(0, rest) : PouchMotion.right(0, rest)).distance(rest) < 1e-3f);
+            assertTrue((left ? PouchMotion.left(0, rest, ARMS) : PouchMotion.right(0, rest, ARMS)).distance(rest) < 1e-3f);
         }
         assertTrue(PouchMotion.bag(PouchMotion.GRAB).at().z > 1.1f && PouchMotion.bag(PouchMotion.GRAB).at().y < 0);
     }
@@ -309,8 +313,8 @@ class PouchMotionTest {
         float unit = PlayerReach.SCALE / 16, worst = 0;
         for (int t = 0; t <= PouchMotion.READY; t += 10) {
             float rise = PouchMotion.rise(t);
-            Vector3f right = PouchMotion.right(t, PlayerReach.rest(false).lerp(PlayerReach.support(false), rise));
-            Vector3f left = PouchMotion.left(t, PlayerReach.rest(true).lerp(PlayerReach.support(true), rise));
+            Vector3f right = PouchMotion.right(t, PlayerReach.rest(false).lerp(PlayerReach.support(false), rise), ARMS);
+            Vector3f left = PouchMotion.left(t, PlayerReach.rest(true).lerp(PlayerReach.support(true), rise), ARMS);
             worst = Math.max(worst, shortBy(rise, right, left, unit));
         }
         assertTrue(worst < .02f, "opening: " + worst);
@@ -320,8 +324,9 @@ class PouchMotionTest {
         worst = 0;
         for (int s = 0; s <= back.duration; s += 10) {
             float rise = back.rise(s);
-            worst = Math.max(worst, shortBy(rise, back.right(s, PlayerReach.rest(false).lerp(PlayerReach.support(false), rise)),
-                    back.left(s, PlayerReach.rest(true).lerp(PlayerReach.support(true), rise)), unit));
+            worst = Math.max(worst, shortBy(rise,
+                    back.right(s, PlayerReach.rest(false).lerp(PlayerReach.support(false), rise), ARMS),
+                    back.left(s, PlayerReach.rest(true).lerp(PlayerReach.support(true), rise), ARMS), unit));
         }
         assertTrue(worst < .02f, "putting away: " + worst);
         for (int i = 0; i < 18; i++) for (int j = 0; j < 6; j++) {
@@ -364,7 +369,7 @@ class PouchMotionTest {
         }
         // Seat, feet and stool agree with each other: this is how high above the floor of the table the soles are.
         float unit = PlayerReach.SCALE / 16, sole = 1 + PlayerReach.NECK - 13 * unit + foot.y - unit;
-        assertEquals(TableMeshes.FOOT_REST, sole, .01f);
-        assertEquals(TableMeshes.STOOL_SEAT, 1 + PlayerReach.NECK - 15 * unit, .01f);
+        assertEquals(TableModelsTest.FOOT_REST * Props.STOOL, sole, .01f);
+        assertEquals(Props.SEAT, 1 + PlayerReach.NECK - 15 * unit, .01f);
     }
 }

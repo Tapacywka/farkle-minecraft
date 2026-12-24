@@ -5,10 +5,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": { "items": [{ "items": "minecraft:leather" }] }
     },
-    "has_recipe": {
-      "trigger": "minecraft:recipe_unlocked",
-      "conditions": { "recipe": "farkle:dice_pouch" }
-    }
+    "has_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "farkle:dice_pouch" } }
   },
   "requirements": [["has_leather", "has_recipe"]],
   "rewards": { "recipes": ["farkle:dice_pouch"] }

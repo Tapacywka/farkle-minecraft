@@ -10,10 +10,10 @@ import org.joml.Vector3f;
  */
 final class Poise {
     /** The back looks this far ahead. */
-    static final int LEAD = 220;
+    static final int LEAD = 185;
     /** The movement of a source is measured over this time. */
     static final int GLANCE = 8;
-    private static final float BACK = 9.5f, HEAD = 6.5f;
+    private static final float BACK = 10.6f, HEAD = 6.5f;
     private static final float STEP = .004f;
     private final Free right = new Free(), left = new Free();
     private final Quaternionf turn = new Quaternionf(), wanted = new Quaternionf();

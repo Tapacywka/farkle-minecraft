@@ -19,10 +19,10 @@ import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * Edits a draft, leaving the previous match untouched until Start. The opponent is a person, somebody who stands near
- * the table, if there is anyone, or the stranger with the chosen skill and style.
+ * the table, if there is anyone, or nobody but the game with the chosen skill and style.
  */
 final class MatchMenu {
-    private enum Opponent { PERSON, NEARBY, STRANGER }
+    private enum Opponent { PERSON, NEARBY, TRAINING }
 
     /** As many names fit beside each other. */
     private static final int NAMES = 3;
@@ -34,7 +34,7 @@ final class MatchMenu {
     private static final MatchSettings.Difficulty[] LEVELS = MatchSettings.Difficulty.values();
     private static final MatchSettings.Style[] STYLES = MatchSettings.Style.values();
     private final Supplier<List<Neighbour>> around;
-    private Opponent opponent = Opponent.STRANGER;
+    private Opponent opponent = Opponent.TRAINING;
     private int goal, skill, style, focus;
     /** The one who is asked, even when they are out of sight for a moment, and the first name on show. */
     private UUID asked;
@@ -77,14 +77,14 @@ final class MatchMenu {
     }
 
     private List<Opponent> opponents() {
-        return around.get().isEmpty() ? List.of(Opponent.PERSON, Opponent.STRANGER) : List.of(Opponent.values());
+        return around.get().isEmpty() ? List.of(Opponent.PERSON, Opponent.TRAINING) : List.of(Opponent.values());
     }
 
     private int rows() {
         return switch (opponent) {
             case PERSON -> 2;
             case NEARBY -> 3;
-            case STRANGER -> 4;
+            case TRAINING -> 4;
         };
     }
 
@@ -113,7 +113,7 @@ final class MatchMenu {
     // Whoever was chosen may have gone away since.
     private void follow() {
         List<Neighbour> all = around.get();
-        if (opponent == Opponent.NEARBY && all.isEmpty()) opponent = Opponent.STRANGER;
+        if (opponent == Opponent.NEARBY && all.isEmpty()) opponent = Opponent.TRAINING;
         if (opponent != Opponent.NEARBY) return;
         int at = place(all);
         if (asked == null) asked = all.get(at).id();
@@ -157,7 +157,7 @@ final class MatchMenu {
         if (row == 0) return Component.literal(MatchSettings.TARGETS.get(i).toString());
         if (row == 1) return named(opponents().get(i));
         if (row == 3) return named(STYLES[i]);
-        return opponent == Opponent.STRANGER ? named(LEVELS[i])
+        return opponent == Opponent.TRAINING ? named(LEVELS[i])
                 : Component.literal(Hud.shortName(font, around.get().get(i).name(), width - 6));
     }
 

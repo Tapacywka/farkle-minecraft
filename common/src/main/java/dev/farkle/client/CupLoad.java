@@ -4,13 +4,15 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Motion in cup space. The tapered interior fits two dice across and three high. */
+/** Motion in cup space. The hollow fits two dice across and three high. */
 final class CupLoad {
-    static final float BASE_RADIUS = .398f;
+    /** Half the width of the hollow, and the bottom of the cup below its middle. */
+    static final float HOLLOW = CupThrow.CUP_H * 5 / 16, BOTTOM = CupThrow.CUP_H * (2 - 8) / 16;
     static final int HIDDEN_MS = 710; // mouth faces the board by this point
     private static final float SIZE = Board.DIE;
-    private static final float FLOOR = -.43f * CupThrow.CUP_H + SIZE / 2 + .001f;
+    private static final float FLOOR = BOTTOM + SIZE / 2 + .001f;
     private static final float TOP = .5f * CupThrow.CUP_H - SIZE / 2 - .001f;
+    private static final float TRAVEL = HOLLOW - SIZE / 2 - .001f;
     private static final int STEP = 2;
     private static final float DT = STEP * .001f;
     private final Vector3f[][] samples;
@@ -54,9 +56,8 @@ final class CupLoad {
                     p.y = max;
                     v.y *= -.23f;
                 }
-                float limit = travel(p.y, p.x);
-                if (Math.abs(p.z) > limit) {
-                    p.z = Math.copySign(limit, p.z);
+                if (Math.abs(p.z) > TRAVEL) {
+                    p.z = Math.copySign(TRAVEL, p.z);
                     v.z *= -.26f;
                 }
             }
@@ -68,13 +69,6 @@ final class CupLoad {
     static Vector3f rest(int i, int count) {
         float x = count == 1 ? 0 : (i % 2 == 0 ? .054f : -.054f);
         return new Vector3f(x, FLOOR + (i / 2) * SIZE, 0);
-    }
-
-    static float travel(float y, float x) {
-        float h = (y - FLOOR) / (.93f * CupThrow.CUP_H);
-        float radius = CupThrow.CUP_W * (BASE_RADIUS + (.445f - BASE_RADIUS) * h);
-        // The chamfered side has the plane |x| + |z| = 1.5 * radius.
-        return Math.min(radius - SIZE / 2, 1.5f * radius - Math.abs(x) - SIZE) - .001f;
     }
 
     private static Matrix4f pose(float t, boolean reloaded) {

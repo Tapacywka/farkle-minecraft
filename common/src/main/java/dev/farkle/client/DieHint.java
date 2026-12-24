@@ -40,13 +40,12 @@ final class DieHint {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         g.drawCenteredString(font, title, 0, 2, alpha | Hud.GOLD);
         if (odds) {
-            var texture = Props.dieTexture(kind);
             String separator = Component.translatable("farkle.pouch.decimal").getString();
             RenderSystem.enableBlend();
             RenderSystem.setShaderColor(1, 1, 1, reveal);
             for (int i = 0; i < 6; i++) {
                 int x = (2 * i - 5) * 17;
-                RulesPages.die(g, texture, x - 7, 14, i + 1, 14);
+                RulesPages.die(g, kind, x - 7, 14, i + 1, 14);
             }
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.disableBlend();

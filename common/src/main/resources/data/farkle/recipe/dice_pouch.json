@@ -2,9 +2,6 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": ["S S", "L L", " L "],
-  "key": {
-    "S": { "item": "minecraft:string" },
-    "L": { "item": "minecraft:leather" }
-  },
-  "result": { "id": "farkle:dice_pouch" }
+  "key": { "S": { "item": "minecraft:string" }, "L": { "item": "minecraft:leather" } },
+  "result": { "id": "farkle:dice_pouch", "count": 1 }
 }

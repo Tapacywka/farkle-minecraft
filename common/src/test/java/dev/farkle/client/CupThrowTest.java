@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import static dev.farkle.client.TableMeshes.SIDES;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The arm keeps its proportions and its shoulder end out of frame in both table views; the cup stays out of it. */
@@ -229,7 +228,7 @@ class CupThrowTest {
             boolean stowing = n % 2 == 0;
             var sources = new Vector3f[6];
             var yaw = new float[6];
-            var thrown = new DiceMotion(new Random(n), stowing ? 63 : 1 + rng.nextInt(63), List.of());
+            var thrown = new DiceMotion(new Random(n), stowing ? 63 : 1 + rng.nextInt(63), true, List.of());
             for (int i = 0; i < 6; i++) {
                 if (thrown.tracks[i] != null) {
                     sources[i] = thrown.tracks[i].position(thrown.duration).add(0, Board.DIE / 2, 0);
@@ -251,9 +250,8 @@ class CupThrowTest {
                     }
                     for (Vector3f p : die) {
                         cup.invert(new Matrix4f()).transformPosition(p);
-                        float h = p.y / CupThrow.CUP_H + .43f, x = Math.abs(p.x), z = Math.abs(p.z);
-                        float r = CupThrow.CUP_W * (CupLoad.BASE_RADIUS + (.445f - CupLoad.BASE_RADIUS) * h / .93f);
-                        assertTrue(h > 0 && (h > .93f || Math.max(x, z) < r && x + z < 1.5f * r), where + " at " + p);
+                        assertTrue(p.y > CupLoad.BOTTOM && (p.y > CupThrow.CUP_H / 2
+                                || Math.max(Math.abs(p.x), Math.abs(p.z)) < CupLoad.HOLLOW), where + " at " + p);
                     }
                 }
             }
@@ -279,30 +277,18 @@ class CupThrowTest {
     }
 
     private static Vector3f[] cupHull(Matrix4f pose) {
-        Matrix4f m = pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-        Vector3f[] hull = new Vector3f[SIDES * 2];
-        for (int i = 0; i < SIDES; i++) {
-            hull[i] = m.transformPosition(TableMeshes.rim(i, .5f, .5f));
-            hull[i + SIDES] = m.transformPosition(TableMeshes.rim(i, .414f, -.5f));
-        }
-        return hull;
+        Vector3f h = CupThrow.HALF;
+        return corners(pose, -h.x, h.x, -h.y, h.y, -h.z, h.z);
     }
 
-    // Independent world-space separation test for a box and a tapered eight-sided cup.
+    // Independent world-space separation test for two boxes.
     private static boolean separated(Vector3f[] a, Vector3f[] b) {
-        Vector3f[] ea = {new Vector3f(a[1]).sub(a[0]), new Vector3f(a[2]).sub(a[0]), new Vector3f(a[4]).sub(a[0]) };
-        var eb = new ArrayList<Vector3f>();
-        List<Vector3f> axes = new ArrayList<>(List.of(ea));
-        axes.add(new Vector3f(b[1]).sub(b[0]).cross(new Vector3f(b[2]).sub(b[0])));
-        for (int i = 0; i < SIDES; i++) {
-            Vector3f side = new Vector3f(b[SIDES + i]).sub(b[i]);
-            Vector3f rim = new Vector3f(b[(i + 1) % SIDES]).sub(b[i]);
-            eb.add(side);
-            eb.add(rim);
-            axes.add(new Vector3f(rim).cross(side));
-        }
-        for (Vector3f x : ea) {
-            for (Vector3f y : eb) axes.add(new Vector3f(x).cross(y));
+        List<Vector3f> axes = new ArrayList<>();
+        for (int i = 1; i < 8; i *= 2) {
+            Vector3f edge = new Vector3f(a[i]).sub(a[0]);
+            axes.add(edge);
+            axes.add(new Vector3f(b[i]).sub(b[0]));
+            for (int j = 1; j < 8; j *= 2) axes.add(new Vector3f(edge).cross(new Vector3f(b[j]).sub(b[0])));
         }
         for (Vector3f axis : axes) {
             if (axis.lengthSquared() < 1e-10f) continue;

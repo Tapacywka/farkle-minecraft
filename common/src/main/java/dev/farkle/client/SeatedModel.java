@@ -18,6 +18,16 @@ import org.joml.Vector3f;
 public final class SeatedModel {
     /** The arms of the model that is drawn right now are three pixels wide. */
     private static boolean slim;
+    /** Where the limbs of that model start and which way they go without a table, in the order of the bends. */
+    private static final Vector3f[] START = new Vector3f[4], WAY = new Vector3f[4];
+
+    static {
+        for (int i = 0; i < 4; i++) {
+            START[i] = new Vector3f();
+            WAY[i] = new Vector3f(0, 1, 0);
+        }
+    }
+
     private static final BentLimb[] RIGHT = limbs(40, 16, 40, 32);
     private static final BentLimb[] LEFT = limbs(32, 48, 48, 48);
     private static final BentLimb[] RIGHT_LEG = limbs(0, 16, 0, 32);
@@ -41,11 +51,33 @@ public final class SeatedModel {
         return new BentLimb.Bend[]{arm(s, 1), arm(s, -1), leg(s, 1), leg(s, -1) };
     }
 
-    private static BentLimb.Bend limb(Stance s, Vector3f at, Vector3f upper, Vector3f lower) {
+    /** @param taken how far the limb has left the pose the game gives it, 0..1 */
+    private static BentLimb.Bend limb(Stance s, int limb, float taken, Vector3f at, Vector3f upper, Vector3f lower) {
         Torso torso = s.torso();
         var pivot = new Vector3f(-at.x, torso.waist().y + 12 * torso.unit() - at.y, at.z - torso.waist().z)
                 .div(16 * torso.unit());
-        return BentLimb.Bend.between(pivot, upper.mul(-1, -1, 1).normalize(), lower.mul(-1, -1, 1).normalize());
+        upper.mul(-1, -1, 1).normalize();
+        lower.mul(-1, -1, 1).normalize();
+        if (taken < 1) {
+            pivot = new Vector3f(START[limb]).lerp(pivot, taken);
+            upper = new Vector3f(WAY[limb]).lerp(upper, taken).normalize();
+            lower = new Vector3f(WAY[limb]).lerp(lower, taken).normalize();
+        }
+        return BentLimb.Bend.between(pivot, upper, lower);
+    }
+
+    /** Keeps how the game would hold the arms and legs of the model that is drawn next. */
+    private static void remember(HumanoidModel<?> model) {
+        ModelPart[] limbs = {model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
+        if (WornLimbs.marked(model)) return;
+        for (int i = 0; i < limbs.length; i++) {
+            ModelPart part = limbs[i];
+            Quaternionf turn = new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
+            // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
+            float middle = i > 1 ? 0 : (i == 0 ? -1 : 1) * (slim ? .5f : 1);
+            START[i].set(middle, i > 1 ? 1 : -1, 0).rotate(turn).add(part.x, part.y, part.z).div(16);
+            WAY[i].set(0, 1, 0).rotate(turn);
+        }
     }
 
     private static BentLimb.Bend arm(Stance s, int side) {
@@ -60,7 +92,8 @@ public final class SeatedModel {
         pole.fma(-pole.dot(axis), axis).normalize();
         float bend = (float) Math.sqrt(25 * unit * unit - span * span * .25f);
         Vector3f elbow = new Vector3f(shoulder).fma(span * .5f, axis).fma(bend, pole);
-        return limb(s, shoulder, new Vector3f(elbow).sub(shoulder), new Vector3f(shoulder).fma(span, axis).sub(elbow));
+        return limb(s, side > 0 ? 0 : 1, s.taken(), shoulder, new Vector3f(elbow).sub(shoulder),
+                new Vector3f(shoulder).fma(span, axis).sub(elbow));
     }
 
     private static BentLimb.Bend leg(Stance s, int side) {
@@ -74,7 +107,7 @@ public final class SeatedModel {
         Vector3f straight = new Vector3f(0, -1, 0);
         thigh.lerp(straight, 1 - s.seated()).normalize();
         shin.lerp(straight, 1 - s.seated()).normalize();
-        return limb(s, hip, thigh, shin);
+        return limb(s, side > 0 ? 2 : 3, Stance.taken(s.seated()), hip, thigh, shin);
     }
 
     /** Straightens a leg whose hip has gone up and forward while the foot stays where it is. */
@@ -102,6 +135,7 @@ public final class SeatedModel {
     /** Turns the model's own trunk and head, so whatever is worn on them follows. For the limbs see WornLimbs. */
     public static void pose(HumanoidModel<?> model, boolean narrow, Stance s) {
         slim = narrow;
+        remember(model);
         Torso torso = s.torso();
         // Model space has x and y the other way round.
         Vector3f neck = torso.neck().sub(torso.waist()).div(torso.unit());

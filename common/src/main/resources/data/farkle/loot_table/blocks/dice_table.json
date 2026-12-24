@@ -1,8 +1,17 @@
 {
   "type": "minecraft:block",
-  "pools": [ { "rolls": 1, "entries": [ { "type": "minecraft:item", "name": "farkle:dice_table" } ],
-    "conditions": [
-      { "condition": "minecraft:survives_explosion" },
-      { "condition": "minecraft:block_state_property", "block": "farkle:dice_table", "properties": { "corner": "0" } }
-    ] } ]
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [{ "type": "minecraft:item", "name": "farkle:dice_table" }],
+      "conditions": [
+        { "condition": "minecraft:survives_explosion" },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "farkle:dice_table",
+          "properties": { "corner": "0" }
+        }
+      ]
+    }
+  ]
 }

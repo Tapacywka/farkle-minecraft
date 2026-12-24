@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +25,12 @@ record TableSide(Vec3 middle, Quaternionf turn) {
     Vector3f from(Vec3 p) {
         Vec3 v = p.subtract(middle);
         return turn.transformInverse(new Vector3f((float) v.x, (float) v.y, (float) v.z));
+    }
+
+    /** Turns the space of the block into theirs. */
+    void enter(PoseStack pose) {
+        pose.translate(middle.x, middle.y, middle.z);
+        pose.mulPose(turn);
     }
 
     float surface() {
