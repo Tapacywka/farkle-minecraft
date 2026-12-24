@@ -27,8 +27,6 @@ final class DiceMotion {
     final Recoil[] row;
     final int duration;
     final float strength;
-    /** The dice come out of a cup, not from the edge of the board. */
-    private final boolean cup;
 
     // Kept dice can give a little under a strike, but never leave their slots.
     static final class Recoil {
@@ -152,9 +150,8 @@ final class DiceMotion {
         }
     }
 
-    DiceMotion(Random rng, int mask, boolean cup, List<Vector3f> obstacles) {
-        this.cup = cup;
-        duration = (cup ? 338 : 744) + Track.SETTLE_MS;
+    DiceMotion(Random rng, int mask, List<Vector3f> obstacles) {
+        duration = 338 + Track.SETTLE_MS;
         row = obstacles.stream().map(p -> new Recoil(p, duration)).toArray(Recoil[]::new);
         int steps = duration;
         int count = Integer.bitCount(mask);
@@ -172,17 +169,11 @@ final class DiceMotion {
                 case 4 -> .139f;
                 default -> index == 5 ? 0 : .182f;
             };
-            d.x = (cup ? CupThrow.SPILL.x : 0) + r * (float) Math.cos(a);
-            d.z = (cup ? CupThrow.SPILL.z : .35f) + r * (float) Math.sin(a);
-            if (cup) {
-                d.vx = rng.nextFloat() * 1.48f - .83f;
-                d.vz = rng.nextFloat() * 1.48f - .75f;
-                d.vy = .54f + .46f * rng.nextFloat();
-            } else {
-                d.h = .32f + .15f * rng.nextFloat();
-                d.vx = (rng.nextFloat() - .5f) * 3.2f;
-                d.vz = -1.1f - 1.8f * rng.nextFloat();
-            }
+            d.x = CupThrow.SPILL.x + r * (float) Math.cos(a);
+            d.z = CupThrow.SPILL.z + r * (float) Math.sin(a);
+            d.vx = rng.nextFloat() * 1.48f - .83f;
+            d.vz = rng.nextFloat() * 1.48f - .75f;
+            d.vy = .54f + .46f * rng.nextFloat();
             index++;
         }
         for (Track d : tracks) if (d != null) d.spin = .72f + rng.nextFloat() * .3f;
@@ -192,7 +183,6 @@ final class DiceMotion {
             d.vx *= strength;
             d.vz *= strength;
             d.vy *= strength;
-            d.h *= strength;
         }
         for (int step = 0; step <= steps; step++) {
             int ms = step;
@@ -243,7 +233,7 @@ final class DiceMotion {
             }
         } else {
             float speed = (float) Math.hypot(d.vx, d.vz);
-            float drag = (cup ? 2.8f : 4.5f) * DT;
+            float drag = 2.8f * DT;
             float scale = speed > drag ? 1 - drag / speed : 0;
             d.vx *= scale;
             d.vz *= scale;
@@ -268,10 +258,8 @@ final class DiceMotion {
     }
 
     // The cup of the one who throws is back in its corner before the dice have settled.
-    // The only cup on the board of the bot stands across from its edge.
     private boolean avoidCup(Track d, int ms) {
-        int side = cup ? 1 : -1;
-        float dx = d.x - side * CupThrow.REST.x, dz = d.z - side * CupThrow.REST.z;
+        float dx = d.x - CupThrow.REST.x, dz = d.z - CupThrow.REST.z;
         float distance = (float) Math.hypot(dx, dz);
         if (distance >= CUP_ROOM || d.h >= CupThrow.CUP_H) return false;
         contact.set(distance == 0 ? 1 : dx / distance, CUP_ROOM - distance,

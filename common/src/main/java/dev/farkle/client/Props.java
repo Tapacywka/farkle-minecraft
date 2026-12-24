@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -23,20 +24,34 @@ import java.util.Map;
 
 /** Draws the things one plays with: dice, cups, pouches, the stool and the viewer's own arms. */
 public final class Props {
-    private static final ResourceLocation SHADOW = texture("entity/contact"), STOOL = texture("entity/stool"),
-            CUP = texture("entity/cup"), POUCH = texture("entity/pouch");
+    private static final ResourceLocation CUP = texture("entity/leather_beaker"), GHOST_CUP = texture("entity/ghost_cup");
+    private static final ResourceLocation GHOST_DIE = texture("entity/ghost_die"), POUCH = texture("entity/pouch_leather");
+    private static final ResourceLocation SHADOW = texture("entity/contact"), WOOD = texture("block/tavern_frame");
     private static final Map<DieKind, ResourceLocation> DICE = new EnumMap<>(DieKind.class);
 
     static {
-        for (DieKind kind : DieKind.values()) DICE.put(kind, texture("entity/" + kind.id()));
+        for (DieKind kind : DieKind.values()) {
+            DICE.put(kind, texture("entity/" + (kind == DieKind.ORDINARY ? "carved_die" : kind.id())));
+        }
     }
 
     private Props() {
     }
 
-    private static void draw(Mesh mesh, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light,
-            int overlay) {
-        mesh.draw(pose.last(), buffers.getBuffer(RenderType.entityCutout(texture)), light, overlay);
+    /**
+     * Whose cup and dice these are. Those of the stranger have their own colours, and come and go with their owner.
+     *
+     * @param shown how much of them is here, 0..1
+     */
+    record Make(boolean ghostly, float shown) {
+        static final Make SOLID = new Make(false, 1);
+
+        private void draw(Mesh mesh, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light,
+                int overlay) {
+            var type = shown < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutout(texture);
+            mesh.draw(pose.last(), buffers.getBuffer(type), light, overlay,
+                    FastColor.ARGB32.color(Math.round(255 * shown), 0xFFFFFF));
+        }
     }
 
     private static ResourceLocation texture(String path) {
@@ -49,7 +64,7 @@ public final class Props {
 
     /** A die of one block, or as large as the pose makes it. */
     public static void die(DieKind kind, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        draw(TableMeshes.DIE, dieTexture(kind), pose, buffers, light, overlay);
+        Make.SOLID.draw(TableMeshes.DIE, dieTexture(kind), pose, buffers, light, overlay);
     }
 
     static void die(DieKind kind, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -57,12 +72,13 @@ public final class Props {
     }
 
     /** A die with this edge, at a place relative to the pose. */
-    static void die(DieKind kind, Vec3 at, Quaternionf turn, float size, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void die(DieKind kind, Make make, Vec3 at, Quaternionf turn, float size, PoseStack pose, MultiBufferSource buffers,
+            int light) {
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(turn);
         pose.scale(size, size, size);
-        die(kind, pose, buffers, light);
+        make.draw(TableMeshes.DIE, make.ghostly ? GHOST_DIE : dieTexture(kind), pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 
@@ -80,44 +96,44 @@ public final class Props {
     }
 
     static void pouch(Mesh mesh, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        draw(mesh, POUCH, pose, buffers, light, overlay);
+        Make.SOLID.draw(mesh, POUCH, pose, buffers, light, overlay);
     }
 
     /** A cup at this side of the table with the first of these dice in it. */
-    static void cup(TableSide side, Matrix4f cup, @Nullable PackedDie[] dice, int count, PoseStack pose,
-            MultiBufferSource buffers, int light) {
-        shadow(pose, buffers, side.at(cup.getTranslation(new Vector3f())), CupThrow.CUP_W, light, side.surface());
+    static void cup(TableSide side, Matrix4f cup, @Nullable PackedDie[] dice, int count, Make make,
+                    PoseStack pose, MultiBufferSource buffers, int light) {
+        shadow(pose, buffers, side.at(cup.getTranslation(new Vector3f())), CupThrow.CUP_W, light, side.surface(), make);
         pose.pushPose();
         pose.translate(side.middle().x, side.middle().y, side.middle().z);
         pose.mulPose(side.turn());
         pose.mulPose(cup);
-        cup(dice, count, pose, buffers, light);
+        cup(dice, count, make, pose, buffers, light);
         pose.popPose();
     }
 
     static void cup(TableSide side, Matrix4f cup, @Nullable PackedDie[] dice, PoseStack pose, MultiBufferSource buffers,
             int light) {
-        cup(side, cup, dice, dice == null ? 0 : dice.length, pose, buffers, light);
+        cup(side, cup, dice, dice == null ? 0 : dice.length, Make.SOLID, pose, buffers, light);
     }
 
     /** The same with the middle of the cup at the origin of the pose, and without a shadow. */
-    static void cup(@Nullable PackedDie[] dice, int count, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void cup(@Nullable PackedDie[] dice, int count, Make make, PoseStack pose, MultiBufferSource buffers, int light) {
         for (int i = 0; i < count; i++) {
             Vec3 rest = new Vec3(CupLoad.rest(i, dice.length));
-            die(dice[i].kind(), rest, dice[i].rotation(), Board.DIE, pose, buffers, light);
+            die(dice[i].kind(), make, rest, dice[i].rotation(), Board.DIE, pose, buffers, light);
         }
-        cup(pose, buffers, light);
+        cup(make, pose, buffers, light);
     }
 
-    static void cup(PoseStack pose, MultiBufferSource buffers, int light) {
+    static void cup(Make make, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         pose.scale(CupThrow.CUP_W, CupThrow.CUP_H, CupThrow.CUP_W);
-        draw(TableMeshes.CUP, CUP, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        make.draw(TableMeshes.CUP, make.ghostly ? GHOST_CUP : CUP, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 
     static void stool(PoseStack pose, MultiBufferSource buffers, int light) {
-        draw(TableMeshes.STOOL, STOOL, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        Make.SOLID.draw(TableMeshes.STOOL, WOOD, pose, buffers, light, OverlayTexture.NO_OVERLAY);
     }
 
     /** The viewer's own arms, each unless it is null. */
@@ -141,9 +157,9 @@ public final class Props {
     }
 
     /** A soft dark spot on the board below something. The higher that is, the larger and fainter. */
-    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 at, float size, int light, float floor) {
+    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 at, float size, int light, float floor, Make make) {
         float height = Math.max(0, (float) at.y - floor - size / 2);
-        int alpha = Math.round(245 * Math.max(0, 1 - height * 2.4f));
+        int alpha = Math.round(245 * make.shown * Math.max(0, 1 - height * 2.4f));
         if (alpha == 0) return;
         float r = size * .96f + height * .12f;
         // This type writes no depth: shadows in one plane blend.
@@ -155,4 +171,8 @@ public final class Props {
                     .setLight(light).setNormal(pose.last(), 0, 1, 0);
         }
     }
+
+    static void shadow(PoseStack pose, MultiBufferSource buffers, Vec3 at, float size, int light, float floor) {
+        shadow(pose, buffers, at, size, light, floor, Make.SOLID);
     }
+}

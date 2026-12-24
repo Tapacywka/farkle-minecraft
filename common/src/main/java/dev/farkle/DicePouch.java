@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,7 @@ public final class DicePouch extends Item {
         super(new Properties().stacksTo(1).component(DataComponents.CONTAINER, ItemContainerContents.EMPTY));
     }
 
-    public static DieKind kind(ItemStack stack) {
+    public static @Nullable DieKind kind(ItemStack stack) {
         for (var entry : FarkleMod.DICE.entrySet()) if (stack.is(entry.getValue())) return entry.getKey();
         return null;
     }

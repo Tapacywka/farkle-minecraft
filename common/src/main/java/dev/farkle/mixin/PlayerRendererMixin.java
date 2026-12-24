@@ -35,7 +35,7 @@ abstract class PlayerRendererMixin {
     @Inject(method = "getRenderOffset(Lnet/minecraft/client/player/AbstractClientPlayer;F)Lnet/minecraft/world/phys/Vec3;",
             at = @At("RETURN"), cancellable = true)
     private void farkle$stepUp(AbstractClientPlayer player, float partialTick, CallbackInfoReturnable<Vec3> cir) {
-        var stance = PlayerReach.prepare(player, partialTick);
+        var stance = PlayerReach.prepare(player);
         farkle$standing = cir.getReturnValue();
         if (stance != null) cir.setReturnValue(stance.offset(farkle$standing, partialTick));
     }

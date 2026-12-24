@@ -490,7 +490,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** The player used the table. */
     public void open(ServerPlayer player) {
         if (!near(player)) return;
-        TableNet.toPlayer.accept(player, new TableNet.Terms(FarkleConfig.get().rules()));
+        tellRules(player);
         dropStaleOffer();
         String other = takenBy(player);
         if (other != null) {
@@ -509,6 +509,10 @@ public class DiceTableBlockEntity extends BlockEntity {
         send(player, true);
         tellSeats();
         showMatch();
+    }
+
+    private static void tellRules(ServerPlayer player) {
+        TableNet.toPlayer.accept(player, new TableNet.Terms(FarkleConfig.get().rules()));
     }
 
     private TableNet.State state(ServerPlayer player, boolean open) {
@@ -647,6 +651,8 @@ public class DiceTableBlockEntity extends BlockEntity {
             send(host, false);
             send(player, false);
             showMatch();
+            tellRules(host); // they may have changed since these two sat down
+            tellRules(player);
             List<TurnStep> steps = duel.match().begin();
             await(steps);
             setChanged();

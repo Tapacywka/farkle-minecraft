@@ -92,18 +92,17 @@ final class SettingsPage {
         if (allowed()) rows().get(row).choose.accept(i);
     }
 
-    /** The settings are written down and hold from now on. */
-    private Action close() {
+    /** The settings are written down and hold from now on. Called when the page closes, in whatever way. */
+    void keep() {
         FarkleConfig.save();
         if (Minecraft.getInstance().hasSingleplayerServer()) FarkleClient.rules = config.rules();
-        return Action.CLOSE;
     }
 
     Action key(int key) {
         List<Row> rows = rows();
         Row row = rows.get(focus);
         switch (key) {
-            case GLFW_KEY_ESCAPE, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER, GLFW_KEY_O -> { return close(); }
+            case GLFW_KEY_ESCAPE, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER, GLFW_KEY_O -> { return Action.CLOSE; }
             case GLFW_KEY_TAB -> turn(!rules);
             case GLFW_KEY_UP, GLFW_KEY_W -> focus = Math.floorMod(focus - 1, rows.size());
             case GLFW_KEY_DOWN, GLFW_KEY_S -> focus = (focus + 1) % rows.size();
@@ -113,61 +112,56 @@ final class SettingsPage {
         return Action.NONE;
     }
 
-    private static boolean inside(double x, double y, int l, int t, int w) {
-        return x >= l && x < l + w && y >= t && y < t + 20;
-    }
-
     Action click(double mouseX, double mouseY) {
         double x = mouseX - left, y = mouseY - top;
-        for (int i = 0; i < 2; i++) if (inside(x, y, 2 + i * WIDTH / 2, 32, WIDTH / 2 - 4)) turn(i == 1);
+        for (int i = 0; i < 2; i++) if (Hud.inside(x, y, 2 + i * WIDTH / 2, 32, WIDTH / 2 - 4)) turn(i == 1);
         List<Row> rows = rows();
         for (int row = 0; row < rows.size(); row++) {
             int size = rows.get(row).size, step = (WIDTH - LABELS) / size;
-            for (int i = 0; i < size; i++) if (inside(x, y, LABELS + i * step, TOP + row * STEP, step - 2)) choose(row, i);
+            for (int i = 0; i < size; i++) if (Hud.inside(x, y, LABELS + i * step, TOP + row * STEP, step - 2)) choose(row, i);
         }
-        if (inside(x, y, 20, BUTTONS, 100) && allowed()) config.reset(rules);
-        return inside(x, y, 138, BUTTONS, 120) ? close() : Action.NONE;
+        if (Hud.inside(x, y, 2, BUTTONS, 120) && allowed()) config.reset(rules);
+        return Hud.inside(x, y, 126, BUTTONS, WIDTH - 128) ? Action.CLOSE : Action.NONE;
     }
 
     void render(GuiGraphics g, Font font, int width, int height, int mx, int my) {
         left = (width - WIDTH) / 2;
-        top = Hud.middle(height, HEIGHT);
+        top = (height - HEIGHT) / 2;
         int x = mx - left, y = my - top;
         g.fill(0, 0, width, height, 0x81080604);
         g.pose().pushPose();
         g.pose().translate(left, top, 0);
-        Hud.menu(g, font, text("title"), WIDTH, HEIGHT, BUTTONS - 4);
-        Hud.bar(g, 0, 30, WIDTH, 24);
+        Hud.board(g, font, text("title"), WIDTH, HEIGHT);
         for (int i = 0; i < 2; i++) {
             int l = 2 + i * WIDTH / 2, w = WIDTH / 2 - 4;
-            Hud.tab(g, font, text(i == 0 ? "own" : "world"), l + w / 2, 38, rules == (i == 1), inside(x, y, l, 32, w));
+            Hud.button(g, font, text(i == 0 ? "own" : "world"), l, 32, w, rules == (i == 1) ? Hud.CHOSEN : 0,
+                    Hud.inside(x, y, l, 32, w));
         }
         List<Row> rows = rows();
         boolean allowed = allowed();
         for (int row = 0; row < rows.size(); row++) {
             Row r = rows.get(row);
             int t = TOP + row * STEP, step = (WIDTH - LABELS) / r.size;
-            if (inside(x, y, 0, t, WIDTH)) focus = row;
-            g.fill(6, t + 20, WIDTH - 6, t + 21, 0x305C4932);
-            if (focus == row) Hud.diamond(g, 3, t + 7);
+            if (Hud.inside(x, y, 0, t, WIDTH)) focus = row;
+            if (focus == row) g.fill(0, t + 2, 2, t + 18, 0xFFEAC675);
             Component name = text(r.key);
             g.pose().pushPose();
-            float size = Math.min(1, (LABELS - 18f) / font.width(name));
-            g.pose().translate(14, t + 10 - 4 * size, 0);
+            float size = Math.min(1, (LABELS - 12f) / font.width(name));
+            g.pose().translate(6, t + 10 - 4 * size, 0);
             g.pose().scale(size, size, 1);
-            g.drawString(font, name, 0, 0, focus == row ? Hud.BLOOD : Hud.INK, false);
+            g.drawString(font, name, 0, 0, focus == row ? Hud.GOLD : Hud.TEXT);
             g.pose().popPose();
             for (int i = 0; i < r.size; i++) {
                 int l = LABELS + i * step;
-                Hud.option(g, font, r.label.apply(i), l, t, step - 2, r.chosen.getAsInt() == i,
-                        allowed && inside(x, y, l, t, step - 2));
+                Hud.button(g, font, r.label.apply(i), l, t, step - 2, r.chosen.getAsInt() == i ? Hud.CHOSEN : 0,
+                        allowed && Hud.inside(x, y, l, t, step - 2));
             }
         }
         Component note = allowed ? text(rows.get(focus).key + ".more") : text("remote");
-        Hud.ink(g, font, note, WIDTH / 2, BUTTONS - 21, allowed ? Hud.FADED : Hud.BLOOD);
-        Hud.action(g, font, text("reset"), 20, BUTTONS, 100, false, allowed && inside(x, y, 20, BUTTONS, 100));
-        Hud.action(g, font, text("done"), 138, BUTTONS, 120, true, inside(x, y, 138, BUTTONS, 120));
-        Hud.controls(g, font, text("controls"), WIDTH / 2, BUTTONS + 24);
+        g.drawCenteredString(font, note, WIDTH / 2, BUTTONS - 12, allowed ? Hud.NOTE : Hud.WARN);
+        Hud.button(g, font, text("reset"), 2, BUTTONS, 120, 0, allowed && Hud.inside(x, y, 2, BUTTONS, 120));
+        Hud.button(g, font, text("done"), 126, BUTTONS, WIDTH - 128, Hud.GO, Hud.inside(x, y, 126, BUTTONS, WIDTH - 128));
+        g.drawCenteredString(font, text("controls"), WIDTH / 2, BUTTONS + 26, 0xFFC1B49D);
         g.pose().popPose();
     }
 }

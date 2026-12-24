@@ -120,7 +120,8 @@ final class PouchSelection {
             turnedAt = now;
             tell(Handle.Act.TURN, -1);
         }
-        return spread.done(now);
+        // The dice stay where they are until the one across the table is there to see them thrown.
+        return spread.done(now) && (pouch().end() != Pouch.End.THROW || session.stranger.settled(now));
     }
 
     void hud(GuiGraphics g, Font font, Canvas canvas, int x, int y, boolean shift, long now) {
@@ -143,13 +144,9 @@ final class PouchSelection {
         }
         Hud.line(g, font, Component.translatable(now < fullUntil ? "farkle.pouch.full" : "farkle.pouch.choose"), w,
                 h - 33);
-        var count = Component.translatable("farkle.pouch.count", spread.taken(now));
-        Hud.shade(g, 8, h - 17, font.width(count), 8);
-        g.drawString(font, count, 8, h - 17, Hud.GOLD);
-        String keys = Component.translatable("farkle.pouch.start").getString();
-        int wide = Hud.keysWidth(font, keys);
-        Hud.shade(g, w - wide - 8, h - 17, wide, 8);
-        Hud.keys(g, font, keys, w - wide - 8, h - 17, Hud.TEXT, true);
+        g.drawString(font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, Hud.GOLD);
+        var label = Component.translatable("farkle.pouch.start");
+        g.drawString(font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
     }
 
     void render(long now, Matrix4f clip, PoseStack pose, MultiBufferSource buffers, int light) {

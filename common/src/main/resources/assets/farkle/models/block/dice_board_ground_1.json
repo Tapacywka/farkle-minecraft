@@ -1,17 +1,15 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "farkle:block/board",
-    "board": "farkle:block/board"
+    "particle": "farkle:block/tavern_oak",
+    "field": "farkle:block/tavern_oak",
+    "frame": "farkle:block/tavern_frame"
   },
   "elements": [
-    {"from":[0,1,3],"to":[13,2,16],"faces":{"up":{"texture":"#board","uv":[3.25,0,6.5,3.25]}}},
-    {"from":[0,0,1],"to":[15,2,16],"faces":{"down":{"texture":"#board","uv":[11.75,3.75,15.5,7.5]}}},
-    {"from":[0,0,1],"to":[15,2,16],"faces":{"north":{"texture":"#board","uv":[0,8.25,3.75,8.75]}}},
-    {"from":[0,0,1],"to":[15,2,16],"faces":{"east":{"texture":"#board","uv":[3.75,8.25,7.5,8.75]}}},
-    {"from":[0,2,1],"to":[13,3,3],"faces":{"north":{"texture":"#board","uv":[0.5,8,3.75,8.25]},"up":{"texture":"#board","uv":[3.75,9,7,9.5]}}},
-    {"from":[13,2,1],"to":[15,3,16],"faces":{"east":{"texture":"#board","uv":[3.75,8,7.5,8.25]},"up":{"texture":"#board","uv":[0,9,3.75,9.5],"rotation":90},"north":{"texture":"#board","uv":[0,8,0.5,8.25]}}},
-    {"from":[0,2,1],"to":[13,3,3],"faces":{"south":{"texture":"#board","uv":[3.25,9.75,6.5,10]}}},
-    {"from":[13,2,3],"to":[15,3,16],"faces":{"west":{"texture":"#board","uv":[0,9.75,3.25,10]}}}
+    {"from":[0,0,2.5],"to":[13.5,0.5,16],"faces":{"north":{"texture":"#frame","uv":[1.25,1.75,8,2]},"east":{"texture":"#frame","uv":[8,1.75,14.75,2]},"down":{"texture":"#frame","uv":[0,8,6.75,14.75]}}},
+    {"from":[0,0.5,2],"to":[14,2,16],"faces":{"north":{"texture":"#frame","uv":[1,0.75,8,1.5]},"east":{"texture":"#frame","uv":[8,0.75,15,1.5]},"up":{"texture":"#field","uv":[8,0.16000000000000014,15.84,8]},"down":{"texture":"#frame","uv":[0,8,7,15]}}},
+    {"from":[12.5,2,2],"to":[14,3,3.5],"faces":{"north":{"texture":"#frame","uv":[1,2,1.75,2.5]},"east":{"texture":"#frame","uv":[14.25,2,15,2.5]},"up":{"texture":"#field","uv":[15,0,16,1]}}},
+    {"from":[0,2,2],"to":[12.5,3,3.5],"faces":{"north":{"texture":"#frame","uv":[1.75,0,8,0.5]},"south":{"texture":"#frame","uv":[8,0,14.25,0.5]},"up":{"texture":"#field","uv":[8,0,15,1]}}},
+    {"from":[12.5,2,3.5],"to":[14,3,16],"faces":{"west":{"texture":"#frame","uv":[1.75,0,8,0.5]},"east":{"texture":"#frame","uv":[8,0,14.25,0.5]},"up":{"texture":"#field","uv":[15,1,16,8]}}}
   ]
 }

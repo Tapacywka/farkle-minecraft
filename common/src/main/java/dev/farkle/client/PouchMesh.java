@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 
@@ -17,7 +18,7 @@ final class PouchMesh {
             {.136f, .262f}};
     private static final float[][] EMPTY = {{.07f, 0}, {.112f, .03f}, {.122f, .1f}, {.12f, .17f}, {.108f, .222f}, {.126f, .275f}};
     private static final float[] ROWS = {24, 20, 14, 8, 4, 0};
-    private static final float INSIDE = 32;
+    private static final float INSIDE = 32, SIZE = 64;
     static final int NECK = 4, HEM = 5;
     private static final float THICK = .008f;
 
@@ -65,45 +66,43 @@ final class PouchMesh {
         }
         Vector3f up = new Vector3f(0, 1, 0), down = new Vector3f(0, -1, 0);
         for (int i = 0; i < SIDES; i++) {
-            float[] outside = TableMeshes.outside(i), inside = TableMeshes.inside(i);
+            float[] outside = pixels(TableMeshes.outside(i)), inside = pixels(TableMeshes.inside(i));
             for (int k = 0; k < HEM; k++) {
-                int j = (i + 1) % SIDES;
+                int j = (i + 1) % SIDES, shade = Math.round(255 * (.42f + .11f * k));
                 Vector3f away = new Vector3f(out[k][i]).add(out[k][j]).add(out[k + 1][i]).add(out[k + 1][j]).mul(1, 0, 1);
-                TableMeshes.side(mesh, out[k], out[k + 1], i, outside, ROWS[k] / TableMeshes.SHEET,
-                        ROWS[k + 1] / TableMeshes.SHEET, away);
-                TableMeshes.side(mesh, in[k], in[k + 1], i, inside, (INSIDE + ROWS[k]) / TableMeshes.SHEET,
-                        (INSIDE + ROWS[k + 1]) / TableMeshes.SHEET,
-                        away.negate());
+                TableMeshes.side(mesh, out[k], out[k + 1], i, outside, ROWS[k] / SIZE, ROWS[k + 1] / SIZE, -1, away);
+                TableMeshes.side(mesh, in[k], in[k + 1], i, inside, (INSIDE + ROWS[k]) / SIZE, (INSIDE + ROWS[k + 1]) / SIZE,
+                        FastColor.ARGB32.color(255, shade, shade, shade), away.negate());
             }
-            TableMeshes.side(mesh, out[HEM], in[HEM], i, outside, 25 / TableMeshes.SHEET, 24 / TableMeshes.SHEET, up);
+            TableMeshes.side(mesh, out[HEM], in[HEM], i, outside, 1 / SIZE, 0, -1, up);
+            TableMeshes.wedge(mesh, out[0], new Vector3f(), i, outside, 24 / SIZE, 27 / SIZE, -1, down);
+            TableMeshes.wedge(mesh, in[0], new Vector3f(0, THICK, 0), i, inside, 56 / SIZE, 59 / SIZE, 0xff6a6a6a, up);
         }
-        float wide = 2 * ring(0, loose, empty)[0];
-        TableMeshes.plate(mesh, out[0], wide, 0, 56, 8, down);
-        TableMeshes.plate(mesh, in[0], wide, 8, 56, 8, up);
         cord(mesh, ring(NECK, loose, empty), 1 - loose);
         return mesh;
+    }
+
+    private static float[] pixels(float[] around) {
+        return new float[]{around[0] * TableMeshes.AROUND / SIZE, around[1] * TableMeshes.AROUND / SIZE};
     }
 
     // Around the neck, with its knot and two ends. When it is drawn tight they stand further off.
     private static void cord(Mesh mesh, float[] neck, float tight) {
         float r = neck[0] + .007f, y = neck[1];
-        for (int i = 0; i < SIDES; i++) strand(mesh, TableMeshes.rim(i, r, y), TableMeshes.rim(i + 1, r, y), .0085f, 0);
+        for (int i = 0; i < SIDES; i++) strand(mesh, TableMeshes.rim(i, r, y), TableMeshes.rim(i + 1, r, y), .0085f);
         Vector3f knot = new Vector3f(0, y, r + .006f);
-        strand(mesh, new Vector3f(knot).add(-.014f, 0, 0), new Vector3f(knot).add(.014f, 0, 0), .014f, 0);
+        strand(mesh, new Vector3f(knot).add(-.014f, 0, 0), new Vector3f(knot).add(.014f, 0, 0), .014f);
         for (int side : new int[]{-1, 1}) {
             Vector3f bend = new Vector3f(knot).add(side * .024f, -.03f, .04f + .02f * tight);
             Vector3f end = new Vector3f(knot).add(side * .036f, side < 0 ? -.085f : -.11f, .062f + .035f * tight);
-            strand(mesh, knot, bend, .0065f, 0);
-            strand(mesh, bend, end, .0065f, 0);
-            strand(mesh, end, new Vector3f(end).add(side * .002f, -.014f, .002f), .0105f, 3);
+            strand(mesh, knot, bend, .0065f);
+            strand(mesh, bend, end, .0065f);
+            strand(mesh, end, new Vector3f(end).add(side * .002f, -.014f, .002f), .0105f);
         }
     }
 
-    /**
-     * @param half half of its thickness
-     * @param row  where its texture begins: that of the cord or of a bead
-     */
-    private static void strand(Mesh mesh, Vector3f a, Vector3f b, float half, int row) {
+    /** @param half half of its thickness */
+    private static void strand(Mesh mesh, Vector3f a, Vector3f b, float half) {
         Vector3f way = new Vector3f(b).sub(a).normalize();
         Vector3f x = Math.abs(way.y) > .9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
         x.fma(-x.dot(way), way).normalize();
@@ -115,15 +114,14 @@ final class PouchMesh {
             near[i] = new Vector3f(from).add(off);
             far[i] = new Vector3f(to).add(off);
         }
-        float left = 56 / TableMeshes.SHEET, right = 62 / TableMeshes.SHEET, top = row / TableMeshes.SHEET,
-                bottom = (row + 3) / TableMeshes.SHEET;
+        float left = 57 / SIZE, right = 63 / SIZE, top = 1 / SIZE, bottom = 4 / SIZE;
         for (int i = 0; i < 4; i++) {
             int j = (i + 1) & 3;
             Vector3f away = new Vector3f(near[i]).add(near[j]).sub(from).sub(from);
-            mesh.upright(new Vector3f[]{near[i], far[i], far[j], near[j]}, left, top, right, bottom,
+            mesh.upright(new Vector3f[]{near[i], far[i], far[j], near[j]}, left, top, right, bottom, -1,
                     away); // twisted along it
         }
-        mesh.upright(near, left, top, right, bottom, new Vector3f(way).negate());
-        mesh.upright(far, left, top, right, bottom, way);
+        mesh.upright(near, left, top, right, bottom, -1, new Vector3f(way).negate());
+        mesh.upright(far, left, top, right, bottom, -1, way);
     }
 }

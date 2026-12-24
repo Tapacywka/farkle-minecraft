@@ -74,10 +74,10 @@ public final class TableNet {
 
     /** How a loader is told about the messages. Whatever arrives on the server is handled on its thread. */
     public interface Channel {
-        < T extends CustomPacketPayload > void toServer(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec,
+        <T extends CustomPacketPayload> void toServer(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec,
                                                       BiConsumer<ServerPlayer, T> receiver);
 
-        < T extends CustomPacketPayload > void toClient(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec);
+        <T extends CustomPacketPayload> void toClient(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec);
     }
 
     public static void register(Channel channel) {

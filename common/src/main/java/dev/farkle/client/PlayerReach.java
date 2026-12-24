@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -34,7 +35,7 @@ public final class PlayerReach {
     private static final float STOOL = 1.25f;
     /** Sitting down and getting up take this long. */
     private static final int MOVE_MS = 760;
-    private static Stance current;
+    private static @Nullable Stance current;
     private static final Map<LivingEntity, Chair> CHAIRS = new WeakHashMap<>();
 
     /** A seat that has been taken or left. */
@@ -73,7 +74,7 @@ public final class PlayerReach {
     }
 
     // The place of the stool, or null when there is something else to sit on.
-    private static Vec3 stool(Level level, Vec3 middle, Vector3f back) {
+    private static @Nullable Vec3 stool(Level level, Vec3 middle, Vector3f back) {
         Vec3 at = middle.add(back.x * STOOL, -1, back.z * STOOL);
         BlockPos place = BlockPos.containing(at.add(0, .5, 0));
         return level.getBlockState(place).getCollisionShape(level, place).isEmpty() ? at : null;
@@ -223,7 +224,7 @@ public final class PlayerReach {
     }
 
     /** Called once for everybody about to be drawn with the model of a player. */
-    public static Stance prepare(LivingEntity player, float partialTick) {
+    public static @Nullable Stance prepare(LivingEntity player) {
         current = null;
         // One who falls, sleeps or has gone far away is shown where they are.
         boolean up = player.isAlive() && !player.isSleeping() && !player.isSpectator();
@@ -253,7 +254,7 @@ public final class PlayerReach {
         return current = chair.seat.rising(amount, chair.far);
     }
 
-    public static Stance of(Object player) {
+    public static @Nullable Stance of(Object player) {
         return current != null && current.player() == player ? current : null;
     }
 

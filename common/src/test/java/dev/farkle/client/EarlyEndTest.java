@@ -55,7 +55,7 @@ class EarlyEndTest {
         assertTrue(session.deserted(id -> false));
     }
 
-    /** The bot needs nobody to throw its dice, and the match may stop right then. */
+    /** The stranger is always there to throw, and the match may stop right then. */
     @Test void diceInTheAirLandFirst() throws InterruptedException {
         var session = underWay(Optional.empty());
         session.receive(new TableNet.Steps(BlockPos.ZERO, 4, List.of(new TurnStep(List.of(), 0, 0, false, true),
@@ -64,8 +64,7 @@ class EarlyEndTest {
             Thread.sleep(20);
             session.tick();
         }
-        assertEquals(6, onBoard(session), "thrown from its edge of the board");
-        assertFalse(session.parkedCup(false), "it has no cup");
+        assertEquals(6, onBoard(session), "thrown from the cup");
         session.unwatch();
         session.tick();
         assertFalse(session.over());
@@ -76,7 +75,7 @@ class EarlyEndTest {
         }
         assertTrue(session.over());
         assertEquals(0, onBoard(session));
-        assertEquals(6, session.fading.dice().size(), "nobody takes them away");
+        assertEquals(0, session.fading.size(Util.getMillis()), "their owner has put them away");
     }
 
     @Test void aLostTurnGoesToTheOtherOne() {

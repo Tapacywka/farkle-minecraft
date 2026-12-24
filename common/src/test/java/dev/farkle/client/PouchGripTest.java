@@ -13,7 +13,7 @@ class PouchGripTest {
             if (ms == 0) assertTrue(p.y + PouchGrip.SIZE / 2 < .04f);
             if (p.y < .24f) {
                 assertTrue(Math.abs(p.x) < .01f);
-                assertEquals(0, g.extension());
+                assertEquals(0, g.spin().angle());
             }
             var prev = PouchGrip.sample(1999 + ms, ms - 1, 2.1f, -1.7f);
             assertTrue(prev.fist().distance(g.fist()) < .005f);

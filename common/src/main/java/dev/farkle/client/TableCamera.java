@@ -10,7 +10,7 @@ public final class TableCamera {
     static final int LEAN_MS = 580;
     /** The view from above: how far down it looks, and the eye in table space. */
     static final float PICK_PITCH = 70;
-    static final Vector3f PICK_EYE = new Vector3f(0, 1.535f, .717f);
+    static final Vector3f PICK_EYE = new Vector3f(0, 1.48f, .69f);
     private static final int OPEN_MS = 600;
     /** The table is framed the same whatever the player's own setting. */
     private static final double FOV = 70;

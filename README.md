@@ -73,7 +73,7 @@ My mod puts a real table into Minecraft. The dice lie on the wood, not in an int
   <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa turns her cup over, and the dice tumble out, knock against each other and come to rest" width="85%">
 </p>
 
-- Play against **the bot**, **another player** or **somebody who lives nearby**, to 1,000, 2,000, 4,000 or 10,000 points.
+- Play against **a ghost in a hood**, **another player** or **somebody who lives nearby**, to 1,000, 2,000, 4,000 or 10,000 points.
 - Everything you do at the table can be seen and heard by others: the throw, the picking of dice, the opened pouch. They also see you look through a pouch in your hands.
 - Six special dice hidden in the chests of the world, and a pouch to keep them in.
 - A large table for the tavern and a board you can take with you.
@@ -179,9 +179,15 @@ Choose a person as your opponent and the table will wait. The second player righ
 
 Stools appear beneath the players. Each reaches for their own dice, takes them by hand, shakes their own cup. Passers-by see and hear the very same match: the same dice, the same throws, at the same moment.
 
-### Practice
+### The stranger
 
-If there is nobody to play with, choose **Practice**. The place across from you stays empty: the dice come flying from the far edge of the board and lay themselves out in a row. It is only a bot, but it can count.
+If there is nobody to play with, choose **Stranger** and lay out your pouch. While the dice you leave behind go back into it, smoke gathers across the table, and something takes shape in it, slowly, together with the cup in front of it.
+
+It needs no stool. Its shroud ends in rags that never touch the floor, and cold mist creeps underneath. There is no face in the hood, only the dark and two lights that wander over your dice. The room shows through it, and the dice show through its hands.
+
+It brings a cup and dice of its own, made like yours but cold and blue. Where a one should be, a skull looks up at you. It counts as a one all the same. When the match is over and you get up, it leaves the way it came. If the table stands against a wall, it leans out of the wall.
+
+This is the bot, and it can count.
 
 | Skill | How it plays |
 |---|---|
@@ -189,7 +195,7 @@ If there is nobody to play with, choose **Practice**. The place across from you 
 | Regular | Remembers how many dice are left |
 | Expert | Weighs combinations and their odds |
 
-It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the bot's dice are ordinary and honest.
+It has a temper, too. **Cautious** guards what it has earned, **balanced** measures risk against reward, **bold** takes its chances for a bigger score. Neither skill nor temper changes the odds: the stranger's dice may be ghostly, but they are honest.
 
 ### The locals
 
@@ -212,7 +218,7 @@ Each of them plays in their own way, today and a year from now. The menu tells y
 
 The server runs the match, and the match is kept with the table. If you left the game in the middle of a turn, come back and right-click the table: everything lies as you left it. If your opponent is the one who left, their dice wait in the cup.
 
-Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The bot is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
+Between two people nobody waits forever. Each decision has **20 seconds**; when they run out, the turn passes and its points are lost. Whoever leaves the table has **one minute** to come back before the match is lost, as long as the other one is still sitting there. The stranger is in no hurry. Break the table or pick up the board, and the unfinished match is gone, with no winner.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -402,19 +408,17 @@ The table and the board are two independent objects, each built from four quarte
 |---|---|
 | `dice_table_0…3` | Table, 32×32, tabletop at Y = 14 |
 | `dice_board_0…3` | Board raised to the height of the table |
-| `dice_board_ground_0…3` | The same board on its own, bottom at Y = 0: 30×30, playing field 26×26 at Y = 2, top of the edges at Y = 3 |
+| `dice_board_ground_0…3` | The same board on its own, bottom at Y = 0: 28×28, playing field 25×25 at Y = 2, top of the edges at Y = 3 |
 
 In the world, `blockstates/dice_table.json` combines two models for each quarter, `blockstates/dice_board.json` takes the board alone. The height of the playing field comes from `surface()` in the block class. If you shrink the board, scale the game coordinates in `Board`, the dice and the cup as well.
 
-Every object has one texture, 16 pixels to the block: `block/table`, `block/board`, `entity/stool`, `entity/cup`, `entity/pouch` and a strip of six faces for each kind of die. `tools/layout.mjs` lists where every face lies. Until the textures are painted, each face has a flat colour of its own.
-
-The models, the templates of the textures and the pictures of the menus come from small scripts in `tools`, run from the project root with Node.js 22 or newer. A normal build does not need them.
+The table, the board, the dice, the pouch and the stranger come from small painters in `tools`, run from the project root with Node.js 22 or newer. A normal build does not need them.
 
 | Command | What it makes |
 |---|---|
-| `node tools/models.mjs` | Models of the table and the board |
-| `node tools/templates.mjs` | A flat colour for every face; it overwrites what has been painted |
-| `node tools/gui.mjs` | Parchment, frames, ribbons and keys of the menus |
+| `node tools/table.mjs` | Models and textures of the table and the board |
+| `node tools/dice.mjs` | Dice, cups and the pouch |
+| `node tools/ghost.mjs` | The stranger |
 
 </details>
 
@@ -533,7 +537,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
   <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают" width="85%">
 </p>
 
-- Партия **с ботом**, **с другим игроком** или **с тем, кто живёт поблизости**, до 1000, 2000, 4000 или 10 000 очков.
+- Партия **с призраком в капюшоне**, **с другим игроком** или **с тем, кто живёт поблизости**, до 1000, 2000, 4000 или 10 000 очков.
 - Всё, что вы делаете за столом, видно и слышно остальным: бросок, выбор костей, раскрытый мешочек. Видно и то, как вы перебираете кости в мешочке, который держите в руках.
 - Шесть особых костей, которые прячутся в сундуках мира, и мешочек, чтобы их хранить.
 - Большой стол для таверны и доска, которую можно взять с собой.
@@ -639,9 +643,15 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 Под игроками появляются табуреты. Каждый тянется к своим костям, берёт их рукой, трясёт свой стаканчик. Прохожие видят и слышат ту же партию: те же кости, те же броски, в то же время.
 
-### Тренировка
+### Незнакомец
 
-Если играть не с кем, выберите «Тренировку». Место напротив останется пустым: кости сами вылетают с того края доски и сами складываются в ряд. Это всего лишь бот, но считать он умеет.
+Если играть не с кем, выберите «Незнакомца» и выложите мешочек. Пока лишние кости возвращаются в него, по ту сторону стола сгущается дым, и в дыму кто-то медленно проступает вместе со стаканом перед собой.
+
+Табурет ему не нужен. Саван внизу расходится лохмотьями и до пола не достаёт, а под ним стелется холодный туман. Лица под капюшоном нет: там темнота и два огонька, которые блуждают по вашим костям. Сквозь него видно комнату, сквозь ладони — кубики.
+
+Стакан и кости у него свои: такие же, как у вас, только холодные и синие. А там, где должна быть единица, на вас смотрит череп. Считается он всё равно за единицу. Кончится партия, вы встанете, и он уйдёт так же, как пришёл. Если стол стоит вплотную к стене, он высунется прямо из неё.
+
+Это бот, и считать он умеет.
 
 | Мастерство | Как играет |
 |---|---|
@@ -649,7 +659,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 | Бывалый | Помнит, сколько костей осталось |
 | Мастер | Сравнивает комбинации и шансы на успех |
 
-Характер у него тоже есть: **осторожный** бережёт набранное, **уравновешенный** соизмеряет риск и выигрыш, **азартный** идёт до последнего. Ни мастерство, ни характер не меняют вероятности: кости у бота обычные и честные.
+Характер у него тоже есть: **осторожный** бережёт набранное, **уравновешенный** соизмеряет риск и выигрыш, **азартный** идёт до последнего. Ни мастерство, ни характер не меняют вероятности: кости у незнакомца хоть и призрачные, но честные.
 
 ### Местные
 
@@ -672,7 +682,7 @@ The finished sounds are in `common/src/main/resources/assets/farkle/sounds/table
 
 Партию ведёт сервер, и она хранится вместе со столом. Вышли из игры посреди хода — вернитесь к столу и нажмите ПКМ: всё лежит так, как вы оставили. Если ушёл соперник, его кости подождут в стаканчике.
 
-Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Бот никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
+Когда играют двое, никто не ждёт вечно. На каждое решение есть **20 секунд**: не успели — ход переходит, а его очки сгорают. Тому, кто ушёл из-за стола, даётся **минута**, чтобы вернуться, иначе он проигрывает; она идёт, пока соперник сидит и ждёт. Незнакомец никуда не спешит. Если стол сломать или доску поднять, незаконченная партия пропадёт, и победителя в ней не будет.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -862,19 +872,17 @@ cd farkle-minecraft
 |---|---|
 | `dice_table_0…3` | Стол 32×32, верх столешницы на Y = 14 |
 | `dice_board_0…3` | Доска, поднятая на высоту стола |
-| `dice_board_ground_0…3` | Та же доска отдельно, низ на Y = 0: 30×30, игровое поле 26×26 на Y = 2, верх бортиков на Y = 3 |
+| `dice_board_ground_0…3` | Та же доска отдельно, низ на Y = 0: 28×28, игровое поле 25×25 на Y = 2, верх бортиков на Y = 3 |
 
 В мире `blockstates/dice_table.json` совмещает по две модели на каждую четверть, а `blockstates/dice_board.json` берёт одну доску. Высоту игрового поля задаёт `surface()` в классе блока. При уменьшении доски нужно также масштабировать координаты игры в `Board`, кости и стаканчик.
 
-У каждого предмета одна текстура, по 16 пикселей на блок: `block/table`, `block/board`, `entity/stool`, `entity/cup`, `entity/pouch` и полоска из шести граней для каждой кости. Где лежит какая грань, перечислено в `tools/layout.mjs`. Пока текстуры не нарисованы, у каждой грани свой ровный цвет.
-
-Модели, шаблоны текстур и картинки для меню делают небольшие программы из папки `tools`. Их запускают из корня проекта, нужен Node.js 22 или новее. Для обычной сборки они не нужны.
+Стол, доску, кости, мешочек и незнакомца рисуют небольшие программы из папки `tools`. Их запускают из корня проекта, нужен Node.js 22 или новее. Для обычной сборки они не нужны.
 
 | Команда | Что создаёт |
 |---|---|
-| `node tools/models.mjs` | Модели стола и доски |
-| `node tools/templates.mjs` | Ровный цвет для каждой грани; нарисованное будет перезаписано |
-| `node tools/gui.mjs` | Пергамент, рамы, ленты и клавиши для меню |
+| `node tools/table.mjs` | Модели и текстуры стола и доски |
+| `node tools/dice.mjs` | Кости, стаканчики и мешочек |
+| `node tools/ghost.mjs` | Незнакомца |
 
 </details>
 

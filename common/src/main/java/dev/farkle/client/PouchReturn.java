@@ -103,8 +103,8 @@ final class PouchReturn {
         return up + 60;
     }
 
-    /** From here on every die is back in the pouch. */
-    int swept() {
+    /** Nothing is left to look at on the board. */
+    int look() {
         return in + 40;
     }
 

@@ -19,22 +19,22 @@ import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * Edits a draft, leaving the previous match untouched until Start. The opponent is a person, somebody who stands near
- * the table, if there is anyone, or the bot with the chosen skill and style.
+ * the table, if there is anyone, or the stranger with the chosen skill and style.
  */
 final class MatchMenu {
-    private enum Opponent { PERSON, NEARBY, TRAINING }
+    private enum Opponent { PERSON, NEARBY, STRANGER }
 
     /** As many names fit beside each other. */
     private static final int NAMES = 3;
 
     enum Action { NONE, START, HELP, SETTINGS, LEAVE, BACK }
 
-    private static final int WIDTH = 348, MIDDLE = WIDTH / 2, HEIGHT = 251, STEP = 38, BUTTONS = 212;
+    private static final int WIDTH = 340, MIDDLE = WIDTH / 2, HEIGHT = 251, STEP = 38, BUTTONS = 212;
     private static final String[] ROWS = {"goal", "opponent", "skill", "style"};
     private static final MatchSettings.Difficulty[] LEVELS = MatchSettings.Difficulty.values();
     private static final MatchSettings.Style[] STYLES = MatchSettings.Style.values();
     private final Supplier<List<Neighbour>> around;
-    private Opponent opponent = Opponent.TRAINING;
+    private Opponent opponent = Opponent.STRANGER;
     private int goal, skill, style, focus;
     /** The one who is asked, even when they are out of sight for a moment, and the first name on show. */
     private UUID asked;
@@ -77,14 +77,14 @@ final class MatchMenu {
     }
 
     private List<Opponent> opponents() {
-        return around.get().isEmpty() ? List.of(Opponent.PERSON, Opponent.TRAINING) : List.of(Opponent.values());
+        return around.get().isEmpty() ? List.of(Opponent.PERSON, Opponent.STRANGER) : List.of(Opponent.values());
     }
 
     private int rows() {
         return switch (opponent) {
             case PERSON -> 2;
             case NEARBY -> 3;
-            case TRAINING -> 4;
+            case STRANGER -> 4;
         };
     }
 
@@ -113,7 +113,7 @@ final class MatchMenu {
     // Whoever was chosen may have gone away since.
     private void follow() {
         List<Neighbour> all = around.get();
-        if (opponent == Opponent.NEARBY && all.isEmpty()) opponent = Opponent.TRAINING;
+        if (opponent == Opponent.NEARBY && all.isEmpty()) opponent = Opponent.STRANGER;
         if (opponent != Opponent.NEARBY) return;
         int at = place(all);
         if (asked == null) asked = all.get(at).id();
@@ -157,12 +157,8 @@ final class MatchMenu {
         if (row == 0) return Component.literal(MatchSettings.TARGETS.get(i).toString());
         if (row == 1) return named(opponents().get(i));
         if (row == 3) return named(STYLES[i]);
-        return opponent == Opponent.TRAINING ? named(LEVELS[i])
+        return opponent == Opponent.STRANGER ? named(LEVELS[i])
                 : Component.literal(Hud.shortName(font, around.get().get(i).name(), width - 6));
-    }
-
-    private static boolean inside(double x, double y, int l, int t, int w) {
-        return x >= l && x < l + w && y >= t && y < t + 20;
     }
 
     Action click(double mouseX, double mouseY) {
@@ -171,44 +167,45 @@ final class MatchMenu {
         for (int row = 0; row < rows(); row++) {
             int step = WIDTH / shown(row);
             for (int i = 0; i < shown(row); i++) {
-                if (inside(x, y, i * step + 2, 45 + row * STEP, step - 4)) {
+                if (Hud.inside(x, y, i * step + 2, 45 + row * STEP, step - 4)) {
                     focus = row;
                     choose(row, first(row) + i);
                     return Action.NONE;
                 }
             }
         }
-        if (inside(x, y, 4, BUTTONS, 64)) return Action.HELP;
-        if (inside(x, y, 70, BUTTONS, 78)) return Action.SETTINGS;
-        if (inside(x, y, 150, BUTTONS, 126)) return Action.START;
-        if (inside(x, y, 278, BUTTONS, 66)) return Action.LEAVE;
+        if (Hud.inside(x, y, 2, BUTTONS, 62)) return Action.HELP;
+        if (Hud.inside(x, y, 68, BUTTONS, 78)) return Action.SETTINGS;
+        if (Hud.inside(x, y, 150, BUTTONS, 118)) return Action.START;
+        if (Hud.inside(x, y, 272, BUTTONS, 66)) return Action.LEAVE;
         return Action.NONE;
     }
 
-    // The sheet both the menu and the notices are written on. Leaves its pose for the caller to pop.
-    private void frame(GuiGraphics g, Font font, int width, int height, int tall, int bar) {
+    // The board both the menu and the notices are drawn on. Leaves its pose for the caller to pop.
+    private void frame(GuiGraphics g, Font font, int width, int height, int tall) {
         left = (width - WIDTH) / 2;
-        top = Hud.middle(height, tall);
+        top = (height - tall) / 2;
         g.fill(0, 0, width, height, 0x81080604);
         g.pose().pushPose();
         g.pose().translate(left, top, 0);
-        Hud.menu(g, font, text("title"), WIDTH, tall, bar);
+        Hud.board(g, font, text("title"), WIDTH, tall);
     }
 
     void renderNotice(GuiGraphics g, Font font, int width, int height, int mx, int my, TableNet.Rival rival) {
-        frame(g, font, width, height, 110, NOTICE_BUTTONS - 4);
+        frame(g, font, width, height, 112);
         int x = mx - left, y = my - top;
         String key = rival.phase().name().toLowerCase(Locale.ROOT);
         String name = Hud.shortName(font, rival.name(), 170);
-        Hud.ink(g, font, Component.translatable("farkle.rival." + key, name), MIDDLE, 38, Hud.INK);
-        Hud.ink(g, font, Component.translatable("farkle.rival." + key + ".more", rival.target()), MIDDLE, 54, Hud.FADED);
+        g.drawCenteredString(font, Component.translatable("farkle.rival." + key, name), MIDDLE, 38, Hud.TEXT);
+        g.drawCenteredString(font, Component.translatable("farkle.rival." + key + ".more", rival.target()), MIDDLE, 54, Hud.NOTE);
         if (rival.phase() == TableNet.Rival.Phase.INVITED) {
-            Hud.action(g, font, startLabel(), 54, NOTICE_BUTTONS, 140, true, inside(x, y, 54, NOTICE_BUTTONS, 140));
-            Hud.action(g, font, text("leave"), 214, NOTICE_BUTTONS, 80, false, inside(x, y, 214, NOTICE_BUTTONS, 80));
+            Hud.button(g, font, startLabel(), 2, NOTICE_BUTTONS, 236, Hud.GO, Hud.inside(x, y, 2, NOTICE_BUTTONS, 236));
+            Hud.button(g, font, text("leave"), 242, NOTICE_BUTTONS, 96, 0, Hud.inside(x, y, 242, NOTICE_BUTTONS, 96));
         } else {
             boolean waiting = rival.phase() == TableNet.Rival.Phase.WAITING;
-            Hud.action(g, font, waiting ? Component.translatable("farkle.rival.cancel") : text("leave"), 124, NOTICE_BUTTONS, 100,
-                    false, inside(x, y, 124, NOTICE_BUTTONS, 100));
+            Hud.button(g, font, waiting ? Component.translatable("farkle.rival.cancel") : text("leave"), 100, NOTICE_BUTTONS, 140,
+                    0,
+                    Hud.inside(x, y, 100, NOTICE_BUTTONS, 140));
         }
         g.pose().popPose();
     }
@@ -216,10 +213,10 @@ final class MatchMenu {
     Action clickNotice(double mouseX, double mouseY, TableNet.Rival rival) {
         double x = mouseX - left, y = mouseY - top;
         if (rival.phase() == TableNet.Rival.Phase.INVITED) {
-            if (inside(x, y, 54, NOTICE_BUTTONS, 140)) return Action.START;
-            return inside(x, y, 214, NOTICE_BUTTONS, 80) ? Action.LEAVE : Action.NONE;
+            if (Hud.inside(x, y, 2, NOTICE_BUTTONS, 236)) return Action.START;
+            return Hud.inside(x, y, 242, NOTICE_BUTTONS, 96) ? Action.LEAVE : Action.NONE;
         }
-        return inside(x, y, 124, NOTICE_BUTTONS, 100) ? keyNotice(GLFW_KEY_ESCAPE, rival) : Action.NONE;
+        return Hud.inside(x, y, 100, NOTICE_BUTTONS, 140) ? keyNotice(GLFW_KEY_ESCAPE, rival) : Action.NONE;
     }
 
     static Action keyNotice(int key, TableNet.Rival rival) {
@@ -234,7 +231,7 @@ final class MatchMenu {
     }
 
     void render(GuiGraphics g, Font font, int width, int height, int mx, int my) {
-        frame(g, font, width, height, HEIGHT, BUTTONS - 4);
+        frame(g, font, width, height, HEIGHT);
         follow();
         focus = Math.min(focus, rows() - 1);
         int x = mx - left, y = my - top;
@@ -242,32 +239,40 @@ final class MatchMenu {
         for (int row = 0; row < rows(); row++) {
             int step = WIDTH / shown(row), ty = 45 + row * STEP;
             Component title = text(row == 2 && neighbour != null ? "neighbour" : ROWS[row]);
-            Hud.heading(g, font, title, 2, ty - 14, WIDTH - 4, focus == row);
+            g.drawString(font, title, 3, ty - 12, Hud.GOLD);
+            if (focus == row) {
+                int start = 10 + font.width(title);
+                g.fill(start, ty - 9, WIDTH - 3, ty - 8, 0x558D753D);
+                g.fill(start, ty - 9, start + 28, ty - 8, 0xFFEAC675);
+            }
             for (int i = 0; i < shown(row); i++) {
                 int l = step * i + 2, option = first(row) + i;
-                Hud.option(g, font, label(font, row, option, step - 4), l, ty, step - 4, chosen(row) == option,
-                        inside(x, y, l, ty, step - 4));
+                Hud.button(g, font, label(font, row, option, step - 4), l, ty, step - 4, chosen(row) == option ? Hud.CHOSEN : 0,
+                        Hud.inside(x, y, l, ty, step - 4));
             }
         }
         if (person()) {
-            Hud.ink(g, font, text("person_desc"), MIDDLE, 136, Hud.INK);
-            Hud.ink(g, font, text("person_desc2"), MIDDLE, 148, Hud.FADED);
-            Hud.ink(g, font, FarkleClient.rules.decision() == 0 ? text("person_desc4")
-                    : Component.translatable("farkle.setup.person_desc3", FarkleClient.rules.decision()), MIDDLE, 160, Hud.FADED);
+            g.drawCenteredString(font, text("person_desc"), MIDDLE, 136, Hud.TEXT);
+            g.drawCenteredString(font, text("person_desc2"), MIDDLE, 148, Hud.NOTE);
+            g.drawCenteredString(font, FarkleClient.rules.decision() == 0 ? text("person_desc4")
+                    : Component.translatable("farkle.setup.person_desc3", FarkleClient.rules.decision()), MIDDLE, 160,
+                    Hud.NOTE);
         } else if (neighbour != null) {
             // Their own skill and temper, the same whenever one meets them.
-            Hud.ink(g, font, Component.translatable("farkle.setup.character", Hud.shortName(font, neighbour.name(), 120),
-                    named(neighbour.difficulty()), named(neighbour.style())), MIDDLE, 184, Hud.INK);
-            Hud.ink(g, font, text(neighbour.style().name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 196, Hud.FADED);
+            g.drawCenteredString(font,
+                    Component.translatable("farkle.setup.character", Hud.shortName(font, neighbour.name(), 120),
+                    named(neighbour.difficulty()), named(neighbour.style())), MIDDLE, 185, Hud.TEXT);
+            g.drawCenteredString(font, text(neighbour.style().name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 197, Hud.NOTE);
         } else {
-            Hud.ink(g, font, text(LEVELS[skill].name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 184, Hud.INK);
-            Hud.ink(g, font, text(STYLES[style].name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 196, Hud.FADED);
+            g.drawCenteredString(font, text(LEVELS[skill].name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 185,
+                    Hud.TEXT);
+            g.drawCenteredString(font, text(STYLES[style].name().toLowerCase(Locale.ROOT) + "_desc"), MIDDLE, 197, Hud.NOTE);
         }
-        Hud.action(g, font, text("help"), 4, BUTTONS, 64, false, inside(x, y, 4, BUTTONS, 64));
-        Hud.action(g, font, text("settings"), 70, BUTTONS, 78, false, inside(x, y, 70, BUTTONS, 78));
-        Hud.action(g, font, startLabel(), 150, BUTTONS, 126, true, inside(x, y, 150, BUTTONS, 126));
-        Hud.action(g, font, text("leave"), 278, BUTTONS, 66, false, inside(x, y, 278, BUTTONS, 66));
-        Hud.controls(g, font, text("controls"), MIDDLE, BUTTONS + 24);
+        Hud.button(g, font, text("help"), 2, BUTTONS, 62, 0, Hud.inside(x, y, 2, BUTTONS, 62));
+        Hud.button(g, font, text("settings"), 68, BUTTONS, 78, 0, Hud.inside(x, y, 68, BUTTONS, 78));
+        Hud.button(g, font, startLabel(), 150, BUTTONS, 118, Hud.GO, Hud.inside(x, y, 150, BUTTONS, 118));
+        Hud.button(g, font, text("leave"), 272, BUTTONS, 66, 0, Hud.inside(x, y, 272, BUTTONS, 66));
+        g.drawCenteredString(font, text("controls"), MIDDLE, BUTTONS + 26, 0xFFC1B49D);
         g.pose().popPose();
     }
 }

@@ -31,7 +31,7 @@ abstract class SeatedGuestMixin {
             return standing;
         }
         farkle$standing = standing;
-        var stance = PlayerReach.prepare(body, partialTick);
+        var stance = PlayerReach.prepare(body);
         return stance == null ? standing : stance.offset(standing, partialTick);
     }
 

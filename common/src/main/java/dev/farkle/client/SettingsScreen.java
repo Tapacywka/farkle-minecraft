@@ -30,6 +30,11 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
+    public void removed() {
+        page.keep();
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         Canvas canvas = Canvas.of(font, width, height);
         return button == 0 && follow(page.click(canvas.on(mouseX), canvas.on(mouseY)));

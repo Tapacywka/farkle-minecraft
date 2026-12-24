@@ -1,4 +1,4 @@
-// Turns the pixels of a texture into a PNG of the mod.
+// A sheet of pixels that becomes a PNG of the mod, and chance that is always the same.
 import { writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -29,4 +29,33 @@ export function paint(name, w, h, pixel, alpha = true) {
     chunk('IHDR', Buffer.concat([u32(w), u32(h), Buffer.from([8, alpha ? 6 : 2, 0, 0, 0])])),
     chunk('IDAT', deflateSync(data)), chunk('IEND', Buffer.alloc(0))
   ]));
+}
+
+/** An empty sheet to draw on in any order. */
+export function sheet(w, h) {
+  const rows = Array.from({ length: h }, () => Array.from({ length: w }, () => [0, 0, 0, 0]));
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
+  return {
+    get: (x, y) => rows[y][x],
+    put(x, y, [r, g, b], a = 255) {
+      if (inside(x, y)) rows[y][x] = [r, g, b, a];
+    },
+    clear(x, y, w, h) {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inside(i, j)) rows[j][i] = [0, 0, 0, 0];
+    },
+    save: name => paint(name, w, h, (x, y) => rows[y][x])
+  };
+}
+
+/** Whole numbers below n that look random and are the same every time. */
+export function chance(seed) {
+  return n => {
+    seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff;
+    return (seed >> 9) % n;
+  };
+}
+
+/** Every row of a drawing made of letters: f(x, y, letter). Dots are left out. */
+export function stencil(rows, f) {
+  rows.forEach((row, y) => [...row].forEach((letter, x) => letter !== '.' && f(x, y, letter)));
 }

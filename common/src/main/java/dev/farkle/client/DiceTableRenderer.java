@@ -27,11 +27,13 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
     }
 
     @Override
-    public void render(DiceTableBlockEntity table, float partialTick, PoseStack pose, MultiBufferSource buffers, int light,
+    public void render(DiceTableBlockEntity table, float partialTick, PoseStack pose, MultiBufferSource block, int light,
             int overlay) {
         FarkleSession session = FarkleClient.at(table);
         TableSetup setup = FarkleClient.setup(table);
         if (session == null && setup == null || table.getLevel() == null) return;
+
+        MultiBufferSource buffers = ShaderPass.likeCreatures(block);
 
         double surface = setup == null ? session.surface() : setup.middle.y;
         int topLight = LevelRenderer.getLightColor(table.getLevel(), surface < 1 ? table.getBlockPos()
@@ -45,20 +47,27 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
         long now = session.frameTime();
         if (session.configuring) {
             session.renderChoice(toClip, pose, buffers, topLight);
+            session.stranger.renderAlone(now, pose, buffers, topLight); // on their way in or out
             return;
         }
         // The match begins on the board only once the pouches are off it.
-        if (setup != null && setup.busy(now) && session.game.phase == FarkleGame.Phase.START) return;
+        if (setup != null && setup.busy() && session.game.phase == FarkleGame.Phase.START) {
+            session.stranger.renderAlone(now, pose, buffers, topLight);
+            return;
+        }
         dice(session, now, toClip, pose, buffers, topLight);
         session.fading.render(now, pose, buffers, topLight, session.surface());
         Matrix4f cup = session.cup(now);
         if (cup == null && session.parkedCup(false)) parkedCup(session, false, pose, buffers, topLight);
         if (session.parkedCup(true)) parkedCup(session, true, pose, buffers, topLight);
         hands(session, now, cup, pose, buffers, topLight);
+        // The translucent one comes last.
+        session.stranger.render(now, pose, buffers, topLight);
     }
 
     private static void dice(FarkleSession session, long now, Matrix4f toClip, PoseStack pose, MultiBufferSource buffers,
             int light) {
+        Props.Make make = session.make(false);
         for (int i = 0; i < session.dice.length; i++) {
             TableDie die = session.dice[i];
             if (!session.isVisible(i, now)) {
@@ -66,25 +75,26 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
                 continue;
             }
             Vec3 at = session.position(i, now);
-            if (!session.inCup(i, now)) Props.shadow(pose, buffers, at, Board.DIE, light, session.surface());
+            if (!session.inCup(i, now)) Props.shadow(pose, buffers, at, Board.DIE, light, session.surface(), make);
             if (session.game.selected[i]) die.restSpot.project(toClip, pose, die.rest);
             die.spot.project(toClip, pose, at);
-            Props.die(session.visibleKind(i), at, session.rotation(i, now), Board.DIE, pose, buffers, light);
+            Props.die(session.visibleKind(i), make, at, session.rotation(i, now), Board.DIE, pose, buffers, light);
         }
     }
 
     private static void parkedCup(FarkleSession session, boolean opposite, PoseStack pose, MultiBufferSource buffers, int light) {
         TableSide side = session.side(opposite);
         Vec3 at = side.at(CupThrow.REST);
+        Props.Make make = session.make(opposite);
         float size = session.cupSize();
-        Props.shadow(pose, buffers, at, CupThrow.CUP_W * size, light, side.surface());
+        Props.shadow(pose, buffers, at, CupThrow.CUP_W * size, light, side.surface(), make);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(side.turn());
         pose.translate(0, (size - 1) * CupThrow.CUP_H / 2, 0);
         pose.scale(size, size, size);
         PackedDie[] stored = session.parkedLoad(opposite);
-        Props.cup(stored, stored == null ? 0 : stored.length, pose, buffers, light);
+        Props.cup(stored, stored == null ? 0 : stored.length, make, pose, buffers, light);
         pose.popPose();
     }
 
@@ -92,9 +102,10 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
     private static void hands(FarkleSession session, long now, @Nullable Matrix4f cup, PoseStack pose, MultiBufferSource buffers,
             int light) {
         TableSide side = session.side(false);
+        Props.Make make = session.make(false);
         if (cup != null) {
             Vector3f middle = cup.getTranslation(new Vector3f());
-            if (middle.z < .9f) Props.shadow(pose, buffers, side.at(middle), CupThrow.CUP_W, light, side.surface());
+            if (middle.z < .9f) Props.shadow(pose, buffers, side.at(middle), CupThrow.CUP_W, light, side.surface(), make);
         }
         pose.pushPose();
         pose.translate(side.middle().x, side.middle().y, side.middle().z);
@@ -108,9 +119,9 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
                 if (inside == null) break;
                 Vec3 at = new Vec3(inside.getTranslation(new Vector3f()));
                 Quaternionf turn = inside.getNormalizedRotation(new Quaternionf());
-                Props.die(session.loadedKind(i), at, turn, Board.DIE, pose, buffers, light);
+                Props.die(session.loadedKind(i), make, at, turn, Board.DIE, pose, buffers, light);
             }
-            Props.cup(pose, buffers, light);
+            Props.cup(make, pose, buffers, light);
         }
         pose.popPose();
     }

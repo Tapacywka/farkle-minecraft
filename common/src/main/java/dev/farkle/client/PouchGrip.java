@@ -5,7 +5,7 @@ import org.joml.Vector3f;
 
 /** Inspection in camera coordinates. The hand, the die and the mouth follow one clock. */
 record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist,
-                 Quaternionf spin, float extension, float lift) {
+                 Quaternionf spin, float lift) {
     static final int CYCLE = 1130;
     static final float SIZE = .151f;
 
@@ -85,7 +85,7 @@ record PouchGrip(Vector3f bag, Quaternionf tilt, Vector3f die, Quaternionf wrist
         var wrist = new Quaternionf(tilt).rotateZ((float) Math.PI * .5f)
                 .slerp(new Quaternionf().rotateZ(-.19f + .034f * rock).rotateX(.09f), turn);
         var spin = new Quaternionf().slerp(new Quaternionf().rotateX(pitch).rotateY(yaw), turn);
-        return new PouchGrip(bag, tilt, die, wrist, spin, turn, lift);
+        return new PouchGrip(bag, tilt, die, wrist, spin, lift);
     }
 
     Vector3f fist() {

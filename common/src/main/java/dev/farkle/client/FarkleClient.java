@@ -128,7 +128,7 @@ public final class FarkleClient {
     }
 
     /** The one who has offered the player a match at this table. Told only once. */
-    static UUID chosen(BlockPos table) {
+    static @Nullable UUID chosen(BlockPos table) {
         if (around == null || !around.table().equals(table)) return null;
         UUID chosen = around.chosen().orElse(null);
         around = new TableNet.Around(around.table(), around.neighbours(), Optional.empty());
@@ -199,7 +199,7 @@ public final class FarkleClient {
         return table.isRemoved() ? null : SETUPS.get(table);
     }
 
-    private static TableSetup setup(BlockPos table) {
+    private static @Nullable TableSetup setup(BlockPos table) {
         DiceTableBlockEntity entity = entity(table);
         return entity == null ? null : setup(entity);
     }
@@ -212,7 +212,7 @@ public final class FarkleClient {
 
     static boolean laying(BlockPos table) {
         TableSetup setup = setup(table);
-        return setup != null && setup.busy(Util.getMillis());
+        return setup != null && setup.busy();
     }
 
     static boolean setsUp(BlockPos table, UUID player) {
@@ -220,17 +220,23 @@ public final class FarkleClient {
         return setup != null && setup.has(player);
     }
 
-    static PackedDie[] cup(BlockPos table, UUID player, List<DieKind> kit) {
+    static @Nullable PackedDie[] cup(BlockPos table, UUID player, List<DieKind> kit) {
         TableSetup setup = setup(table);
         return setup == null || player == null ? null : setup.cup(player, kit);
     }
 
-    static PouchSpread row(BlockPos table, UUID player) {
+    static @Nullable PouchSpread row(BlockPos table, UUID player) {
         TableSetup setup = setup(table);
         return setup == null ? null : setup.row(player);
     }
 
-    static Component company(BlockPos table) {
+    /** The stranger who comes to the one who puts their pouch away here, handed over to the match that begins, or null. */
+    static @Nullable Stranger coming(BlockPos table) {
+        TableSetup setup = setup(table);
+        return setup == null ? null : setup.handOver();
+    }
+
+    static @Nullable Component company(BlockPos table) {
         TableSetup setup = setup(table);
         var level = Minecraft.getInstance().level;
         var player = setup == null || setup.anyone() == null ? null : level.getPlayerByUUID(setup.anyone());
@@ -275,7 +281,7 @@ public final class FarkleClient {
     }
 
     // A table that was broken or left behind keeps its last match for a while, but nobody sits at it.
-    private static PlayerReach.Seat seat(DiceTableBlockEntity table, FarkleSession at, LivingEntity player) {
+    private static PlayerReach.@Nullable Seat seat(DiceTableBlockEntity table, FarkleSession at, LivingEntity player) {
         return table.isRemoved() || table.getLevel() != player.level() ? null
                 : at.seat(player, table.isAttended(player.getUUID()));
     }
@@ -285,6 +291,7 @@ public final class FarkleClient {
         followSetup(table);
         FarkleSession at = at(table);
         if (at == null) return;
+        at.stranger.tick();
         at.tickAlone();
         if (at.deserted(table::isAttended)) WATCHED.remove(table);
     }
@@ -294,7 +301,7 @@ public final class FarkleClient {
         return active(session) && session.table.equals(table);
     }
 
-    private static FarkleSession session(BlockPos table) {
+    private static @Nullable FarkleSession session(BlockPos table) {
         DiceTableBlockEntity entity = entity(table);
         if (entity == null || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return null;
         WATCHED.remove(entity);
@@ -305,7 +312,7 @@ public final class FarkleClient {
         return session;
     }
 
-    static FarkleSession at(DiceTableBlockEntity table) {
+    static @Nullable FarkleSession at(DiceTableBlockEntity table) {
         if (table.isRemoved()) return null;
         return owner.get() == table ? session : WATCHED.get(table);
     }

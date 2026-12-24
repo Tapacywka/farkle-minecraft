@@ -111,7 +111,16 @@ public class MatchGameTest implements FabricGameTest {
             var player = atTable(helper);
             use(helper, player);
             helper.assertValueEqual(TERMS.get(player.getUUID()).rules(), new FarkleConfig.Rules(40, 300), "rules");
-            TestPlayers.leave(player);
+            // They change while two people already look at the table.
+            var other = atTable(helper);
+            use(helper, other);
+            config.decision = 10;
+            duel(helper, player, 2000, List.of());
+            duel(helper, other, 2000, List.of());
+            for (var each : List.of(player, other)) {
+                helper.assertValueEqual(TERMS.get(each.getUUID()).rules(), new FarkleConfig.Rules(10, 300), "new rules");
+                TestPlayers.leave(each);
+            }
         } finally {
             config.reset(true);
         }

@@ -8,10 +8,9 @@ final class TableMeshes {
     static final float CUT = 1 / 16f;
     static final Mesh DIE = die();
 
-    /** The cup and the pouch have as many sides, and these lie in the same way in their textures. */
+    /** The cup and the pouch have as many sides, and their leather is laid out in the same way: 56 pixels around. */
     static final int SIDES = 8;
-    /** How wide and high those textures are. */
-    static final float SHEET = 64;
+    static final int AROUND = 56;
     // One corner coordinate is inset, keeping the four main sides slightly wider.
     private static final float[] RIM_X = {1, .5f, -.5f, -1, -1, -.5f, .5f, 1};
     static final Mesh CUP = cup();
@@ -47,7 +46,7 @@ final class TableMeshes {
         for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2) {
             Vector3f p = new Vector3f(sx * b, sy * a, sz * a), q = new Vector3f(sx * a, sy * b, sz * a),
                     r = new Vector3f(sx * a, sy * a, sz * b);
-            mesh.upright(new Vector3f[]{p, q, r, r}, .005f, .03f, .005f, .03f, p);
+            mesh.upright(new Vector3f[]{p, q, r, r}, .005f, .03f, .005f, .03f, -1, p);
         }
         return mesh;
     }
@@ -61,7 +60,7 @@ final class TableMeshes {
     /** Where a side begins and ends in the texture, seen from within. Narrow and wide sides take turns. */
     static float[] inside(int side) {
         float from = side / 2 * 14 + side % 2 * 6;
-        return new float[]{from / SHEET, (from + (side % 2 == 0 ? 6 : 8)) / SHEET};
+        return new float[]{from / AROUND, (from + (side % 2 == 0 ? 6 : 8)) / AROUND};
     }
 
     /** The same seen from outside, where the sides follow each other the other way round. */
@@ -71,24 +70,19 @@ final class TableMeshes {
     }
 
     /** One side of a ring: its lower and upper edge, both given in the order of the rim. */
-    static void side(Mesh mesh, Vector3f[] low, Vector3f[] high, int i, float[] u, float vLow, float vHigh, Vector3f outward) {
+    static void side(Mesh mesh, Vector3f[] low, Vector3f[] high, int i, float[] u, float vLow, float vHigh, int color,
+            Vector3f outward) {
         int j = (i + 1) % SIDES;
         mesh.face(new Vector3f[]{low[i], low[j], high[j], high[i]}, new float[]{u[0], u[1], u[1], u[0]},
-                new float[]{vLow, vLow, vHigh, vHigh}, outward);
+                new float[]{vLow, vLow, vHigh, vHigh}, color, outward);
     }
 
-    /** Closes a ring this wide with a flat piece, which is a square of the texture in pixels. */
-    static void plate(Mesh mesh, Vector3f[] ring, float wide, int left, int top, int size, Vector3f outward) {
-        for (int[] quad : new int[][]{{0, 1, 2, 3}, {0, 3, 4, 7}, {4, 5, 6, 7}}) {
-            Vector3f[] corners = new Vector3f[4];
-            float[] u = new float[4], v = new float[4];
-            for (int i = 0; i < 4; i++) {
-                corners[i] = ring[quad[i]];
-                u[i] = (left + (corners[i].x / wide + .5f) * size) / SHEET;
-                v[i] = (top + (corners[i].z / wide + .5f) * size) / SHEET;
-            }
-            mesh.face(corners, u, v, outward);
-        }
+    /** One of the wedges that close a ring. */
+    static void wedge(Mesh mesh, Vector3f[] ring, Vector3f middle, int i, float[] u, float vRing, float vMiddle, int color,
+            Vector3f outward) {
+        float half = (u[0] + u[1]) / 2;
+        mesh.face(new Vector3f[]{ring[i], ring[(i + 1) % SIDES], middle, middle}, new float[]{u[0], u[1], half, half},
+                new float[]{vRing, vRing, vMiddle, vMiddle}, color, outward);
     }
 
     static Vector3f[] ring(float r, float y) {
@@ -105,12 +99,12 @@ final class TableMeshes {
         for (int i = 0; i < SIDES; i++) {
             float[] out = outside(i), in = inside(i);
             Vector3f away = new Vector3f(rim[i]).add(rim[(i + 1) % SIDES]).mul(1, 0, 1);
-            side(mesh, foot, rim, i, out, 16 / SHEET, 0, away);
-            side(mesh, bottom, mouth, i, in, 32 / SHEET, 16 / SHEET, new Vector3f(away).negate());
-            side(mesh, rim, mouth, i, out, 33 / SHEET, 32 / SHEET, up);
+            side(mesh, foot, rim, i, out, .5f, 0, -1, away);
+            side(mesh, bottom, mouth, i, in, 1, .5f, -1, new Vector3f(away).negate());
+            side(mesh, rim, mouth, i, out, .03f, 0, -1, up);
+            wedge(mesh, foot, new Vector3f(0, -.5f, 0), i, out, .81f, .84f, -1, down);
+            wedge(mesh, bottom, new Vector3f(0, -.43f, 0), i, in, .81f, .84f, 0xFFBDA694, up);
         }
-        plate(mesh, foot, .828f, 0, 34, 12, down);
-        plate(mesh, bottom, 2 * CupLoad.BASE_RADIUS, 12, 34, 12, up);
         return mesh;
     }
 
@@ -118,37 +112,46 @@ final class TableMeshes {
 
     private static Mesh stool() {
         Mesh mesh = new Mesh();
-        float under = STOOL_SEAT * 16 - 2, rest = FOOT_REST * 16;
-        box(mesh, -4, under, -4, 4, under + 2, 4, new int[][]{{0, 0}, {8, 0}, {0, 8}, {0, 10}, {8, 10}, {8, 8}});
-        int[] outside = {0, 12}, end = {2, 12}, inside = {4, 12}, middle = {6, 12}, foot = {8, 12};
-        for (int x : new int[]{-3, 3}) for (int z : new int[]{-3, 3}) {
-            box(mesh, x - 1, 0, z - 1, x + 1, under, z + 1, new int[][]{null, foot, z < 0 ? end : middle, z < 0 ? middle : end,
-                    x < 0 ? outside : inside, x < 0 ? inside : outside});
+        float leg = 2 / 16f, spread = 2.6f / 16;
+        wood(mesh, 0, STOOL_SEAT - 1 / 16f, 0, 7.6f / 16, 2 / 16f, 7 / 16f, 0xffe8d9cd);
+        for (int x : new int[]{-1, 1}) {
+            for (int z : new int[]{-1, 1}) {
+                wood(mesh, x * spread, (STOOL_SEAT - leg) / 2, z * spread * .9f, leg, STOOL_SEAT - leg, leg, -1);
+            }
+            wood(mesh, x * spread, .17f, 0, 1.2f / 16, 1.2f / 16, 3.2f / 16, 0xffd8c8bc);
+            wood(mesh, x * spread, FOOT_REST - .03f, -.215f, 1.2f / 16, 1.2f / 16, 1.6f / 16, 0xffd8c8bc);
         }
-        // The rail for the feet, on the side of the table.
-        box(mesh, -4, rest - 1, -5, 4, rest, -4, new int[][]{{16, 0}, {16, 1}, {16, 2}, {16, 3}, {24, 0}, {24, 1}});
+        wood(mesh, 0, .17f, spread * .9f, 3.4f / 16, 1.2f / 16, 1.2f / 16, 0xffd8c8bc);
+        // The brass-bound rail under the feet.
+        bar(mesh, 0, FOOT_REST - .034f, -.262f, 7.4f / 16, 1.1f / 16, 1.2f / 16, 0, 8, true, -1);
         return mesh;
     }
 
+    // Dark table wood. The pieces are cut from different places of it.
+    private static void wood(Mesh mesh, float x, float y, float z, float w, float h, float d, int tint) {
+        bar(mesh, x, y, z, w, h, d, Math.floorMod(Math.round((x * 3 + z * 5 + y) * 64), 24), 32, false, tint);
+    }
+
     /**
-     * A box, with a pixel of its texture of 32 by 32 to each sixteenth of a block.
+     * A bar with the same pixels as the table, 32 to the block, whose grain follows the longer edge of every face.
      *
-     * @param faces where its top, underside, front, back, left and right side begin in the texture, or null where nobody
-     *              sees them; the front looks towards -z
+     * @param u    where it is cut from the texture of the frame, in pixels
+     * @param flat whether the grain lies there, instead of standing upright
      */
-    private static void box(Mesh mesh, float x, float y, float z, float X, float Y, float Z, int[][] faces) {
-        float[][][] corners = {{{x, Y, z}, {x, Y, Z}, {X, Y, Z}, {X, Y, z}}, {{x, y, Z}, {x, y, z}, {X, y, z}, {X, y, Z}},
-                {{X, Y, z}, {X, y, z}, {x, y, z}, {x, Y, z}}, {{x, Y, Z}, {x, y, Z}, {X, y, Z}, {X, Y, Z}},
-                {{x, Y, z}, {x, y, z}, {x, y, Z}, {x, Y, Z}}, {{X, Y, Z}, {X, y, Z}, {X, y, z}, {X, Y, z}}};
-        for (int i = 0; i < 6; i++) {
-            if (faces[i] == null) continue;
-            float wide = i < 4 ? X - x : Z - z, high = i < 2 ? Z - z : Y - y;
-            Vector3f[] face = new Vector3f[4];
-            for (int k = 0; k < 4; k++) face[k] = new Vector3f(corners[i][k]).div(16);
-            float left = faces[i][0] / 32f, top = faces[i][1] / 32f, right = left + wide / 32, low = top + high / 32;
-            int axis = i < 2 ? 1 : i < 4 ? 2 : 0;
-            mesh.face(face, new float[]{left, left, right, right}, new float[]{top, low, low, top},
-                    new Vector3f().setComponent(axis, i == 0 || i == 3 || i == 5 ? 1 : -1));
+    private static void bar(Mesh mesh, float x, float y, float z, float w, float h, float d, int u, int v, boolean flat,
+            int tint) {
+        float[] size = {w, h, d};
+        for (int axis = 0; axis < 3; axis++) for (int sign : new int[]{-1, 1}) {
+            float wide = size[(axis + 1) % 3], high = size[(axis + 2) % 3];
+            boolean turn = flat ? wide < high : wide > high;
+            Vector3f[] corners = new Vector3f[4];
+            for (int i = 0; i < 4; i++) {
+                int k = turn ? (i + 3) % 4 : i;
+                corners[i] = point(axis, sign, k == 0 || k == 3 ? -.5f : .5f, k < 2 ? -.5f : .5f).mul(w, h, d).add(x, y, z);
+            }
+            float across = turn ? high : wide, down = turn ? wide : high;
+            mesh.upright(corners, u / 64f, v / 64f, u / 64f + across / 2, v / 64f + down / 2, tint,
+                    new Vector3f().setComponent(axis, sign));
         }
     }
 }
