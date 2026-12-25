@@ -28,7 +28,7 @@
 
 <p align="center">
   Minecraft 1.21.1 · Fabric and NeoForge · English and Russian<br>
-  Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0"><b>0.2.0</b></a>
+  Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -317,8 +317,8 @@ You need Minecraft 1.21.1 and Java 21. To play together, the server and every pl
 
 | Loader | File | Also needed |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-fabric-1.21.1-0.2.0.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-neoforge-1.21.1-0.2.0.jar) | NeoForge 21.1.80 or newer |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-fabric-1.21.1-0.2.1.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-neoforge-1.21.1-0.2.1.jar) | NeoForge 21.1.80 or newer |
 
 Update the server and all players together. In Creative mode everything is in the tab of functional blocks, or use `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
@@ -504,7 +504,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <p align="center">
   Minecraft 1.21.1 · Fabric и NeoForge · русский и английский<br>
-  Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0"><b>0.2.0</b></a>
+  Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -793,8 +793,8 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-fabric-1.21.1-0.2.0.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.0.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.0/farkle-neoforge-1.21.1-0.2.0.jar) | NeoForge 21.1.80 или новее |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-fabric-1.21.1-0.2.1.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-neoforge-1.21.1-0.2.1.jar) | NeoForge 21.1.80 или новее |
 
 Сервер и всех игроков обновляйте вместе. В творческом режиме всё лежит на вкладке функциональных блоков; можно и командой: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
