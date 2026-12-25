@@ -7,6 +7,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.TableNet;
@@ -73,6 +74,12 @@ public final class FarkleSession implements Handwork {
     private @Nullable TableNet.Shown watched;
     /** The side that wins as soon as what is under way has been seen, or -1 while the match goes on. */
     private int endsFor = -1;
+    /** What the two play for. */
+    Stakes stakes = new Stakes(Stake.NOTHING, false, 0);
+    /** Ticks to wait for somebody who is about to sit down and lay out theirs. */
+    private int patience;
+    /** A die that the loser adds to it, or null. */
+    @Nullable DieKind gift;
     private final DecisionClock clock = new DecisionClock();
     /** The turn has ended because its time was up. */
     boolean late;
@@ -201,18 +208,18 @@ public final class FarkleSession implements Handwork {
     }
 
     /** Offers a match to whoever sits down opposite, or accepts such an offer. The server's answer moves things on. */
-    void playPerson(MatchSettings settings, List<DieKind> kit) {
+    void playPerson(MatchSettings settings, List<DieKind> kit, Stake stake) {
         stowed = selection == null ? null : selection.spread.packed();
         selection = null;
-        TableNet.toServer.accept(Request.start(table, settings, kit, true));
+        TableNet.toServer.accept(Request.start(table, settings, kit, true).playingFor(stake));
     }
 
     /** Asks somebody nearby. They come to the table first; the dice wait in the cup until then. */
-    void playNeighbour(MatchSettings settings, List<DieKind> kit, UUID neighbour) {
+    void playNeighbour(MatchSettings settings, List<DieKind> kit, UUID neighbour, Stake stake) {
         stowed = selection == null ? null : selection.spread.packed();
         selection = null;
         asking = true;
-        TableNet.toServer.accept(Request.ask(table, settings, kit, neighbour));
+        TableNet.toServer.accept(Request.ask(table, settings, kit, neighbour).playingFor(stake));
     }
 
     /** Asks for a new match, or takes back an offer. */
@@ -278,6 +285,9 @@ public final class FarkleSession implements Handwork {
         endsFor = considered = -1;
         decided = false;
         late = resultSeen = false;
+        stakes = new Stakes(Stake.NOTHING, false, 0);
+        gift = null;
+        patience = 30;
         clearTable();
     }
 
@@ -483,14 +493,22 @@ public final class FarkleSession implements Handwork {
 
     private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands) {
         boolean active = hands && (stowing() || game.phase != FarkleGame.Phase.OVER);
-        return new PlayerReach.Seat(body, active ? this : null, Vec3.atLowerCornerOf(table).add(center), place(side).turn());
+        Handwork paying = stakes.work(side, Util.getMillis());
+        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, Vec3.atLowerCornerOf(table).add(center),
+                place(side).turn());
     }
 
     /** An onlooker has seen everything and those who played have left the table. */
     boolean deserted(Predicate<UUID> present) {
         long now = Util.getMillis();
-        return watched != null && over() && fading.size(now) <= 0 && cups(now) <= 0
+        return watched != null && settled() && fading.size(now) <= 0 && cups(now) <= 0
                 && !present.test(watched.host()) && watched.guest().filter(present).isEmpty();
+    }
+
+    /** Whether this person lays out, gives away or draws in a stake. */
+    boolean pays(UUID id) {
+        int side = sideOf(id);
+        return side >= 0 && stakes.work(side, Util.getMillis()) != null;
     }
 
     /** Whether this person plays a match here that is not over. */
@@ -539,6 +557,7 @@ public final class FarkleSession implements Handwork {
         if (configuring || update.move() != move + 1) return; // answers a match that was given up
         move = update.move();
         steps.addAll(update.steps());
+        update.gift().ifPresent(die -> gift = die);
     }
 
     /**
@@ -594,8 +613,10 @@ public final class FarkleSession implements Handwork {
             stowed = null;
         }
         if (state == null) return;
+        stakes = new Stakes(state.stakes(), watched == null, table.asLong());
         move = state.move();
         if (move == 0) return; // the opening throw follows
+        for (int side = 0; side < 2; side++) stakes.lie(side, Util.getMillis());
         packed[actor] = null;
         for (int i = 0; i < 6; i++) {
             if (game.kept[i]) placeInRow(dice[i]);
@@ -631,7 +652,9 @@ public final class FarkleSession implements Handwork {
         if (selection != null && selection.spread.gathering(frameTime) != null) return;
         PackedDie[] inside = stowed;
         if (selection != null) inside = selection.spread.done(frameTime) ? selection.spread.packed() : null;
-        else if (inside == null && ownDice().isEmpty()) inside = PackedDie.fresh(FarkleGame.ORDINARY);
+        else if (inside == null && (ownDice().isEmpty() || rival != null && rival.phase() == Rival.Phase.WAITING)) {
+            inside = PackedDie.fresh(FarkleGame.ORDINARY);
+        }
         Props.standingCup(ownSide(), inside, there, pose, buffers, light);
     }
 
@@ -812,8 +835,9 @@ public final class FarkleSession implements Handwork {
                 wait = stowing() ? 3 : 15;
             }
             case START -> {
+                if (canAct(FarkleGame.HOST)) stakes.lay(FarkleGame.HOST, audio, place(FarkleGame.HOST), now);
                 // Every turn opens with a throw.
-                if (!throwArrived()) return;
+                if (!throwArrived() || !layStakes(now)) return;
                 if (!ready(game.current)) {
                     // Waits for them, unless more has happened since.
                     if (steps.size() > 1) layOut(now);
@@ -836,9 +860,22 @@ public final class FarkleSession implements Handwork {
                     botStep(now);
                 }
             }
-            default -> {
+            case OVER -> {
+                int loser = 1 - game.winner;
+                stakes.take(game.winner, canAct(loser), gift, audio, place(game.winner), now);
             }
         }
+    }
+
+    /** Nobody throws before both have laid out what they play for. That of somebody who does not come lies there by itself. */
+    private boolean layStakes(long now) {
+        for (int side = 0; side < 2; side++) {
+            if (canAct(side)) stakes.lay(side, audio, place(side), now);
+            else if (patience <= 0) stakes.lie(side, now);
+        }
+        if (stakes.laid(now)) return true;
+        patience--;
+        return false;
     }
 
     // The pick is seen for a moment before the bot acts on it.
@@ -977,8 +1014,14 @@ public final class FarkleSession implements Handwork {
         return game.phase == FarkleGame.Phase.OVER && !stowing();
     }
 
+    /** Nor are the stakes on their way any more. */
+    boolean settled() {
+        return over() && stakes.gone(Util.getMillis());
+    }
+
     /** The onlooker is not shown this match any more. */
     void unwatch() {
+        if (game.phase != FarkleGame.Phase.OVER) stakes.leave(Util.getMillis());
         endEarly(FarkleGame.HOST);
     }
 
@@ -1025,6 +1068,8 @@ public final class FarkleSession implements Handwork {
     boolean giveUp() {
         if (move == 0) return false; // the server has not begun this match yet
         TableNet.toServer.accept(Request.of(table, Request.Kind.GIVE_UP, move, 0));
+        // Somebody of this world who is no more does not win anything.
+        if (byGuest && FarkleClient.body(playerOf(FarkleGame.RIVAL)) == null) stakes.leave(Util.getMillis());
         endEarly(FarkleGame.RIVAL);
         return true;
     }
@@ -1184,6 +1229,10 @@ public final class FarkleSession implements Handwork {
 
     private TableSide place(int side) {
         return new TableSide(center, new Quaternionf().rotationY(side == FarkleGame.HOST ? Mth.PI - seatYaw() : -seatYaw()));
+    }
+
+    void renderStakes(long now, PoseStack pose, MultiBufferSource buffers, int light) {
+        stakes.render(place(FarkleGame.HOST), place(FarkleGame.RIVAL), now, pose, buffers, light);
     }
 
     /** The place of the one whose throw is on the table, or of the one opposite. */
@@ -1387,6 +1436,8 @@ public final class FarkleSession implements Handwork {
         if (unloading()) return arms.follow(left, unload.arm(left, now), unload, now);
         if (selection != null) return arms.follow(left, selection.arm(left, now), selection.work(now), now);
         if (configuring) return arms.follow(left, null, this, now);
+        Matrix4f paying = stakes.arm(left, now);
+        if (paying != null) return arms.follow(left, paying, stakes, now);
         Object work = gathering(now) != null ? gather : cup(now) != null ? this : hands;
         // Another person reaches with the arms of their own body (see PlayerReach).
         return arms.follow(left, otherHands() ? null : arm(left, now), work, now);

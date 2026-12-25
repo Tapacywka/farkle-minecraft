@@ -75,7 +75,7 @@ class TableMatchTest {
         int[] wins = new int[2], starts = new int[2];
         var other = List.of(DieKind.WEIGHTED, DieKind.ORDINARY, DieKind.ORDINARY, DieKind.PIE, DieKind.PIE, DieKind.LUCKY);
         for (int n = 0; n < 60; n++) {
-            var match = TableMatch.duel(MatchSettings.DEFAULT, KIT, other, random);
+            var match = TableMatch.duel(MatchSettings.DEFAULT, KIT, other, Stake.NOTHING, random);
             FarkleGame[] seen = new FarkleGame[2];
             for (int seat = 0; seat < 2; seat++) seen[seat] = FarkleGame.resume(new Random(), match.state(seat));
             assertEquals(1, seen[0].current ^ seen[1].current);

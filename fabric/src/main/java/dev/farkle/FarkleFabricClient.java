@@ -8,8 +8,12 @@ import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +29,10 @@ public final class FarkleFabricClient implements ClientModInitializer {
         TableModels.loaded = id -> Minecraft.getInstance().getModelManager().getModel(id);
         TableNet.register(new Messages());
         TableNet.toServer = ClientPlayNetworking::send;
+        // Players turn it on among the resource packs of the game.
+        ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id("32x"),
+                FabricLoader.getInstance().getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack.name"),
+                ResourcePackActivationType.NORMAL);
     }
 
     private static final class Messages implements TableNet.Channel {

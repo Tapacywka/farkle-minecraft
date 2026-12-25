@@ -40,7 +40,7 @@ class RepeatedClickTest {
         var session = new FarkleSession(BlockPos.ZERO, 1);
         assertTrue(session.open(answer(TableNet.Rival.Phase.INVITED)), "the first answer opens the screen");
         session.show();
-        var choice = session.selection = new PouchSelection(session, COLLECTION);
+        var choice = session.selection = new PouchSelection(session, COLLECTION, null);
         sent.clear();
 
         assertFalse(session.open(answer(TableNet.Rival.Phase.INVITED)), "it is open already");

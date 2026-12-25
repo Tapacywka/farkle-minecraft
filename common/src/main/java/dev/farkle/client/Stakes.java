@@ -1,0 +1,309 @@
+package dev.farkle.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.farkle.game.DieKind;
+import dev.farkle.game.Stake;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * What the two sides play for, as it lies on the table. In the beginning everybody lays theirs out at their left hand.
+ * When the match is over the loser pushes theirs to the middle and the winner draws everything in. Each side has a table
+ * space of its own; times are in milliseconds.
+ */
+final class Stakes {
+    /** The middle of the emeralds, and where the dice are from there: that of the stake and one that is added to it. */
+    static final Vector3f PLACE = new Vector3f(-.615f, 0, .2f);
+    private static final Vector3f DIE = new Vector3f(.005f, Board.DIE / 2, .185f), GIFT = new Vector3f(.13f, Board.DIE / 2, .1f);
+    /** Where the winner takes over what the loser has pushed there. */
+    static final Vector3f MIDDLE = new Vector3f(-.12f, 0, -.03f);
+    /** The laps of their owners, below the edge of the table and in the viewer's own case below the picture. */
+    private static final Vector3f LAP = new Vector3f(-.3f, -.13f, .98f), OWN_LAP = new Vector3f(-.36f, -.38f, 1.25f);
+    /** Where the left hand is while it moves them. */
+    static final Vector3f GRIP = new Vector3f(.04f, .135f, .03f);
+    /** The middles of the emeralds lie as far apart as this; how large one of them is, and how many are in a layer. */
+    private static final float WIDE = .05f, LONG = .105f, GEM = .15f, THICK = GEM / 16;
+    private static final int LAYER = 6;
+    private static final int COME = 340, GO = 340;
+    /** The viewer is not in such a hurry as with dice. */
+    private static final float PACE = .85f;
+    private static final long NEVER = Long.MAX_VALUE / 2;
+
+    /** One emerald, relative to the middle of all. */
+    private record Gem(Vector3f at, Quaternionf turn) {
+    }
+
+    /** A stake is moved from one place to another. */
+    private record Way(long start, int time, Vector3f from, Vector3f to, boolean over) {
+        Vector3f at(long now) {
+            float u = Ease.soft((now - start) / (float) time, 0, 1);
+            return new Vector3f(from).lerp(to, u).add(0, RowMove.height(u, over), 0);
+        }
+
+        long end() {
+            return start + time;
+        }
+    }
+
+    /** One side: its stake and the hands of the one who sits there. */
+    private static final class Side implements Handwork {
+        final Stake stake;
+        final List<Gem> gems;
+        /** Empty as long as the stake is still in the pockets of its owner. */
+        final List<Way> ways = new ArrayList<>();
+        final QuietHands hands;
+        final PickingHands own;
+        final float pace;
+        /** Since when and until when each hand has something to do here, the left one first. */
+        private final long[] from = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2}, until = from.clone();
+
+        Side(Stake stake, boolean viewer, long seed) {
+            this.stake = stake;
+            gems = heap(stake.emeralds(), seed);
+            hands = viewer ? null : new QuietHands();
+            own = viewer ? new PickingHands() : null;
+            pace = viewer ? PACE : 1;
+        }
+
+        int take() {
+            return Math.round(QuietHands.TAKE * pace);
+        }
+
+        Vector3f lap() {
+            return hands == null ? OWN_LAP : LAP;
+        }
+
+        /** The hand goes to something, takes it and carries it; what it carries goes this way. */
+        Way carry(Vector3f a, Vector3f b, boolean over, boolean left, long now) {
+            Way way = new Way(now + take(), Math.round(QuietHands.CARRY * pace), a, b, over);
+            if (hands != null) hands.move(grip(a, left), grip(b, left), over, left, pace, now);
+            else own.move(grip(a, left), grip(b, left), over, left, pace, now);
+            int i = left ? 0 : 1;
+            if (now > until[i] + GO) from[i] = now;
+            until[i] = way.end();
+            return way;
+        }
+
+        // The hand itself stays above the edge of the table.
+        private static Vector3f grip(Vector3f at, boolean left) {
+            return new Vector3f(at.x + (left ? GRIP.x : -GRIP.x), GRIP.y, at.z + GRIP.z);
+        }
+
+        @Nullable Vector3f at(long now) {
+            Way way = null;
+            for (Way next : ways) if (next.start <= now) way = next;
+            return way == null ? null : way.at(now);
+        }
+
+        boolean still(long now) {
+            return ways.isEmpty() || now >= ways.getLast().end();
+        }
+
+        boolean busy(long now) {
+            return hands != null && (hands.busy(true, now) || hands.busy(false, now));
+        }
+
+        @Override
+        public Vector3f hand(boolean left, long now) {
+            return hands.point(left, null, now);
+        }
+
+        @Override
+        public @Nullable Vector3f gaze(long now) {
+            return still(now) ? null : at(now);
+        }
+    }
+
+    private final Side[] sides = new Side[2];
+    private boolean taken;
+    private int loser;
+    private @Nullable DieKind gift;
+    private long giftFrom;
+    private long left = NEVER;
+
+    /**
+     * @param stakes that of the near side and that of the far side
+     * @param viewer whether the near side is played by the viewer
+     */
+    Stakes(List<Stake> stakes, boolean viewer, long seed) {
+        for (int side = 0; side < 2; side++) sides[side] = new Side(stakes.get(side), viewer && side == 0, seed + side);
+    }
+
+    /** The more there are, the higher they lie. Of many not every one is shown. */
+    private static List<Gem> heap(int emeralds, long seed) {
+        int count = emeralds <= 12 ? emeralds : 12 + Math.round((emeralds - 12) * .3f);
+        Random rng = new Random(seed);
+        List<Gem> gems = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int layer = i / LAYER, place = i % LAYER;
+            float angle = (place + .6f * rng.nextFloat() + .5f * layer) * (float) (2 * Math.PI) / LAYER;
+            float out = (place == 0 ? .25f : .75f + .3f * rng.nextFloat()) * (1 - .55f * i / count);
+            float tilt = layer == 0 ? 0 : (rng.nextFloat() - .5f) * .24f;
+            gems.add(new Gem(new Vector3f(WIDE * out * (float) Math.cos(angle), THICK * (layer * 1.1f + .55f),
+                    LONG * out * (float) Math.sin(angle)),
+                    new Quaternionf().rotationY(rng.nextFloat() * (float) (2 * Math.PI)).rotateX((float) Math.PI / 2 + tilt)));
+        }
+        return gems;
+    }
+
+    private static Vector3f across(Vector3f p) {
+        return new Vector3f(-p.x, p.y, -p.z);
+    }
+
+    boolean isEmpty() {
+        return sides[0].stake.isEmpty() && sides[1].stake.isEmpty();
+    }
+
+    Stake of(int side) {
+        return sides[side].stake;
+    }
+
+    /** Both together. */
+    Stake pot() {
+        return sides[0].stake.plus(sides[1].stake);
+    }
+
+    /** Where the stake of this side is, in the table space of its owner, or null before it is on the table. */
+    @Nullable Vector3f place(int side, long now) {
+        return sides[side].at(now);
+    }
+
+    // --- what happens to them ---
+
+    /** This one has been there for a while. */
+    void lie(int side, long now) {
+        if (sides[side].ways.isEmpty()) sides[side].ways.add(new Way(now - 60_000, 1, LAP, PLACE, true));
+    }
+
+    /** Its owner lays it out, unless that has been done. */
+    void lay(int side, TableAudio audio, TableSide place, long now) {
+        Side at = sides[side];
+        if (at.stake.isEmpty() || !at.ways.isEmpty()) return;
+        at.ways.add(at.carry(at.lap(), PLACE, true, true, now));
+        audio.gems(at.ways.getLast().end() - 60, place.at(PLACE), at.stake.emeralds());
+    }
+
+    boolean laid(long now) {
+        for (Side side : sides) if (!side.stake.isEmpty() && (side.ways.isEmpty() || !side.still(now))) return false;
+        return true;
+    }
+
+    /**
+     * Everything goes to one side.
+     *
+     * @param pushes whether the loser is there to move theirs to the middle; without them it goes there by itself
+     * @param gift   a die the loser adds, or null
+     */
+    void take(int winner, boolean pushes, @Nullable DieKind gift, TableAudio audio, TableSide place, long now) {
+        if (taken || isEmpty() || left != NEVER) return;
+        taken = true;
+        this.gift = gift;
+        loser = 1 - winner;
+        for (int side = 0; side < 2; side++) lie(side, now);
+        Side won = sides[1 - winner], back = sides[winner];
+        Side pushing = pushes ? won : new Side(Stake.NONE, false, 0);
+        Way push = pushing.carry(PLACE, MIDDLE, false, true, now);
+        won.ways.add(push);
+        giftFrom = push.start;
+        // The right hand is there when the other one lets go. Seen from across the table right is left.
+        long reach = push.end() - back.take();
+        Vector3f lap = back.lap();
+        Way home = back.carry(across(MIDDLE), new Vector3f(-lap.x, lap.y, lap.z), true, false, reach);
+        won.ways.add(new Way(home.start, home.time, across(home.from), across(home.to), true));
+        back.ways.add(back.carry(PLACE, lap, true, true, reach));
+        audio.gems(push.start, place.at(across(PLACE)), won.stake.emeralds());
+        audio.gems(home.start, place.at(across(MIDDLE)), pot().emeralds());
+    }
+
+    /** The match is not shown any more. */
+    void leave(long now) {
+        if (left == NEVER && !taken) left = now;
+    }
+
+    /** Nothing of them is left on the table. */
+    boolean gone(long now) {
+        return isEmpty() || (taken ? sides[0].still(now) && sides[1].still(now) : now >= left + FadingDice.FADE_MS);
+    }
+
+    // --- the hands ---
+
+    /** What somebody other than the viewer does with a stake now, or null. */
+    @Nullable Handwork work(int side, long now) {
+        return sides[side].busy(now) ? sides[side] : null;
+    }
+
+    /** One of the viewer's own arms while it is needed here, or null. */
+    @Nullable Matrix4f arm(boolean useLeft, long now) {
+        Side viewer = sides[0];
+        int i = useLeft ? 0 : 1;
+        if (viewer.own == null || now < viewer.from[i] || now >= viewer.until[i] + GO) return null;
+        float there = Ease.smooth((now - viewer.from[i]) / (float) COME) * (1 - Ease.smooth((now - viewer.until[i]) / (float) GO));
+        return viewer.own.pose(useLeft, null, there, now);
+    }
+
+    // --- drawing ---
+
+    void render(TableSide near, TableSide far, long now, PoseStack pose, MultiBufferSource buffers, int light) {
+        float size = 1 - Ease.smooth((now - left) / (float) FadingDice.FADE_MS);
+        if (isEmpty() || gone(now) || size <= 0) return;
+        for (int i = 0; i < 2; i++) {
+            Side side = sides[i];
+            TableSide place = i == 0 ? near : far;
+            Vector3f at = side.stake.isEmpty() && gift == null ? null : side.at(now);
+            if (at == null) continue;
+            List<Vector3f> dice = new ArrayList<>();
+            List<DieKind> kinds = new ArrayList<>(side.stake.dice());
+            for (int n = 0; n < kinds.size(); n++) dice.add(DIE);
+            float added = gift == null || side != sides[loser] ? 0 : Ease.smooth((now - giftFrom + 160) / 160f);
+            if (added > 0) {
+                kinds.add(gift);
+                dice.add(GIFT);
+            }
+            // No shadow falls on the table from below it.
+            if (at.y > -.01f) {
+                if (!side.gems.isEmpty()) for (int half = -1; half <= 1; half += 2) {
+                    Props.shadow(pose, buffers, place.at(new Vector3f(at).add(0, .06f, half * .05f)), .13f * size, light,
+                            near.surface());
+                }
+                for (Vector3f die : dice) {
+                    Props.shadow(pose, buffers, place.at(new Vector3f(at).add(die)), Board.DIE * size, light, near.surface());
+                }
+            }
+            pose.pushPose();
+            place.enter(pose);
+            pose.translate(at.x, at.y, at.z);
+            pose.scale(size, size, size);
+            for (Gem gem : side.gems) gem(gem, pose, buffers, light);
+            for (int n = 0; n < kinds.size(); n++) {
+                float whole = n < side.stake.dice().size() ? 1 : added;
+                Props.die(kinds.get(n), new Vec3(dice.get(n)), new Quaternionf().rotationY(.35f + 1.1f * n), Board.DIE * whole, pose,
+                        buffers, light);
+            }
+            pose.popPose();
+        }
+    }
+
+    private static void gem(Gem gem, PoseStack pose, MultiBufferSource buffers, int light) {
+        Minecraft game = Minecraft.getInstance();
+        pose.pushPose();
+        pose.translate(gem.at.x, gem.at.y, gem.at.z);
+        pose.mulPose(gem.turn);
+        pose.scale(GEM, GEM, GEM);
+        game.getItemRenderer().renderStatic(new ItemStack(Items.EMERALD), ItemDisplayContext.NONE, light,
+                OverlayTexture.NO_OVERLAY, pose, buffers, game.level, 0);
+        pose.popPose();
+    }
+}

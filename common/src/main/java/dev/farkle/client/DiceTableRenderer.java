@@ -49,6 +49,7 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
         }
         // The match begins on the board only once the pouches are off it.
         if (setup != null && setup.busy() && session.game.phase == FarkleGame.Phase.START) return;
+        session.renderStakes(now, pose, buffers, topLight);
         dice(session, now, toClip, pose, buffers, topLight);
         session.fading.render(now, pose, buffers, topLight, session.surface());
         Matrix4f cup = session.cup(now);

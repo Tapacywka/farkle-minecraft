@@ -19,13 +19,16 @@ public final class TableMatch {
     private final FarkleGame game;
     private final List<List<DieKind>> kits;
     private final boolean duel;
+    /** What each seat has put on the table. */
+    private final List<Stake> stakes;
     private long seed;
     private int move;
 
     private TableMatch(MatchSettings settings, List<DieKind> kit, List<DieKind> rivalKit, boolean duel, int starts,
-            Random random) {
+            List<Stake> stakes, Random random) {
         kits = List.of(List.copyOf(kit), List.copyOf(rivalKit));
         this.duel = duel;
+        this.stakes = stakes;
         game = new FarkleGame(random, settings, kit, rivalKit);
         game.current = starts;
     }
@@ -33,6 +36,7 @@ public final class TableMatch {
     public TableMatch(MatchState state, Random random) {
         kits = List.of(state.kit(), state.rivalKit());
         duel = state.duel();
+        stakes = List.copyOf(state.stakes());
         game = FarkleGame.resume(random, state);
         seed = state.seed();
         move = state.move();
@@ -40,17 +44,21 @@ public final class TableMatch {
 
     /** Against the bot, whose dice are ordinary. */
     public TableMatch(MatchSettings settings, List<DieKind> kit, Random random) {
-        this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HOST, random);
+        this(settings, kit, FarkleGame.ORDINARY, false, FarkleGame.HOST, Stake.NOTHING, random);
     }
 
-    /** Against somebody of this world, with the skill and style of the settings; the first throw belongs to a random one. */
-    public static TableMatch guest(MatchSettings settings, List<DieKind> kit, Random random) {
-        return new TableMatch(settings, kit, FarkleGame.ORDINARY, false, random.nextInt(2), random);
+    /**
+     * Against somebody of this world, with the skill and style of the settings. They put as much on the table as the
+     * player. The first throw belongs to a random one.
+     */
+    public static TableMatch guest(MatchSettings settings, List<DieKind> kit, Stake stake, Random random) {
+        return new TableMatch(settings, kit, FarkleGame.ORDINARY, false, random.nextInt(2), List.of(stake, stake), random);
     }
 
     /** Between two people; the first throw belongs to a random one. */
-    public static TableMatch duel(MatchSettings settings, List<DieKind> first, List<DieKind> second, Random random) {
-        return new TableMatch(settings, first, second, true, random.nextInt(2), random);
+    public static TableMatch duel(MatchSettings settings, List<DieKind> first, List<DieKind> second, List<Stake> stakes,
+            Random random) {
+        return new TableMatch(settings, first, second, true, random.nextInt(2), stakes, random);
     }
 
     public MatchState state() {
@@ -61,11 +69,27 @@ public final class TableMatch {
     public MatchState state(int seat) {
         return new MatchState(game.settings, kits.get(seat), List.of(game.totals[seat], game.totals[1 - seat]),
                 Arrays.stream(game.dice).map(face -> Math.max(1, face)).boxed().toList(),
-                ~game.freeMask() & 63, game.turnScore, seed, move, duel, kits.get(1 - seat), game.current ^ seat);
+                ~game.freeMask() & 63, game.turnScore, seed, move, duel, kits.get(1 - seat), game.current ^ seat,
+                List.of(stakes.get(seat), stakes.get(1 - seat)));
     }
 
     public boolean over() {
         return game.phase == FarkleGame.Phase.OVER;
+    }
+
+    /** The seat that has won, once the match is over. */
+    public int winner() {
+        return game.winner;
+    }
+
+    /** What this seat has put on the table. */
+    public Stake stake(int seat) {
+        return stakes.get(seat);
+    }
+
+    /** Everything that lies there. */
+    public Stake pot() {
+        return stakes.get(0).plus(stakes.get(1));
     }
 
     /** Counts the decisions. A request for an earlier one is refused. */

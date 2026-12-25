@@ -2,6 +2,7 @@ package dev.farkle.block;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.farkle.DiceLoot;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
@@ -9,11 +10,13 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.Stake;
 import dev.farkle.game.TableMatch;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Guest;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.Pouch;
+import dev.farkle.table.Purse;
 import dev.farkle.table.Sitter;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Rival;
@@ -61,6 +64,8 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     /** The clocks of a match between two people are looked at this often, in ticks. */
     private static final int BEAT = 10;
+    /** How often a master who has lost their stake adds a die to it. */
+    private static final float GIFT = .1f;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** Somebody of this world who plays a match, wherever they are at the moment. */
@@ -92,7 +97,15 @@ public class DiceTableBlockEntity extends BlockEntity {
         ).apply(i, Seat::new));
     }
 
-    private record Offer(Seat host, MatchSettings settings, List<DieKind> kit) {
+    private record Offer(Seat host, MatchSettings settings, List<DieKind> kit, Stake stake) {
+    }
+
+    /** What the table keeps for somebody who was not there to take it. */
+    private record Owed(UUID player, Stake stake) {
+        static final Codec<List<Owed>> CODEC = RecordCodecBuilder.<Owed>create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("player").forGetter(Owed::player),
+                TableNet.STAKE.fieldOf("stake").forGetter(Owed::stake)
+        ).apply(i, Owed::new)).listOf();
     }
 
     private record Duel(List<Seat> seats, TableMatch match) {
@@ -112,6 +125,7 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     /** Unfinished matches of single players wait here for them, the oldest first. */
     private final Map<UUID, Solo> matches = new LinkedHashMap<>();
+    private final Map<UUID, Stake> owed = new LinkedHashMap<>();
     /** The one who has been asked to come and play, on the way or in their seat. */
     private @Nullable Guest guest;
     /** How long their host has been away, in ticks, and when somebody who had to go may be asked again. */
@@ -150,6 +164,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         seeToGuest();
         if (level.getGameTime() % BEAT != 0) return;
         atTable.removeIf(id -> present(id) == null);
+        payOut();
         if (duel != null) watchClocks();
         bringInvited();
         askAround();
@@ -242,7 +257,9 @@ public class DiceTableBlockEntity extends BlockEntity {
         UUID id = player.getUUID();
         if (!near(player) || !choosing(id) || takenBy(player) != null) return;
         if (handle.act() == TableNet.Handle.Act.OPEN) {
-            List<DieKind> dice = DicePouch.atTable(player);
+            DieKind[] kinds = DieKind.values();
+            List<DieKind> dice = DicePouch.atTable(player,
+                    handle.die() < 0 || handle.die() >= kinds.length ? null : kinds[handle.die()]);
             if (!dice.isEmpty()) pouches.put(id, Pouch.open(dice, level.getGameTime()));
         } else {
             pouches.computeIfPresent(id, (key, pouch) -> switch (handle.act()) {
@@ -311,11 +328,26 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (guest == null) {
             if (level.getGameTime() >= askAgain) ask(partner);
         } else if (guest.sits() && solo.match().move() == 0) {
-            List<TurnStep> steps = solo.match().begin();
-            setChanged();
-            if (present(seated) instanceof ServerPlayer player) sendSteps(player, solo.match(), steps);
-            onlookers.tell(steps(solo.match(), steps));
+            if (!solo.match().pot().isEmpty() && ((ServerLevel) level).getEntity(partner.id()) instanceof Mob mob) {
+                Neighbour.hasPlayedForStakes(mob);
+            }
+            begin(seated, solo.match());
         }
+    }
+
+    /** The first throw of a match for one player. Whoever plays against them may have won it before their first turn. */
+    private void begin(UUID id, TableMatch match) {
+        List<TurnStep> steps = match.begin();
+        if (present(id) instanceof ServerPlayer player) sendSteps(player, match, steps);
+        onlookers.tell(steps(match, steps));
+        if (match.over()) end(id);
+        setChanged();
+    }
+
+    /** The match of one player has been won or lost. */
+    private void end(UUID id) {
+        matches.remove(id);
+        onlookers.forget(); // they still have the last throws to watch
     }
 
     private boolean canAsk(Mob mob) {
@@ -336,12 +368,51 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** The match has not begun and its partner cannot come. */
     private void callOff(Partner partner) {
         UUID id = seated;
-        matches.remove(id);
+        drop(id);
         setChanged();
         if (!(present(id) instanceof ServerPlayer player)) return;
         player.displayClientMessage(Component.translatable("farkle.guest.no_way", partner.name()), true);
         send(player, false);
         showMatch();
+    }
+
+    // --- stakes ---
+
+    /** This goes to a player, or waits here for them. */
+    private void pay(UUID id, Stake stake) {
+        if (stake.isEmpty()) return;
+        if (present(id) instanceof ServerPlayer player) Purse.give(player, stake);
+        else owed.merge(id, stake, Stake::plus);
+        setChanged();
+    }
+
+    private void payOut() {
+        for (UUID id : List.copyOf(owed.keySet())) if (present(id) != null) pay(id, owed.remove(id));
+    }
+
+    /** The match of a single player is no more. What they have put on the table is theirs again. */
+    private void drop(UUID id) {
+        Solo solo = matches.remove(id);
+        if (solo != null) pay(id, solo.match().stake(0));
+    }
+
+    /** The one the player played with is dead or nowhere near, so that the match cannot go on. */
+    private boolean widowed(Solo solo) {
+        return solo.partner().isPresent()
+                && !(((ServerLevel) level).getEntity(solo.partner().get().id()) instanceof Mob mob && mob.isAlive());
+    }
+
+    /** The stake of somebody who plays with the people of this world, or nothing where that is not done. */
+    private static Stake against(Neighbour other, Stake wanted) {
+        boolean fits = other.stakes() && wanted.dice().isEmpty() && Stake.sums(other.difficulty()).contains(wanted.emeralds());
+        return fits ? wanted : Stake.NONE;
+    }
+
+    /** A master who has lost for once sometimes gives one of their dice away. */
+    private static Optional<DieKind> gift(TableMatch match) {
+        boolean beaten = match.over() && match.winner() == FarkleGame.HOST && match.stake(1).emeralds() > 0
+                && match.state().settings().difficulty() == MatchSettings.Difficulty.HARD;
+        return beaten && RANDOM.nextFloat() < GIFT ? Optional.of(DiceLoot.gift(RANDOM)) : Optional.empty();
     }
 
     /** Whether the one the player plays with is here to play. Against the bot that is always so. */
@@ -532,7 +603,7 @@ public class DiceTableBlockEntity extends BlockEntity {
             boolean host = offer.host().player().equals(id);
             int facing = offer.host().facing();
             rival = new Rival(host ? Rival.Phase.WAITING : Rival.Phase.INVITED, offer.host().name(),
-                    Optional.empty(), offer.settings().target(), host ? facing : opposite(facing));
+                    Optional.empty(), offer.settings().target(), host ? facing : opposite(facing), offer.stake());
         } else if (matches.containsKey(id)) {
             Solo solo = matches.get(id);
             match = solo.match().state();
@@ -577,7 +648,7 @@ public class DiceTableBlockEntity extends BlockEntity {
             if (id.equals(seated)) {
                 seated = null;
                 Solo solo = matches.get(id);
-                if (solo != null && solo.match().move() == 0) matches.remove(id); // nobody has come to it yet
+                if (solo != null && solo.match().move() == 0) drop(id); // nobody has come to it yet
             }
             if (offer != null && offer.host().player().equals(id)) offer = null;
             updateMenus();
@@ -631,20 +702,23 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     private boolean start(ServerPlayer player, TableNet.Request request) {
         UUID id = player.getUUID();
-        if (duel != null || !owns(player, request.kit())) return false;
+        Stake stake = request.stake();
+        if (duel != null || !owns(player, request.kit(), stake)) return false;
         if (offer != null) {
-            // The answer names the goal of the offer it belongs to.
+            // The answer names the goal and the stake of the offer it belongs to.
             if (!request.duel() || offer.host().player().equals(id)
-                    || request.settings().target() != offer.settings().target()) return false;
+                    || request.settings().target() != offer.settings().target() || !stake.answers(offer.stake())) return false;
             ServerPlayer host = present(offer.host().player());
-            if (!owns(host, offer.kit())) { // the host has put the dice away since
+            if (!owns(host, offer.kit(), offer.stake())) { // the host has put the dice or the stake away since
                 offer = null;
                 send(host, false);
                 return false;
             }
+            Purse.take(host, offer.stake());
+            Purse.take(player, stake);
             Seat second = new Seat(id, player.getScoreboardName(), opposite(offer.host().facing()));
             duel = new Duel(List.of(offer.host(), second),
-                    TableMatch.duel(offer.settings(), offer.kit(), request.kit(), RANDOM));
+                    TableMatch.duel(offer.settings(), offer.kit(), request.kit(), List.of(offer.stake(), stake), RANDOM));
             offer = null;
             seated = null;
             Arrays.fill(away, 0);
@@ -663,20 +737,19 @@ public class DiceTableBlockEntity extends BlockEntity {
         }
         if (matches.containsKey(id)) return false;
         if (request.duel()) {
-            offer = new Offer(seatOf(player), request.settings(), request.kit());
+            if (!FarkleConfig.get().stakes) stake = Stake.NONE;
+            if (!stake.isAllowed()) return false;
+            offer = new Offer(seatOf(player), request.settings(), request.kit(), stake);
             seated = null;
             return false; // answered with the state of waiting
         }
-        if (matches.size() >= MAX_WAITING) matches.remove(matches.keySet().iterator().next());
+        if (matches.size() >= MAX_WAITING) drop(matches.keySet().iterator().next());
         if (request.neighbour().isPresent()) return startWith(player, request);
         TableMatch match = new TableMatch(request.settings(), request.kit(), RANDOM);
         matches.put(id, new Solo(match, Optional.empty()));
         menus.remove(id);
         showMatch();
-        List<TurnStep> steps = match.begin();
-        setChanged();
-        sendSteps(player, match, steps);
-        onlookers.tell(steps(match, steps));
+        begin(id, match);
         return true;
     }
 
@@ -690,7 +763,9 @@ public class DiceTableBlockEntity extends BlockEntity {
             return false;
         }
         MatchSettings settings = new MatchSettings(request.settings().target(), other.difficulty(), other.style());
-        matches.put(player.getUUID(), new Solo(TableMatch.guest(settings, request.kit(), RANDOM), Optional.of(partner)));
+        Stake stake = against(other, request.stake());
+        Purse.take(player, stake);
+        matches.put(player.getUUID(), new Solo(TableMatch.guest(settings, request.kit(), stake, RANDOM), Optional.of(partner)));
         setChanged();
         return false; // answered with the state of the match
     }
@@ -704,18 +779,24 @@ public class DiceTableBlockEntity extends BlockEntity {
         int seat = duel != null ? duel.seat(id) : 0;
         List<TurnStep> steps = match.play(seat, request.move(), request.mask(), bank);
         if (steps == null) return false;
-        sendSteps(player, match, steps);
+        Optional<DieKind> gift = duel == null ? gift(match) : Optional.empty();
+        TableNet.toPlayer.accept(player, new TableNet.Steps(worldPosition, match.move(), steps, gift));
         List<TurnStep> seen = TableMatch.seenByRival(request.mask(), bank, steps);
-        onlookers.tell(steps(match, seen));
+        onlookers.tell(new TableNet.Steps(worldPosition, match.move(), seen, gift));
         if (duel != null) {
             UUID rival = duel.seats().get(1 - seat).player();
             if (level.getPlayerByUUID(rival) instanceof ServerPlayer other) sendSteps(other, match, seen);
             await(seen);
         }
         if (match.over()) {
-            if (duel != null) duel = null;
-            else matches.remove(id);
-            onlookers.forget(); // they still have the last throws to watch
+            // Somebody of this world takes what they have won with them.
+            if (duel != null) pay(duel.seats().get(match.winner()).player(), match.pot());
+            else if (match.winner() == FarkleGame.HOST) pay(id, match.pot().plus(Stake.of(0, gift.orElse(null))));
+            if (duel == null) end(id);
+            else {
+                duel = null;
+                onlookers.forget();
+            }
         }
         setChanged();
         return true;
@@ -732,7 +813,9 @@ public class DiceTableBlockEntity extends BlockEntity {
             }
             return false; // back to the menu
         } else {
-            matches.remove(id);
+            Solo solo = matches.get(id);
+            if (solo != null && (solo.match().move() == 0 || widowed(solo))) drop(id);
+            else matches.remove(id);
         }
         setChanged();
         return true;
@@ -741,6 +824,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** The match between two people ends before its goal is reached: this side has given up or has not come back. */
     private void lose(int seat, Rival.Phase how) {
         Seat loser = duel.seats().get(seat), winner = duel.seats().get(1 - seat);
+        pay(winner.player(), duel.match().pot());
         duel = null;
         if (level.getPlayerByUUID(winner.player()) instanceof ServerPlayer player) {
             TableNet.toPlayer.accept(player, new TableNet.State(worldPosition, false, Optional.empty(),
@@ -763,6 +847,12 @@ public class DiceTableBlockEntity extends BlockEntity {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
             if (player != null) player.displayClientMessage(Component.translatable("farkle.table.broken"), true);
         }
+        // Everybody gets back what is theirs; for those who are not here it lies where the table was.
+        if (duel != null) for (int seat = 0; seat < 2; seat++) pay(duel.seats().get(seat).player(), duel.match().stake(seat));
+        duel = null;
+        for (UUID id : List.copyOf(matches.keySet())) drop(id);
+        for (Stake left : owed.values()) Purse.drop(level, worldPosition, left);
+        owed.clear();
     }
 
     private void sendSteps(ServerPlayer player, TableMatch match, List<TurnStep> steps) {
@@ -773,12 +863,14 @@ public class DiceTableBlockEntity extends BlockEntity {
         return new TableNet.Steps(worldPosition, match.move(), steps);
     }
 
-    private static boolean owns(ServerPlayer player, List<DieKind> kit) {
+    // A die lies on the table as a stake or is played with, not both.
+    private static boolean owns(ServerPlayer player, List<DieKind> kit, Stake stake) {
         List<DieKind> pouch = DicePouch.atTable(player);
         for (DieKind kind : DieKind.values()) {
-            if (kind != DieKind.ORDINARY && Collections.frequency(kit, kind) > Collections.frequency(pouch, kind)) return false;
+            int needed = Collections.frequency(kit, kind) + Collections.frequency(stake.dice(), kind);
+            if (kind != DieKind.ORDINARY && needed > Collections.frequency(pouch, kind)) return false;
         }
-        return true;
+        return Purse.holds(player, stake);
     }
 
     @Override
@@ -789,6 +881,9 @@ public class DiceTableBlockEntity extends BlockEntity {
                     .map(e -> new Saved(e.getKey(), e.getValue().match().state(), e.getValue().partner())).toList());
         }
         if (duel != null) save(tag, "duel", Duel.CODEC, duel);
+        if (!owed.isEmpty()) {
+            save(tag, "owed", Owed.CODEC, owed.entrySet().stream().map(e -> new Owed(e.getKey(), e.getValue())).toList());
+        }
     }
 
     private static <T> void save(CompoundTag tag, String key, Codec<T> codec, T value) {
@@ -814,5 +909,7 @@ public class DiceTableBlockEntity extends BlockEntity {
                 .ifPresent(list -> list.forEach(s -> matches.put(s.player(),
                 new Solo(new TableMatch(s.match(), RANDOM), s.partner()))));
         duel = load(tag, "duel", Duel.CODEC).orElse(null);
+        owed.clear();
+        load(tag, "owed", Owed.CODEC).ifPresent(list -> list.forEach(o -> owed.merge(o.player(), o.stake(), Stake::plus)));
     }
 }

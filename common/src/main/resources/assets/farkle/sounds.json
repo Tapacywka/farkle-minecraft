@@ -1,4 +1,12 @@
 {
+  "table.gems": {
+    "sounds": [
+      "minecraft:block/amethyst/place1",
+      "minecraft:block/amethyst/place2",
+      "minecraft:block/amethyst/place3",
+      "minecraft:block/amethyst/place4"
+    ]
+  },
   "table.slam": {
     "sounds": [
       "farkle:table/slam1",

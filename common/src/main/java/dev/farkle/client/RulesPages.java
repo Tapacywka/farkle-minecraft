@@ -83,13 +83,14 @@ final class RulesPages {
 
         // The score sheet as it is drawn during the game, with what each row means.
         int ty = cy + 64;
-        int tx = x0 + 84; // leaves the right column free with the longest names
+        Component scored = italic("farkle.rules.scored"), unscored = italic("farkle.rules.unscored");
+        int tx = x0 + Math.max(font.width(scored), font.width(unscored)) + 12; // the meanings begin at the margin
         Hud.panel(g, tx, ty, Hud.scoreWidth(font, name, Hud.botName()),
                 Hud.SCORE_H);
         int nameCenter = Hud.scoreTable(g, font, tx, ty, name, Hud.botName(), goal,
                 Math.min(1650, goal / 2), 250, 100, 0, 150, 0);
-        rightAligned(g, font, italic("farkle.rules.scored"), tx - 12, ty + 17);
-        rightAligned(g, font, italic("farkle.rules.unscored"), tx - 12, ty + 29);
+        rightAligned(g, font, scored, tx - 12, ty + 17);
+        rightAligned(g, font, unscored, tx - 12, ty + 29);
         g.fill(nameCenter, ty + 52, nameCenter + 1, ty + 58, 0xFF000000 | LABEL);
         g.drawCenteredString(font, italic("farkle.rules.selected"), nameCenter, ty + 60, LABEL);
 
@@ -118,10 +119,13 @@ final class RulesPages {
         }
     }
 
-    // A row of dice and what they score by the rules code. Dice from index `framed` on get a gold frame.
-    private static void combo(GuiGraphics g, Font font, int[] dice, int framed, int x, int y) {
+    // A row of dice and what they score by the rules code. A plus stands before the die with the index `added`.
+    private static void combo(GuiGraphics g, Font font, int[] dice, int added, int x, int y) {
         for (int i = 0; i < dice.length; i++) {
-            if (i >= framed) g.fill(x + i * 16 - 1, y - 1, x + i * 16 + 15, y + 15, 0xFF000000 | HEADING);
+            if (i == added) {
+                g.drawString(font, "+", x + i * 16 + 3, y + 3, HEADING);
+                x += 13;
+            }
             die(g, x + i * 16, y, dice[i], 14);
         }
         g.drawString(font, String.valueOf(FarkleRules.score(dice)), x + dice.length * 16 + 5, y + 3, BODY);

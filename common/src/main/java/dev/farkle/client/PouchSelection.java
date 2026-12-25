@@ -25,14 +25,15 @@ final class PouchSelection {
     private float yaw, pitch;
     private boolean turned;
 
-    PouchSelection(FarkleSession session, List<DieKind> collection) {
+    /** @param staked a die that is kept back because it is played for, or null */
+    PouchSelection(FarkleSession session, List<DieKind> collection, @Nullable DieKind staked) {
         this.session = session;
         this.collection = List.copyOf(collection);
         hits = new ScreenSpot[collection.size() + Pouch.ROW];
         Arrays.setAll(hits, i -> new ScreenSpot());
         long now = session.frameTime();
         spread = new PouchSpread(Pouch.open(collection, 0), session.ownSide(), false, session.audio, now, now);
-        tell(Handle.Act.OPEN, -1);
+        tell(Handle.Act.OPEN, staked == null ? -1 : staked.ordinal());
     }
 
     private void tell(Handle.Act act, int die) {

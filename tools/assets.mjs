@@ -2,9 +2,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
-import { noise, shade } from './materials.mjs';
+import { halved, noise, shade } from './materials.mjs';
 
 const assets = 'common/src/main/resources/assets/farkle/';
+/** The built-in pack that players can turn on: the same textures with pixels half as large. */
+const pack = 'common/src/main/resources/resourcepacks/32x/assets/farkle/';
 
 /** Whatever fits into a line of this length stays in it, all else and longer lists of names have a line for each value. */
 const LINE = 100;
@@ -42,31 +44,40 @@ function chunk(name, data) {
   return Buffer.concat([u32(data.length), block, u32(crc32(block))]);
 }
 
+const byte = c => Math.round(Math.max(0, Math.min(255, c)));
+
+function png(file, rows) {
+  const w = rows[0].length, h = rows.length;
+  // Four pixels of one colour look like a large one: the last of them gets another tone.
+  for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) {
+    const at = rows[y][x], four = [at, rows[y][x - 1], rows[y - 1][x], rows[y - 1][x - 1]];
+    if (four.some(p => p?.[3] !== 255 || p.some((c, i) => Math.abs(c - at[i]) > 4))) continue;
+    const colour = at.slice(0, 3), dark = Math.max(...colour) < 40;
+    rows[y][x] = [...shade(colour, dark || noise(x, y, 99) > 0 && Math.max(...colour) < 235 ? 7 : -9).map(byte), 255];
+  }
+  const data = Buffer.alloc((w * 4 + 1) * h);
+  rows.forEach((row, y) => row.forEach((p, x) => p && data.set(p, (w * 4 + 1) * y + 1 + 4 * x)));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', Buffer.concat([u32(w), u32(h), Buffer.from([8, 6, 0, 0, 0])])),
+    chunk('IDAT', deflateSync(data)), chunk('IEND', Buffer.alloc(0))
+  ]));
+}
+
 /** A sheet to draw on in any order. Colours are [red, green, blue]; what nothing is drawn on stays transparent. */
 export function sheet(w, h) {
-  const rows = Array.from({ length: h }, () => Array(w).fill(null));
-  const put = (x, y, colour, alpha = 255) => {
-    rows[y][x] = [...colour, alpha].map(c => Math.round(Math.max(0, Math.min(255, c))));
-  };
-
+  const grid = (w, h, fill) => Array.from({ length: h }, () => Array.from({ length: w }, fill));
+  const rows = grid(w, h, () => null), coarse = grid(w / 2, h / 2, () => []);
   return {
-    put,
+    /** @param draw gives the colour of this pixel */
+    put(x, y, draw, alpha = 255) {
+      rows[y][x] = [...draw(), alpha].map(byte);
+      coarse[y >> 1][x >> 1].push([...halved(draw), alpha]);
+    },
     save(name) {
-      // Four pixels of one colour look like a large one: the last of them gets another tone.
-      for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) {
-        const at = rows[y][x], four = [at, rows[y][x - 1], rows[y - 1][x], rows[y - 1][x - 1]];
-        if (four.some(p => p?.[3] !== 255 || p.some((c, i) => Math.abs(c - at[i]) > 4))) continue;
-        const colour = at.slice(0, 3), dark = Math.max(...colour) < 40;
-        put(x, y, shade(colour, dark || noise(x, y, 99) > 0 && Math.max(...colour) < 235 ? 7 : -9));
-      }
-      const data = Buffer.alloc((w * 4 + 1) * h);
-      rows.forEach((row, y) => row.forEach((p, x) => p && data.set(p, (w * 4 + 1) * y + 1 + 4 * x)));
-      const file = assets + 'textures/' + name + '.png';
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, Buffer.concat([
-        Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', Buffer.concat([u32(w), u32(h), Buffer.from([8, 6, 0, 0, 0])])),
-        chunk('IDAT', deflateSync(data)), chunk('IEND', Buffer.alloc(0))
-      ]));
+      const mean = all => all.length ? all[0].map((_, i) => byte(all.reduce((sum, p) => sum + p[i], 0) / all.length)) : null;
+      png(assets + 'textures/' + name + '.png', coarse.map(row => row.map(mean)));
+      png(pack + 'textures/' + name + '.png', rows);
     }
   };
 }

@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to Farkle are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release file is built for one game and loader, named
+in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.0 for Minecraft 1.21.1 on Fabric.
+
+## [Unreleased]
+
+### Added
+- **Stakes**: play for emeralds against another player, people of Easy NPC and villagers of MCA Reborn. Both stakes lie
+  on the table where everybody can see them. In the end the loser pushes theirs to the middle, and the winner draws
+  everything in. Two people can add a special die each.
+- Those who live in the world play for up to 4, 16 or 32 emeralds, depending on their skill, and once a day. A master who
+  loses sometimes adds a special die.
+- Whoever gives up or does not come back in time loses the stake. If the table is broken, everybody gets back theirs.
+- A rule of the world that turns stakes off.
+- **Textures of 32×32**: a built-in resource pack for those who like the finer pixels of the earlier versions better. It is
+  off at first; turn on “Farkle: 32×32 textures” among the resource packs of the game.
+
+### Changed
+- All things have pixels as large as those of Minecraft itself now: 16×16 on a face as large as a block, drawn anew.
+- The files are named after the version, the game and the loader: `farkle-v0.3.0+mc1.21.1-fabric.jar`.
+
+### Fixed
+- A match that the opponent wins with the very first turn is over. With a goal of 1000 it could stay on the table and wait
+  for a move that never came.
+- The hint about putting a die into the pouch fits on narrow windows, and the notes beside the score on the page of rules
+  stay inside its margin.
+- The dice of the longer combinations on the page of rules no longer run into each other.
+- The words on all buttons are exactly in the middle, with the same margins in the whole row.
+- The pouch has a whole bottom and a whole neck: nothing shows through between them and its walls any more.
+- The brass bar of the stool is no longer drawn with stretched pixels, and its rows meet at the ends.
+- The pixels of all things are square and of one size: the board, the sides of the cup and the hem of the open pouch were
+  a little stretched. The bands on the legs of the table and the corners of the board are brass from every side.
+
+## [0.2.2] - 2026-12-25
+
+### Added
+- An icon in the list of mods, with a link to the page of the mod and one for reporting a problem.
+
+### Fixed
+- Whoever plays against you really touches the dice they pick and the cup they lift. A hand could stop short of a far
+  die for a moment, most of all at a board on the floor. Now they lean over in time, and a shoulder follows the arm.
+
+## [0.2.1] - 2026-12-25
+
+### Fixed
+- NeoForge: the mod loads on Minecraft 1.21.1 only. The file of 0.2.0 also let itself be loaded on 1.21.2 to 1.21.11,
+  which it does not support.
+
+## [0.2.0] - 2026-12-24
+
+The first public release, for Minecraft 1.21.1 on Fabric and NeoForge.
+
+### Added
+- **The table and the board**: a dice table of two by two blocks, and a board to take along and put on the grass, on
+  barrels or on the floor.
+- **Opponents**: another player, people of Easy NPC and villagers of MCA Reborn, or Practice against a bot in an empty
+  inn. Those who live in the world walk up from ten blocks away, open doors on their way, and each has a skill and a
+  temper of their own.
+- **Dice of one's own**: a pouch for eighteen dice and six special kinds of them, which lie in old chests.
+- **Hands that do the work**: cup, dice and pouch are moved by hands that everybody around the table can see. Every
+  movement begins where the last one has ended.
+- **Settings** for the size of the menus, the volume, the hints and the rules of a world: press O in the menu of a match,
+  or open them from the list of mods.
+- English and Russian translations.
+
+[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0

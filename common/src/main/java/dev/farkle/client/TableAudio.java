@@ -121,6 +121,11 @@ final class TableAudio {
         add(time, "clack", point, .26f / (float) Math.sqrt(count));
     }
 
+    /** Emeralds are laid down or taken up. */
+    void gems(long time, Vec3 point, int count) {
+        if (count > 0) add(time, "gems", point, .16f + .02f * (float) Math.sqrt(count));
+    }
+
     Cue poll(long now) {
         // Cues older than 145 milliseconds are dropped.
         while (!pending.isEmpty() && pending.peek().time <= now) {

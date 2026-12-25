@@ -35,20 +35,62 @@ public final class DicePouch extends Item {
                 .map(DicePouch::kind).filter(Objects::nonNull).limit(CAPACITY).toList();
     }
 
-    public static List<DieKind> atTable(Player player) {
+    /** The pouch that is used at a table: the first one with dice in it, or an empty one if there is no other. */
+    private static ItemStack used(Player player) {
         var inventory = player.getInventory();
+        ItemStack empty = ItemStack.EMPTY;
         for (int i = -2; i < inventory.getContainerSize(); i++) {
             var stack = switch (i) {
                 case -2 -> player.getMainHandItem();
                 case -1 -> player.getOffhandItem();
                 default -> inventory.getItem(i);
             };
-            if (stack.is(FarkleMod.POUCH)) {
-                var dice = contents(stack);
-                if (!dice.isEmpty()) return dice;
-            }
+            if (!stack.is(FarkleMod.POUCH)) continue;
+            if (!contents(stack).isEmpty()) return stack;
+            if (empty.isEmpty()) empty = stack;
         }
-        return List.of();
+        return empty;
+    }
+
+    public static List<DieKind> atTable(Player player) {
+        return contents(used(player));
+    }
+
+    /** The dice that are left for a match when one of this kind lies on the table as a stake. */
+    public static List<DieKind> atTable(Player player, @Nullable DieKind staked) {
+        List<DieKind> dice = new ArrayList<>(atTable(player));
+        dice.remove(staked);
+        return dice;
+    }
+
+    /** One die of this kind leaves the pouch the player uses at tables. */
+    public static boolean take(Player player, DieKind kind) {
+        ItemStack bag = used(player);
+        var slots = slots(bag);
+        for (int i = 0; i < slots.size(); i++) {
+            ItemStack die = slots.get(i);
+            if (kind(die) != kind) continue;
+            if (die.getCount() == 1) slots.remove(i);
+            else slots.set(i, die.copyWithCount(die.getCount() - 1));
+            bag.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+            return true;
+        }
+        return false;
+    }
+
+    /** Puts a die into that pouch, if there is one with room for it. */
+    public static boolean put(Player player, DieKind kind) {
+        ItemStack bag = used(player);
+        var slots = slots(bag);
+        if (bag.isEmpty() || slots.size() >= CAPACITY) return false;
+        slots.add(new ItemStack(FarkleMod.DICE.get(kind)));
+        bag.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        return true;
+    }
+
+    private static List<ItemStack> slots(ItemStack bag) {
+        return new ArrayList<>(bag.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
+                .stream().filter(s -> !s.isEmpty()).toList());
     }
 
     @Override
@@ -59,8 +101,7 @@ public final class DicePouch extends Item {
         } else if (!level.isClientSide) {
             ItemStack other = player.getItemInHand(hand == InteractionHand.MAIN_HAND
                     ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-            var slots = new ArrayList<>(bag.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                    .stream().filter(s -> !s.isEmpty()).toList());
+            var slots = slots(bag);
             if (other.isEmpty() && !slots.isEmpty()) {
                 var inventory = player.getInventory();
                 ItemStack die = slots.getLast();

@@ -7,7 +7,8 @@
       "dev.farkle.gametest.PouchGameTest",
       "dev.farkle.gametest.TableGameTest",
       "dev.farkle.gametest.MatchGameTest",
-      "dev.farkle.gametest.NeighbourGameTest"
+      "dev.farkle.gametest.NeighbourGameTest",
+      "dev.farkle.gametest.StakesGameTest"
     ]
   }
 }

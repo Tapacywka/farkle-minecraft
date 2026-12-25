@@ -110,7 +110,7 @@ public class MatchGameTest implements FabricGameTest {
             config.away = 300;
             var player = atTable(helper);
             use(helper, player);
-            helper.assertValueEqual(TERMS.get(player.getUUID()).rules(), new FarkleConfig.Rules(40, 300), "rules");
+            helper.assertValueEqual(TERMS.get(player.getUUID()).rules(), new FarkleConfig.Rules(40, 300, true), "rules");
             // They change while two people already look at the table.
             var other = atTable(helper);
             use(helper, other);
@@ -118,12 +118,35 @@ public class MatchGameTest implements FabricGameTest {
             duel(helper, player, 2000, List.of());
             duel(helper, other, 2000, List.of());
             for (var each : List.of(player, other)) {
-                helper.assertValueEqual(TERMS.get(each.getUUID()).rules(), new FarkleConfig.Rules(10, 300), "new rules");
+                helper.assertValueEqual(TERMS.get(each.getUUID()).rules(), new FarkleConfig.Rules(10, 300, true), "new rules");
                 TestPlayers.leave(each);
             }
         } finally {
             config.reset(true);
         }
+        helper.succeed();
+    }
+
+    /** Now and then the opponent begins and reaches a low goal before the player has thrown at all. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void theFirstTurnCanWin(GameTestHelper helper) {
+        var player = atTable(helper);
+        var brief = new MatchSettings(1000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BOLD);
+        helper.assertTrue(open(helper, player) == null, "a new table has no match");
+        int lost = 0;
+        for (int i = 0; i < 3000 && lost < 3; i++) {
+            TableNet.receive(player, Request.start(table(helper), brief, List.of(), false));
+            last(helper, player, TableNet.Steps.class);
+            var match = open(helper, player);
+            if (match == null) lost++;
+            else {
+                helper.assertTrue(match.totals().get(1) < brief.target(), "a match that has been won is over");
+                TableNet.receive(player, Request.of(table(helper), Request.Kind.GIVE_UP, 0, 0));
+                SENT.remove(player.getUUID());
+            }
+        }
+        helper.assertTrue(lost > 0, "the opponent has won at once");
+        TestPlayers.leave(player);
         helper.succeed();
     }
 

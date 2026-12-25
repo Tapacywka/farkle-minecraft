@@ -26,11 +26,16 @@ import java.util.UUID;
  * Somebody who lives in this world, stands near a table and would play. Which kinds of creatures do is said by the tag {@code
  * farkle:dice_players}. How well and how boldly they play belongs to them for good; the scoreboard tags {@code farkle.hard},
  * {@code farkle.bold} and so on choose it by hand.
+ *
+ * @param stakes whether they would play for emeralds; they do so once a day
  */
-public record Neighbour(UUID id, String name, Difficulty difficulty, Style style) {
+public record Neighbour(UUID id, String name, Difficulty difficulty, Style style, boolean stakes) {
     public static final TagKey<EntityType<?>> PLAYERS = TagKey.create(Registries.ENTITY_TYPE, FarkleMod.id("dice_players"));
     /** One with this scoreboard tag is never asked. */
     private static final String REFUSES = "farkle.none";
+    /** Followed by the day on which they have played for something last, and by the age of the world then. */
+    private static final String STAKED = "farkle.staked.";
+    private static final int DAY = 24000;
     private static final double HEIGHT = 3;
     /** As many as the menu offers. */
     private static final int MOST = 8;
@@ -39,7 +44,8 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
             UUIDUtil.CODEC.fieldOf("id").forGetter(Neighbour::id),
             Codec.STRING.fieldOf("name").forGetter(Neighbour::name),
             TableNet.byName(Difficulty.class).fieldOf("difficulty").forGetter(Neighbour::difficulty),
-            TableNet.byName(Style.class).fieldOf("style").forGetter(Neighbour::style)
+            TableNet.byName(Style.class).fieldOf("style").forGetter(Neighbour::style),
+            Codec.BOOL.optionalFieldOf("stakes", false).forGetter(Neighbour::stakes)
     ).apply(i, Neighbour::new));
 
     public static Neighbour of(Mob mob) {
@@ -48,7 +54,32 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
         int skill = nature.nextInt(20);
         Difficulty difficulty = skill < 7 ? Difficulty.EASY : skill < 15 ? Difficulty.NORMAL : Difficulty.HARD;
         Style style = Style.values()[nature.nextInt(Style.values().length)];
-        return new Neighbour(mob.getUUID(), mob.getName().getString(), tagged(mob, difficulty), tagged(mob, style));
+        return new Neighbour(mob.getUUID(), mob.getName().getString(), tagged(mob, difficulty), tagged(mob, style),
+                FarkleConfig.get().stakes && !hasStaked(mob));
+    }
+
+    // Another day begins with every morning, and where the sun stands still after as long a time.
+    private static boolean hasStaked(Mob mob) {
+        for (String tag : mob.getTags()) {
+            if (!tag.startsWith(STAKED)) continue;
+            String[] when = tag.substring(STAKED.length()).split("\\.");
+            try {
+                if (Long.parseLong(when[0]) == day(mob) && mob.level().getGameTime() - Long.parseLong(when[1]) < DAY) return true;
+            } catch (RuntimeException e) { // somebody has written it by hand
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long day(Mob mob) {
+        return Math.floorDiv(mob.level().getDayTime(), (long) DAY);
+    }
+
+    /** They play for something now and will not do so again today. */
+    public static void hasPlayedForStakes(Mob mob) {
+        List.copyOf(mob.getTags()).stream().filter(tag -> tag.startsWith(STAKED)).forEach(mob::removeTag);
+        mob.addTag(STAKED + day(mob) + '.' + mob.level().getGameTime());
     }
 
     @SuppressWarnings("unchecked")

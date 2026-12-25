@@ -62,10 +62,18 @@ final class QuietHands {
     /** Carries a die to its row, over the others if need be. */
     void carry(Vector3f from, Vector3f to, boolean over, boolean useLeft, float pace, long now) {
         Hand hand = useLeft ? left : right;
+        move(hand, hand.over(from), hand.over(to), over, pace, now);
+    }
+
+    /** The same for the hand itself, from one place to another. */
+    void move(Vector3f from, Vector3f to, boolean over, boolean useLeft, float pace, long now) {
+        move(useLeft ? left : right, new Vector3f(from), new Vector3f(to), over, pace, now);
+    }
+
+    private static void move(Hand hand, Vector3f from, Vector3f to, boolean over, float pace, long now) {
         int take = Math.round(TAKE * pace), carry = Math.round(CARRY * pace);
-        hand.go(now, hand.over(from), take, .05f);
-        hand.legs.add(new Leg(now + take, carry, hand.over(from), new Vector3f(), new Vector3f(), hand.over(to),
-                over ? -2 : -1));
+        hand.go(now, from, take, .05f);
+        hand.legs.add(new Leg(now + take, carry, from, new Vector3f(), new Vector3f(), to, over ? -2 : -1));
         hand.goHome(now + take + carry, pace);
         hand.free = now + take + carry;
     }

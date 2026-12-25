@@ -5,9 +5,13 @@ import dev.farkle.compat.EasyNpc;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -15,6 +19,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -28,7 +33,7 @@ import java.util.function.BiConsumer;
 @Mod(FarkleMod.ID)
 public final class FarkleNeoForge {
     /** Only the same versions can talk to each other. */
-    private static final String NETWORK = "4";
+    private static final String NETWORK = "5";
 
     public FarkleNeoForge(IEventBus modBus, ModContainer container) {
         FarkleConfig.load(FMLPaths.CONFIGDIR.get());
@@ -36,6 +41,7 @@ public final class FarkleNeoForge {
         modBus.addListener(FarkleNeoForge::register);
         modBus.addListener(FarkleNeoForge::addToCreativeTab);
         modBus.addListener(FarkleNeoForge::registerMessages);
+        modBus.addListener(FarkleNeoForge::addTextures);
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::addDice);
         TableNet.toPlayer = PacketDistributor::sendToPlayer;
         TableNet.toServer = PacketDistributor::sendToServer;
@@ -50,6 +56,12 @@ public final class FarkleNeoForge {
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) FarkleMod.items().forEach(event::accept);
+    }
+
+    /** Players turn them on among the resource packs of the game. */
+    private static void addTextures(AddPackFindersEvent event) {
+        event.addPackFinders(FarkleMod.id("resourcepacks/32x"), PackType.CLIENT_RESOURCES,
+                Component.translatable("farkle.pack.name"), PackSource.BUILT_IN, false, Pack.Position.TOP);
     }
 
     private static void addDice(LootTableLoadEvent event) {

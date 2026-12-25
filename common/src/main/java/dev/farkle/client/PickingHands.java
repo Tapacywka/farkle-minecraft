@@ -26,6 +26,11 @@ final class PickingHands {
         hands.carry(from, to, over, useLeft, PACE, now);
     }
 
+    /** Takes something that is not a die from one place to another; both are those of the hand itself. */
+    void move(Vector3f from, Vector3f to, boolean over, boolean useLeft, float pace, long now) {
+        hands.move(from, to, over, useLeft, pace, now);
+    }
+
     /** The end of the wrist. A hand at rest moves a little towards the die that is looked at. */
     private Vector3f point(boolean useLeft, Vector3f hover, long now) {
         int i = useLeft ? 0 : 1;

@@ -40,7 +40,7 @@
 </p>
 
 <p align="center">
-  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a>
+  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -58,6 +58,7 @@ My mod turns it into something you can touch. The board stands on real blocks, t
 - **Anywhere.** Take a board along and play in a meadow, on a mountain, in the Nether or in the End. Set up the big table in your tavern.
 - **Against anyone.** Another player, somebody who lives nearby or, when there is nobody around, a bot.
 - **With dice of your own.** A pouch holds eighteen of them, and six special kinds lie in the chests of the world.
+- **For something.** Lay emeralds on the table, and the winner sweeps them in.
 - **In plain sight.** Every hand, every die and every throw is seen and heard by all who stand around, at the same moment.
 
 ### The film, scene by scene
@@ -215,6 +216,21 @@ In an empty inn choose **Practice**. The place across the table stays empty, and
 
 Neither changes the dice. They are ordinary and honest.
 
+### For emeralds
+
+Against another player or somebody who lives nearby you can play for something. Choose the stake in the menu before the match. Both of you lay it out at your left hand, where the whole inn can see it. When the match is over, the loser pushes theirs to the middle, and the winner draws everything in.
+
+| Against | Emeralds | A special die |
+|---|---|---|
+| **Another player** | up to 64 | one from each pouch, if you like |
+| **A novice** | up to 4 | — |
+| **A regular** | up to 16 | — |
+| **An expert** | up to 32 | one time in ten they add one of their own when they lose |
+
+Those who live nearby play for emeralds once a day. The weighted die they never give away: it lies in ancient cities only.
+
+Whoever gives up, or does not come back in time, has lost the stake. Break the table, and everybody gets back what is theirs.
+
 ### If somebody gets up
 
 The table remembers the match. Leave the game in the middle of a turn, come back a week later, and everything lies where you left it.
@@ -251,7 +267,7 @@ Between two people the clock is running: **20 seconds** for a decision, or the t
   </tr>
 </table>
 
-A pouch holds 18 dice. Before a match you take it from your belt, pull its neck open with both hands and tip it over. Click a die, and it takes the place of an ordinary one in your six. When you are done, the palm sweeps the others back in and the cord is drawn tight. A match never uses up your dice.
+A pouch holds 18 dice. Before a match you take it from your belt, pull its neck open with both hands and tip it over. Click a die, and it takes the place of an ordinary one in your six. When you are done, the palm sweeps the others back in and the cord is drawn tight. Playing never uses up your dice. Only one that you lay on the table as a stake can be lost.
 
 | | | |
 |:---:|:---:|:---:|
@@ -336,6 +352,8 @@ The current versions of Easy NPC and MCA Reborn ask for a newer NeoForge than my
 
 Update the server and all players together. In Creative mode everything is in the tab of functional blocks, or use `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
+The table and everything on it have the same plain pixels as the world around them. If you like finer wood and leather better, turn on **Farkle: 32×32 textures** among the resource packs of the game. It is part of the mod and only changes what you see yourself. The trailer and the pictures on this page show the finer textures.
+
 <details>
 <summary><b>Settings</b></summary>
 
@@ -359,6 +377,7 @@ Press **O** in the menu of a match, or open them from the list of mods: with [Mo
 | Locals sit down to play | Yes |
 | How far an invitation is heard | 10 blocks |
 | Special dice in chests | Usual |
+| Matches for emeralds and dice | Yes |
 
 The rules of a world belong to its server.
 
@@ -436,7 +455,7 @@ Everything is an ordinary JSON model made of boxes and can be opened in Blockben
 | `models/block/dice_board_ground_0…3` | Those of the board on its own |
 | `models/item/` | Seven dice, the cup, the stool and the pouch: tied, loose and open |
 
-A face as large as a block has 32 by 32 pixels. A die has a texture for each of its faces, the cup, the pouch and the stool have one of 64 by 64 each, and what no face shows is transparent.
+A face as large as a block has 16 by 16 pixels, like those of the game. A die has a texture for each of its faces, the cup, the pouch and the stool have one of 32 by 32 each, and what no face shows is transparent. The same textures with pixels half as large are in `resourcepacks/32x`, the pack that players can turn on.
 
 Small scripts in `tools` draw all of it. They run with Node.js 22 or newer from the root of the project; a build does not need them.
 
@@ -445,7 +464,7 @@ Small scripts in `tools` draw all of it. They run with Node.js 22 or newer from 
 | `node tools/table.mjs` | Makes the table and the board |
 | `node tools/things.mjs` | Makes the dice, the cup, the pouch and the stool |
 | `tools/materials.mjs` | Wood, brass, leather, bone and rope for all of them |
-| `tools/assets.mjs` | Writes textures and JSON in one format |
+| `tools/assets.mjs` | Writes JSON in one format, and every texture in both sizes |
 
 </details>
 
@@ -530,7 +549,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
-  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a>
+  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a> · <a href="CHANGELOG.md">Список изменений</a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -548,6 +567,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 - **Где угодно.** Берите доску с собой и играйте на лугу, на горе, в Незере или в Крае. А в своей таверне поставьте большой стол.
 - **С кем угодно.** С другим игроком, с тем, кто живёт поблизости, а если рядом никого нет — с ботом.
 - **Своими костями.** В мешочек помещается восемнадцать, и шесть особых видов лежат в сундуках мира.
+- **На что-нибудь.** Положите на стол изумруды, и победитель сгребёт их к себе.
 - **У всех на виду.** Каждую руку, каждую кость и каждый бросок видят и слышат все вокруг, в одно и то же мгновение.
 
 ### Ролик по сценам
@@ -705,6 +725,21 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 На кости это не влияет. Они обычные и честные.
 
+### На изумруды
+
+С другим игроком и с теми, кто живёт поблизости, можно играть на ставку. Она выбирается в меню перед партией. Каждый выкладывает свою у левой руки, на виду у всего трактира. Когда партия закончена, проигравший сдвигает свою ставку на середину, а победитель сгребает всё к себе.
+
+| Соперник | Изумруды | Особая кость |
+|---|---|---|
+| **Другой игрок** | до 64 | по одной из мешочка, если захотите |
+| **Новичок** | до 4 | — |
+| **Бывалый** | до 16 | — |
+| **Мастер** | до 32 | проиграв, один раз из десяти добавит свою |
+
+Те, кто живёт поблизости, играют на изумруды раз в день. Утяжелённую кость мастер не отдаст: она лежит только в древних городах.
+
+Кто сдался или не вернулся вовремя, ставку проиграл. Если стол сломать, каждый получит своё обратно.
+
 ### Если кто-то встал
 
 Стол помнит партию. Выйдите из игры посреди хода, вернитесь через неделю — всё лежит так, как вы оставили.
@@ -741,7 +776,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
   </tr>
 </table>
 
-В мешочке помещается 18 костей. Перед партией вы снимаете его с пояса, распускаете горловину двумя руками и переворачиваете. Нажмите на кость, и она займёт место обычной в вашей шестёрке. Когда выбор сделан, ладонь сгребает остальные обратно, и шнурок затягивается. Партия костей не расходует.
+В мешочке помещается 18 костей. Перед партией вы снимаете его с пояса, распускаете горловину двумя руками и переворачиваете. Нажмите на кость, и она займёт место обычной в вашей шестёрке. Когда выбор сделан, ладонь сгребает остальные обратно, и шнурок затягивается. Партия костей не расходует: потерять можно только ту, что вы поставили сами.
 
 | | | |
 |:---:|:---:|:---:|
@@ -826,6 +861,8 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 Сервер и всех игроков обновляйте вместе. В творческом режиме всё лежит на вкладке функциональных блоков; можно и командой: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
+Стол и всё, что на нём, нарисованы такими же простыми пикселями, как мир вокруг. Если вам ближе тонкие дерево и кожа, включите среди наборов ресурсов игры **Farkle: текстуры 32×32**. Набор уже лежит внутри мода и меняет только то, что видите вы сами. В трейлере и на картинках этой страницы — тонкие текстуры.
+
 <details>
 <summary><b>Настройки</b></summary>
 
@@ -849,6 +886,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 | Местные садятся играть | Да |
 | Как далеко слышно приглашение | 10 блоков |
 | Особые кости в сундуках | Обычно |
+| Игра на изумруды и кости | Да |
 
 Правила мира принадлежат его серверу.
 
@@ -926,7 +964,7 @@ cd farkle-minecraft
 | `models/block/dice_board_ground_0…3` | Четверти доски самой по себе |
 | `models/item/` | Семь костей, стаканчик, табурет и мешочек: завязанный, распущенный и открытый |
 
-На грани размером с блок 32 на 32 пикселя. У кости своя текстура на каждую грань, у стаканчика, мешочка и табурета по одной 64 на 64, а то, что не видно ни на одной грани, прозрачно.
+На грани размером с блок 16 на 16 пикселей, как в самой игре. У кости своя текстура на каждую грань, у стаканчика, мешочка и табурета по одной 32 на 32, а то, что не видно ни на одной грани, прозрачно. Те же текстуры с пикселями вдвое мельче лежат в `resourcepacks/32x`: это набор, который игроки включают сами.
 
 Рисуют всё это небольшие скрипты из `tools`. Им нужен Node.js 22 или новее, запускать из корня проекта; для сборки они не нужны.
 
@@ -935,7 +973,7 @@ cd farkle-minecraft
 | `node tools/table.mjs` | Стол и доску |
 | `node tools/things.mjs` | Кости, стаканчик, мешочек и табурет |
 | `tools/materials.mjs` | Дерево, латунь, кожу, кость и шнурок для них всех |
-| `tools/assets.mjs` | Записывает текстуры и JSON в одном виде |
+| `tools/assets.mjs` | Записывает JSON в одном виде, а каждую текстуру в двух размерах |
 
 </details>
 

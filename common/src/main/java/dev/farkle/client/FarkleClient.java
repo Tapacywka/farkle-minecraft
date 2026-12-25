@@ -260,13 +260,19 @@ public final class FarkleClient {
 
     /** How a person playing at one of the tables in sight sits there, or null. */
     static @Nullable PlayerReach.Seat seat(LivingEntity player) {
-        for (var setup : SETUPS.entrySet()) {
-            if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
-            var seat = setup.getValue().seat(player);
-            if (seat != null) return seat;
-        }
+        // The stakes are still on their way when the table is ready for another match.
         DiceTableBlockEntity own = owner.get();
-        var seat = own == null ? null : seat(own, session, player);
+        PlayerReach.Seat seat = own != null && session.pays(player.getUUID()) ? seat(own, session, player) : null;
+        for (var watched : WATCHED.entrySet()) {
+            if (seat != null) return seat;
+            if (watched.getValue().pays(player.getUUID())) seat = seat(watched.getKey(), watched.getValue(), player);
+        }
+        for (var setup : SETUPS.entrySet()) {
+            if (seat != null) return seat;
+            if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
+            seat = setup.getValue().seat(player);
+        }
+        if (seat == null && own != null) seat = seat(own, session, player);
         for (var watched : WATCHED.entrySet()) {
             if (seat != null) break;
             seat = seat(watched.getKey(), watched.getValue(), player);

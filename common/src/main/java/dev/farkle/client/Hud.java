@@ -2,10 +2,14 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.farkle.FarkleMod;
+import dev.farkle.game.DieKind;
+import dev.farkle.game.Stake;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** What the screens at a table are drawn with: colours, backings, marks and the score sheet. */
 final class Hud {
@@ -17,6 +21,12 @@ final class Hud {
     private static final int YOU = 0x6CCBFF, RIVAL = 0xFF7A66;
     /** The score sheet: how high it is and how wide a name may be. */
     static final int SCORE_H = 50, NAME_MAX = 48, RIVAL_MAX = 60;
+    /** The stone in the picture of an emerald, 12 pixels high like the dice: its width and where it begins. */
+    private static final int GEM = 10, GEM_LEFT = 3, GEM_TOP = 2;
+    /** On both sides of an emerald, and between two dice. */
+    private static final int GAP = 4;
+    /** Between what a button does and its key. */
+    static final int KEY_GAP = 6;
     private static final ResourceLocation PANEL = FarkleMod.id("hud_panel");
 
     private Hud() {
@@ -71,17 +81,86 @@ final class Hud {
     }
 
     static void button(GuiGraphics g, Font font, Component label, int x, int y, int w, int fill, boolean hover) {
+        button(g, font, label, "", 0, x, y, w, fill, hover);
+    }
+
+    /**
+     * What a button does and the key for it, together in its middle.
+     *
+     * @param gap how far the key is from the words
+     */
+    static void button(GuiGraphics g, Font font, Component label, String key, int gap, int x, int y, int w, int fill,
+            boolean hover) {
         int edge = hover ? 0xFFFFF3CE : fill == 0 ? 0xFF635543 : fill == GO ? 0xFF88B780 : 0xFFEAC675;
         g.fill(x, y, x + w, y + 20, edge);
         g.fill(x + 1, y + 1, x + w - 1, y + 19, fill == 0 ? 0xFF2C251E : fill);
         if (hover) g.fill(x + 1, y + 1, x + w - 1, y + 19, 0x22FFFFFF);
-        int wide = font.width(label);
+        int words = font.width(label) + gap, wide = words + font.width(key);
         float size = Math.min(1, (w - 6f) / Math.max(1, wide));
         g.pose().pushPose();
-        g.pose().translate(x + w / 2f, y + 10 - 4 * size, 0);
+        g.pose().translate(x + (w - wide * size) / 2, y + 10 - 4 * size, 0);
         g.pose().scale(size, size, 1);
-        g.drawString(font, label, -wide / 2, 0, TEXT);
+        g.drawString(font, label, 0, 0, TEXT);
+        g.drawString(font, key, words, 0, TEXT);
         g.pose().popPose();
+    }
+
+    /** The face of a die in the middle of a button. */
+    static void dieButton(GuiGraphics g, Font font, DieKind kind, int x, int y, int w, boolean chosen, boolean hover) {
+        button(g, font, Component.empty(), x, y, w, chosen ? CHOSEN : 0, hover);
+        g.pose().pushPose();
+        g.pose().translate(x + (w - 12) / 2f, y + 4, 0);
+        RulesPages.die(g, kind, 0, 0, 1, 12);
+        g.pose().popPose();
+    }
+
+    /** A button for this many emeralds. */
+    static void sumButton(GuiGraphics g, Font font, int emeralds, int x, int y, int w, boolean chosen, boolean affords,
+            boolean hover) {
+        button(g, font, Component.empty(), x, y, w, chosen ? CHOSEN : 0, hover);
+        String number = String.valueOf(emeralds);
+        g.pose().pushPose();
+        g.pose().translate(x + (w - sumWidth(font, number)) / 2f, y + 6, 0);
+        sum(g, font, Component.literal(number), 0, 0, affords ? TEXT : OFF);
+        g.pose().popPose();
+        if (affords) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200); // in front of the item
+        g.fill(x + 1, y + 1, x + w - 1, y + 19, 0xA02C251E);
+        g.pose().popPose();
+    }
+
+    /** How wide a text is with an emerald behind it. */
+    static int sumWidth(Font font, String text) {
+        return font.width(text) - 1 + GAP + GEM; // a letter ends with an empty column
+    }
+
+    /** A text with an emerald behind it, as high as the dice beside it and with its middle at that of the line. */
+    static void sum(GuiGraphics g, Font font, Component text, int x, int y, int color) {
+        g.drawString(font, text, x, y, color);
+        g.renderItem(new ItemStack(Items.EMERALD), x + font.width(text) - 1 + GAP - GEM_LEFT, y - 2 - GEM_TOP);
+    }
+
+    static Component name(DieKind kind) {
+        return Component.translatable("item.farkle." + kind.id());
+    }
+
+    static int stakeWidth(Font font, Stake stake) {
+        int sum = stake.emeralds() == 0 ? -GAP : sumWidth(font, String.valueOf(stake.emeralds()));
+        return Math.max(0, sum + (GAP + 12) * stake.dice().size());
+    }
+
+    /** A number of emeralds and the faces of the dice, 12 pixels high around the line of text at this height. */
+    static void stake(GuiGraphics g, Font font, Stake stake, int x, int y) {
+        if (stake.emeralds() > 0) {
+            String number = String.valueOf(stake.emeralds());
+            sum(g, font, Component.literal(number), x, y, TEXT);
+            x += sumWidth(font, number) + GAP;
+        }
+        for (DieKind kind : stake.dice()) {
+            RulesPages.die(g, kind, x, y - 2, 1, 12);
+            x += 12 + GAP;
+        }
     }
 
     /** Whether this point is on a button that begins at (left, top). */

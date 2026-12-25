@@ -34,12 +34,14 @@ public final class FarkleConfig {
      *
      * @param decision seconds for a decision between two people, or 0 for as long as they like
      * @param away     seconds to come back to a match
+     * @param stakes   whether one may play for something
      */
-    public record Rules(int decision, int away) {
-        public static final Rules USUAL = new Rules(TableMatch.DECISION_SECONDS, TableMatch.RETURN_SECONDS);
+    public record Rules(int decision, int away, boolean stakes) {
+        public static final Rules USUAL = new Rules(TableMatch.DECISION_SECONDS, TableMatch.RETURN_SECONDS, true);
         public static final Codec<Rules> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.fieldOf("decision").forGetter(Rules::decision),
-                Codec.INT.fieldOf("away").forGetter(Rules::away)
+                Codec.INT.fieldOf("away").forGetter(Rules::away),
+                Codec.BOOL.optionalFieldOf("stakes", false).forGetter(Rules::stakes)
         ).apply(i, Rules::new));
     }
 
@@ -69,6 +71,8 @@ public final class FarkleConfig {
     public int distance = 10;
     public boolean locals = true;
     public Finds finds = Finds.USUAL;
+    /** People play for emeralds and dice. */
+    public boolean stakes = true;
 
     public static FarkleConfig get() {
         return current;
@@ -119,7 +123,7 @@ public final class FarkleConfig {
     }
 
     public Rules rules() {
-        return new Rules(decision, away);
+        return new Rules(decision, away, stakes);
     }
 
     /** What chests get out of this chance to hold a die. */
@@ -136,6 +140,7 @@ public final class FarkleConfig {
             distance = usual.distance;
             locals = usual.locals;
             finds = usual.finds;
+            stakes = usual.stakes;
         } else {
             size = usual.size;
             volume = usual.volume;

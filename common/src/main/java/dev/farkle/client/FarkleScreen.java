@@ -7,6 +7,7 @@ import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
+import dev.farkle.game.Stake;
 import dev.farkle.table.Pouch;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -50,13 +51,15 @@ public class FarkleScreen extends Screen {
     /** What everything here is drawn on, worked out every frame. */
     private Canvas canvas = new Canvas(1, 1, 1);
     private boolean pendingPouch;
+    /** What the player puts on the table for the match that is about to begin. */
+    private Stake stake = Stake.NONE;
     /** The player has given up and only takes the dice back. */
     private boolean leaving;
 
     FarkleScreen(FarkleSession session) {
         super(Component.translatable("farkle.title"));
         this.session = session;
-        menu = new MatchMenu(session.game.settings, () -> FarkleClient.neighbours(session.table));
+        menu = new MatchMenu(session.game.settings, () -> FarkleClient.neighbours(session.table), MatchMenu.Means::now);
         UUID chosen = FarkleClient.chosen(session.table);
         if (chosen != null) menu.ask(chosen);
         else if (session.partner() != null) menu.ask(session.partner());
@@ -88,17 +91,24 @@ public class FarkleScreen extends Screen {
 
     private void startMatch() {
         if (!session.configuring || session.hasNotice() && !session.invited()) return;
-        var collection = DicePouch.atTable(minecraft.player);
+        Stake paid = session.invited() ? menu.answer(session.rival.stake()) : menu.stake();
+        if (paid == null) return;
+        stake = paid;
+        var collection = DicePouch.atTable(minecraft.player, stakedDie());
         if (!collection.isEmpty()) {
             if (!rulesSeen && FarkleConfig.get().help) {
                 pendingPouch = true;
                 showRules();
-            } else session.selection = new PouchSelection(session, collection);
+            } else session.selection = new PouchSelection(session, collection, stakedDie());
             return;
         }
         begin(List.of());
         hints = List.of();
         if (!rulesSeen && FarkleConfig.get().help) showRules();
+    }
+
+    private @Nullable DieKind stakedDie() {
+        return stake.dice().isEmpty() ? null : stake.dice().getFirst();
     }
 
     /** Against the bot, with somebody nearby, or with the person who made or gets the offer. */
@@ -109,9 +119,9 @@ public class FarkleScreen extends Screen {
         }
         if (session.invited()) {
             session.playPerson(new MatchSettings(session.rival.target(), MatchSettings.DEFAULT.difficulty(),
-                    MatchSettings.DEFAULT.style()), kit);
-        } else if (menu.person()) session.playPerson(menu.settings(), kit);
-        else if (menu.neighbour() != null) session.playNeighbour(menu.settings(), kit, menu.neighbour().id());
+                    MatchSettings.DEFAULT.style()), kit, stake);
+        } else if (menu.person()) session.playPerson(menu.settings(), kit, stake);
+        else if (menu.neighbour() != null) session.playNeighbour(menu.settings(), kit, menu.neighbour().id(), stake);
         else if (session.selection != null) session.beginKit(menu.settings(), session.selection.pouch());
         else session.newGame(menu.settings());
     }
@@ -142,7 +152,7 @@ public class FarkleScreen extends Screen {
         FarkleGame game = session.game;
         list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, this::showRules));
         if (game.phase == FarkleGame.Phase.OVER) {
-            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, true, false, () -> {
+            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, session.stakes.gone(session.frameTime()), false, () -> {
                 session.toMenu();
                 holdKey = -1;
             }));
@@ -191,14 +201,14 @@ public class FarkleScreen extends Screen {
         if (session.selection != null && session.selection.done(session.frameTime())) {
             var pouch = session.selection.pouch();
             if (pouch.end() != Pouch.End.CANCEL
-                    && session.selection.collection.equals(DicePouch.atTable(minecraft.player))) {
+                    && session.selection.collection.equals(DicePouch.atTable(minecraft.player, stakedDie()))) {
                 begin(pouch.kit());
             } else session.selection = null;
             return;
         }
         // The bot waits while the help is open; a throw already in the air still lands.
         if (rulesPage == 0 || session.playsPerson() || session.isThrowing()) session.tick();
-        if (leaving && session.over()) {
+        if (leaving && session.settled()) {
             onClose();
             return;
         }
@@ -238,7 +248,7 @@ public class FarkleScreen extends Screen {
             if (guest != null) {
                 // The table stays in sight while the one across chooses their dice.
                 Hud.line(graphics, font, Component.translatable("farkle.rival.choosing", guest), width, 12);
-                Hud.line(graphics, font, Component.translatable("farkle.rival.cancel"), width, height - 18);
+                Hud.line(graphics, font, Component.translatable("farkle.rival.cancel").append("  Esc"), width, height - 18);
             } else if (session.hasNotice()) menu.renderNotice(graphics, font, width, height, x, y, session.rival);
             else menu.render(graphics, font, width, height, x, y);
             return;
@@ -279,7 +289,20 @@ public class FarkleScreen extends Screen {
         Hud.scoreTable(g, font, 0, 0, name, rivalName(), game.settings.target(), game.totals[FarkleGame.HOST],
                 game.totals[FarkleGame.RIVAL],
                 you ? game.turnScore : 0, you ? 0 : game.turnScore, you ? selection : 0, you ? 0 : selection);
+        if (!session.stakes.isEmpty()) drawStakes(g, game);
         g.pose().popPose();
+    }
+
+    // A line above the score sheet: what lies on the table, and who gets it in the end.
+    private void drawStakes(GuiGraphics g, FarkleGame game) {
+        boolean over = game.phase == FarkleGame.Phase.OVER, won = over && game.winner == FarkleGame.HOST;
+        Stake shown = over && !won ? session.stakes.of(FarkleGame.HOST) : session.stakes.pot();
+        if (won) shown = shown.plus(Stake.of(0, session.gift));
+        Component title = Component.translatable("farkle.stake." + (!over ? "table" : won ? "won" : "lost"));
+        int wide = Math.max(Hud.scoreWidth(font, playerName(), rivalName()), font.width(title) + 8 + Hud.stakeWidth(font, shown));
+        Hud.panel(g, 0, -34, wide, 10);
+        g.drawString(font, title, 0, -33, Hud.GOLD);
+        Hud.stake(g, font, shown, wide - Hud.stakeWidth(font, shown), -33);
     }
 
     // One line in the middle of the top edge, quiet while a throw is played. Below it runs the time to decide.
@@ -373,7 +396,10 @@ public class FarkleScreen extends Screen {
                 return Component.translatable("farkle.rival." + session.rival.phase().name().toLowerCase(Locale.ROOT),
                         session.rival.name());
             }
-            if (game.winner == FarkleGame.HOST) return Component.translatable("farkle.win");
+            if (game.winner == FarkleGame.HOST) {
+                return session.gift == null ? Component.translatable("farkle.win")
+                        : Component.translatable("farkle.stake.gift", rivalName(), Hud.name(session.gift));
+            }
             return session.rival == null ? Component.translatable("farkle.lose")
                     : Component.translatable("farkle.rival.wins", session.rival.name());
         }
@@ -474,7 +500,7 @@ public class FarkleScreen extends Screen {
             return true;
         }
         if (session.configuring && rulesPage == 0) {
-            return menuAction(session.hasNotice() ? MatchMenu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
+            return menuAction(session.hasNotice() ? menu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
         }
         if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
             turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);

@@ -11,6 +11,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -47,6 +48,11 @@ public final class TableNet {
             byName(MatchSettings.Style.class).fieldOf("style").forGetter(MatchSettings::style)
     ).apply(i, MatchSettings::new));
 
+    public static final Codec<Stake> STAKE = RecordCodecBuilder.create(i -> i.group(
+            Codec.intRange(0, 1 << 20).optionalFieldOf("emeralds", 0).forGetter(Stake::emeralds),
+            byName(DieKind.class).listOf().optionalFieldOf("dice", List.of()).forGetter(Stake::dice)
+    ).apply(i, Stake::new));
+
     public static final Codec<MatchState> MATCH = RecordCodecBuilder.create(i -> i.group(
             SETTINGS.fieldOf("settings").forGetter(MatchState::settings),
             KIT.fieldOf("kit").forGetter(MatchState::kit),
@@ -58,7 +64,8 @@ public final class TableNet {
             Codec.INT.fieldOf("move").forGetter(MatchState::move),
             Codec.BOOL.optionalFieldOf("duel", false).forGetter(MatchState::duel),
             KIT.optionalFieldOf("rival_kit", FarkleGame.ORDINARY).forGetter(MatchState::rivalKit),
-            Codec.intRange(0, 1).optionalFieldOf("current", 0).forGetter(MatchState::current)
+            Codec.intRange(0, 1).optionalFieldOf("current", 0).forGetter(MatchState::current),
+            STAKE.listOf(2, 2).optionalFieldOf("stakes", Stake.NOTHING).forGetter(MatchState::stakes)
     ).apply(i, MatchState::new));
 
     private static final Codec<TurnStep> STEP = RecordCodecBuilder.create(i -> i.group(
@@ -106,8 +113,13 @@ public final class TableNet {
      * @param id     the opponent in a match, whose hands are shown
      * @param target the goal this person offers to play to, or 0
      * @param facing where the addressee looks from their seat, a horizontal direction index, or -1 to choose freely
+     * @param stake  what this person offers to play for
      */
-    public record Rival(Phase phase, String name, Optional<UUID> id, int target, int facing) {
+    public record Rival(Phase phase, String name, Optional<UUID> id, int target, int facing, Stake stake) {
+        public Rival(Phase phase, String name, Optional<UUID> id, int target, int facing) {
+            this(phase, name, id, target, facing, Stake.NONE);
+        }
+
         public enum Phase {
             /** The table is taken by somebody who does not look for an opponent. */
             BUSY,
@@ -132,7 +144,8 @@ public final class TableNet {
                 Codec.STRING.fieldOf("name").forGetter(Rival::name),
                 UUIDUtil.CODEC.optionalFieldOf("id").forGetter(Rival::id),
                 Codec.INT.fieldOf("target").forGetter(Rival::target),
-                Codec.intRange(-1, 3).fieldOf("facing").forGetter(Rival::facing)
+                Codec.intRange(-1, 3).fieldOf("facing").forGetter(Rival::facing),
+                STAKE.optionalFieldOf("stake", Stake.NONE).forGetter(Rival::stake)
         ).apply(i, Rival::new));
     }
 
@@ -141,9 +154,10 @@ public final class TableNet {
      *
      * @param hover     the die the player points at while choosing, or -1
      * @param neighbour somebody nearby who is asked to play a match that starts
+     * @param stake     what the player puts on the table for it
      */
     public record Request(BlockPos table, Kind kind, int move, int mask, int hover, MatchSettings settings, List<DieKind> kit,
-                          boolean duel, Optional<UUID> neighbour)
+                          boolean duel, Optional<UUID> neighbour, Stake stake)
             implements CustomPacketPayload {
         public enum Kind {
             OPEN, START, PICK, ROLL, BANK,
@@ -162,26 +176,33 @@ public final class TableNet {
                 SETTINGS.optionalFieldOf("settings", MatchSettings.DEFAULT).forGetter(Request::settings),
                 KIT.optionalFieldOf("kit", FarkleGame.ORDINARY).forGetter(Request::kit),
                 Codec.BOOL.optionalFieldOf("duel", false).forGetter(Request::duel),
-                UUIDUtil.CODEC.optionalFieldOf("neighbour").forGetter(Request::neighbour)
+                UUIDUtil.CODEC.optionalFieldOf("neighbour").forGetter(Request::neighbour),
+                STAKE.optionalFieldOf("stake", Stake.NONE).forGetter(Request::stake)
         ).apply(i, Request::new)));
 
         public static Request start(BlockPos table, MatchSettings settings, List<DieKind> kit, boolean duel) {
             return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, duel,
-                    Optional.empty());
+                    Optional.empty(), Stake.NONE);
         }
 
         public static Request ask(BlockPos table, MatchSettings settings, List<DieKind> kit, UUID neighbour) {
             return new Request(table, Kind.START, 0, 0, -1, settings, kit.isEmpty() ? FarkleGame.ORDINARY : kit, false,
-                    Optional.of(neighbour));
+                    Optional.of(neighbour), Stake.NONE);
         }
 
         public static Request of(BlockPos table, Kind kind, int move, int mask) {
-            return new Request(table, kind, move, mask, -1, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false, Optional.empty());
+            return new Request(table, kind, move, mask, -1, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false, Optional.empty(),
+                    Stake.NONE);
         }
 
         public static Request pick(BlockPos table, int move, int mask, int hover) {
             return new Request(table, Kind.PICK, move, mask, hover, MatchSettings.DEFAULT, FarkleGame.ORDINARY, false,
-                    Optional.empty());
+                    Optional.empty(), Stake.NONE);
+        }
+
+        /** The same for a stake. */
+        public Request playingFor(Stake stake) {
+            return new Request(table, kind, move, mask, hover, settings, kit, duel, neighbour, stake);
         }
 
         @Override
@@ -193,7 +214,8 @@ public final class TableNet {
     /**
      * What the player does with their dice pouch before a match, for the others to see.
      *
-     * @param die the die it is about, numbered as in {@link Pouch}
+     * @param die the die it is about, numbered as in {@link Pouch}; when it opens, the {@link DieKind} that is kept back as
+     *            a stake, or -1
      */
     public record Handle(BlockPos table, Act act, int die, float yaw, float pitch) implements CustomPacketPayload {
         public enum Act { OPEN, SWAP, LIFT, TURN, PUT_BACK, CANCEL, THROW, STOW }
@@ -265,14 +287,23 @@ public final class TableNet {
         }
     }
 
-    /** What happened after the player's decision, to be animated in order. */
-    public record Steps(BlockPos table, int move, List<TurnStep> steps) implements CustomPacketPayload {
+    /**
+     * What happened after the player's decision, to be animated in order.
+     *
+     * @param gift a die the winner gets besides the stakes, once the match is over
+     */
+    public record Steps(BlockPos table, int move, List<TurnStep> steps, Optional<DieKind> gift) implements CustomPacketPayload {
         public static final Type<Steps> TYPE = new Type<>(FarkleMod.id("steps"));
         public static final StreamCodec<ByteBuf, Steps> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Steps::table),
                 Codec.INT.fieldOf("move").forGetter(Steps::move),
-                STEP.listOf().fieldOf("steps").forGetter(Steps::steps)
+                STEP.listOf().fieldOf("steps").forGetter(Steps::steps),
+                byName(DieKind.class).optionalFieldOf("gift").forGetter(Steps::gift)
         ).apply(i, Steps::new)));
+
+        public Steps(BlockPos table, int move, List<TurnStep> steps) {
+            this(table, move, steps, Optional.empty());
+        }
 
         @Override
         public Type<Steps> type() {

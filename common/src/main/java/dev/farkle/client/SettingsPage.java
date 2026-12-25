@@ -59,9 +59,19 @@ final class SettingsPage {
             Row.yes("locals", () -> config.locals, v -> config.locals = v),
             Row.numbers("distance", FarkleConfig.DISTANCES, v -> Component.translatable("farkle.settings.blocks", v),
                     () -> config.distance, v -> config.distance = v),
-            Row.names("finds", Finds.values(), () -> config.finds, v -> config.finds = v));
+            Row.names("finds", Finds.values(), () -> config.finds, v -> config.finds = v),
+            Row.yes("stakes", () -> config.stakes, v -> config.stakes = v));
     private boolean rules;
     private int focus, left, top;
+
+    /** Where the choice i of n begins, and how wide it is. */
+    private static int start(int i, int n) {
+        return LABELS + (WIDTH - LABELS) * i / n;
+    }
+
+    private static int wide(int i, int n) {
+        return start(i + 1, n) - start(i, n) - 2;
+    }
 
     private static Component text(String key) {
         return Component.translatable("farkle.settings." + key);
@@ -117,8 +127,10 @@ final class SettingsPage {
         for (int i = 0; i < 2; i++) if (Hud.inside(x, y, 2 + i * WIDTH / 2, 32, WIDTH / 2 - 4)) turn(i == 1);
         List<Row> rows = rows();
         for (int row = 0; row < rows.size(); row++) {
-            int size = rows.get(row).size, step = (WIDTH - LABELS) / size;
-            for (int i = 0; i < size; i++) if (Hud.inside(x, y, LABELS + i * step, TOP + row * STEP, step - 2)) choose(row, i);
+            int size = rows.get(row).size;
+            for (int i = 0; i < size; i++) {
+                if (Hud.inside(x, y, start(i, size), TOP + row * STEP, wide(i, size))) choose(row, i);
+            }
         }
         if (Hud.inside(x, y, 2, BUTTONS, 120) && allowed()) config.reset(rules);
         return Hud.inside(x, y, 126, BUTTONS, WIDTH - 128) ? Action.CLOSE : Action.NONE;
@@ -141,7 +153,7 @@ final class SettingsPage {
         boolean allowed = allowed();
         for (int row = 0; row < rows.size(); row++) {
             Row r = rows.get(row);
-            int t = TOP + row * STEP, step = (WIDTH - LABELS) / r.size;
+            int t = TOP + row * STEP;
             if (Hud.inside(x, y, 0, t, WIDTH)) focus = row;
             if (focus == row) g.fill(0, t + 2, 2, t + 18, 0xFFEAC675);
             Component name = text(r.key);
@@ -152,15 +164,16 @@ final class SettingsPage {
             g.drawString(font, name, 0, 0, focus == row ? Hud.GOLD : Hud.TEXT);
             g.pose().popPose();
             for (int i = 0; i < r.size; i++) {
-                int l = LABELS + i * step;
-                Hud.button(g, font, r.label.apply(i), l, t, step - 2, r.chosen.getAsInt() == i ? Hud.CHOSEN : 0,
-                        allowed && Hud.inside(x, y, l, t, step - 2));
+                int l = start(i, r.size), w = wide(i, r.size);
+                Hud.button(g, font, r.label.apply(i), l, t, w, r.chosen.getAsInt() == i ? Hud.CHOSEN : 0,
+                        allowed && Hud.inside(x, y, l, t, w));
             }
         }
         Component note = allowed ? text(rows.get(focus).key + ".more") : text("remote");
         g.drawCenteredString(font, note, WIDTH / 2, BUTTONS - 12, allowed ? Hud.NOTE : Hud.WARN);
         Hud.button(g, font, text("reset"), 2, BUTTONS, 120, 0, allowed && Hud.inside(x, y, 2, BUTTONS, 120));
-        Hud.button(g, font, text("done"), 126, BUTTONS, WIDTH - 128, Hud.GO, Hud.inside(x, y, 126, BUTTONS, WIDTH - 128));
+        Hud.button(g, font, text("done"), "Enter", Hud.KEY_GAP, 126, BUTTONS, WIDTH - 128, Hud.GO,
+                Hud.inside(x, y, 126, BUTTONS, WIDTH - 128));
         g.drawCenteredString(font, text("controls"), WIDTH / 2, BUTTONS + 26, 0xFFC1B49D);
         g.pose().popPose();
     }

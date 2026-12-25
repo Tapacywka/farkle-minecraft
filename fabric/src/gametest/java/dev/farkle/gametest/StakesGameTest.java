@@ -1,0 +1,324 @@
+package dev.farkle.gametest;
+
+import dev.farkle.DicePouch;
+import dev.farkle.FarkleConfig;
+import dev.farkle.FarkleMod;
+import dev.farkle.block.DiceTableBlockEntity;
+import dev.farkle.game.DieKind;
+import dev.farkle.game.FarkleRules;
+import dev.farkle.game.MatchSettings;
+import dev.farkle.game.MatchState;
+import dev.farkle.game.Stake;
+import dev.farkle.table.Neighbour;
+import dev.farkle.table.Purse;
+import dev.farkle.table.TableNet;
+import dev.farkle.table.TableNet.Request;
+import dev.farkle.table.TableNet.Rival;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.Blocks;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Emeralds and dice that people play for: none are lost, none are made, and they always end up with somebody. */
+public class StakesGameTest implements FabricGameTest {
+    private static final String BATCH = "stakes";
+    private static final MatchSettings SHORT = new MatchSettings(1000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED);
+
+    private static BlockPos table(GameTestHelper helper) {
+        return helper.absolutePos(TableGameTest.ORIGIN);
+    }
+
+    private static DiceTableBlockEntity entity(GameTestHelper helper) {
+        return (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
+    }
+
+    /** Puts these into the pockets of the player, the dice into a pouch. */
+    private static void rich(ServerPlayer player, int emeralds, DieKind... dice) {
+        player.getInventory().clearContent();
+        for (int left = emeralds; left > 0; left -= 64) player.getInventory().add(new ItemStack(Items.EMERALD, Math.min(64, left)));
+        if (dice.length == 0) return;
+        var pouch = new ItemStack(FarkleMod.POUCH);
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
+                Arrays.stream(dice).map(kind -> new ItemStack(FarkleMod.DICE.get(kind))).toList()));
+        player.getInventory().add(pouch);
+    }
+
+    private static void has(GameTestHelper helper, ServerPlayer player, int emeralds, DieKind... dice) {
+        helper.assertValueEqual(Purse.emeralds(player), emeralds, "emeralds of " + player.getScoreboardName());
+        helper.assertValueEqual(DicePouch.atTable(player).stream().sorted().toList(), Arrays.stream(dice).sorted().toList(),
+                "dice of " + player.getScoreboardName());
+    }
+
+    private static TableNet.State state(ServerPlayer player) {
+        return MatchGameTest.SENT.getOrDefault(player.getUUID(), List.of()).stream().filter(TableNet.State.class::isInstance)
+                .map(TableNet.State.class::cast).reduce((a, b) -> b).orElseThrow();
+    }
+
+    private static void offer(GameTestHelper helper, ServerPlayer player, List<DieKind> kit, Stake stake) {
+        MatchGameTest.SENT.remove(player.getUUID());
+        TableNet.receive(player, Request.start(table(helper), SHORT, kit, true).playingFor(stake));
+    }
+
+    private static void ask(GameTestHelper helper, ServerPlayer player, Request.Kind kind) {
+        TableNet.receive(player, Request.of(table(helper), kind, 0, 0));
+    }
+
+    private static MatchState match(GameTestHelper helper, ServerPlayer player) {
+        MatchGameTest.SENT.remove(player.getUUID());
+        MatchGameTest.use(helper, player);
+        return state(player).match().orElse(null);
+    }
+
+    /** What scores best is picked and written down at once. */
+    private static void bank(GameTestHelper helper, ServerPlayer player, MatchState state) {
+        int free = ~state.kept() & 63, mask = 0;
+        int best = FarkleRules.bestSelection(FarkleRules.pick(state.dice().stream().mapToInt(d -> d).toArray(), free));
+        for (int i = 0, k = 0; i < 6; i++) if ((free >> i & 1) != 0 && (best >> k++ & 1) != 0) mask |= 1 << i;
+        TableNet.receive(player, Request.of(table(helper), Request.Kind.BANK, state.move(), mask));
+    }
+
+    /** Two people who play for this. */
+    private static void begin(GameTestHelper helper, ServerPlayer host, Stake first, ServerPlayer guest, Stake second) {
+        MatchGameTest.use(helper, host);
+        offer(helper, host, List.of(), first);
+        MatchGameTest.use(helper, guest);
+        helper.assertValueEqual(state(guest).rival().orElseThrow().stake(), first, "what the guest is told");
+        offer(helper, guest, List.of(), second);
+        var begun = state(host).match().orElseThrow();
+        helper.assertValueEqual(begun.stakes(), List.of(first, second), "stakes");
+        helper.assertValueEqual(state(guest).match().orElseThrow().stakes(), List.of(second, first), "from the other side");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void theWinnerTakesEverything(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 40, DieKind.LUCKY, DieKind.EVEN);
+        rich(guest, 20, DieKind.PIE);
+        begin(helper, host, Stake.of(16, DieKind.LUCKY), guest, Stake.of(16, DieKind.PIE));
+        has(helper, host, 24, DieKind.EVEN);
+        has(helper, guest, 4);
+        MatchGameTest.reload(helper); // the stakes survive a restart
+        for (int turn = 0;; turn++) {
+            helper.assertTrue(turn < 400, "the duel ends");
+            var mine = match(helper, host);
+            if (mine == null) break;
+            var player = mine.current() == 0 ? host : guest;
+            bank(helper, player, player == host ? mine : match(helper, guest));
+            if (match(helper, host) == null) {
+                var loser = player == host ? guest : host;
+                has(helper, player, player == host ? 56 : 36,
+                        player == host ? new DieKind[]{DieKind.LUCKY, DieKind.EVEN, DieKind.PIE}
+                                : new DieKind[]{DieKind.LUCKY, DieKind.PIE});
+                has(helper, loser, loser == host ? 24 : 4, loser == host ? new DieKind[]{DieKind.EVEN} : new DieKind[0]);
+                break;
+            }
+        }
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void nobodyPlaysForWhatTheyDoNotHave(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 16, DieKind.LUCKY);
+        rich(guest, 100, DieKind.PIE);
+        MatchGameTest.use(helper, host);
+        var lucky = new ArrayList<>(Collections.nCopies(6, DieKind.ORDINARY));
+        lucky.set(0, DieKind.LUCKY);
+        for (Stake wrong : List.of(new Stake(32, List.of()), new Stake(5, List.of()), new Stake(-4, List.of()),
+                Stake.of(4, DieKind.WEIGHTED), Stake.of(4, DieKind.ORDINARY),
+                new Stake(4, List.of(DieKind.LUCKY, DieKind.LUCKY)))) {
+            offer(helper, host, List.of(), wrong);
+            helper.assertTrue(state(host).rival().isEmpty(), "no offer for " + wrong);
+        }
+        offer(helper, host, lucky, Stake.of(4, DieKind.LUCKY));
+        helper.assertTrue(state(host).rival().isEmpty(), "a die is played with or for, not both");
+
+        offer(helper, host, List.of(), Stake.of(16, DieKind.LUCKY));
+        MatchGameTest.use(helper, guest);
+        for (Stake wrong : List.of(Stake.NONE, Stake.of(16, null), Stake.of(8, DieKind.PIE), Stake.of(16, DieKind.LUCKY))) {
+            offer(helper, guest, List.of(), wrong);
+            helper.assertValueEqual(state(guest).rival().orElseThrow().phase(), Rival.Phase.INVITED, "not an answer: " + wrong);
+        }
+        has(helper, host, 16, DieKind.LUCKY);
+        has(helper, guest, 100, DieKind.PIE);
+        // The host has spent it before anybody came.
+        rich(host, 15, DieKind.LUCKY);
+        offer(helper, guest, List.of(), Stake.of(16, DieKind.PIE));
+        helper.assertTrue(state(guest).match().isEmpty() && state(host).rival().isEmpty(), "the offer is gone");
+        has(helper, host, 15, DieKind.LUCKY);
+        has(helper, guest, 100, DieKind.PIE);
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void theTableKeepsWhatNobodyTakes(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 8);
+        rich(guest, 8);
+        begin(helper, host, Stake.of(8, null), guest, Stake.of(8, null));
+        var home = host.position();
+        host.moveTo(home.x + 30, home.y, home.z);
+        ask(helper, guest, Request.Kind.GIVE_UP);
+        has(helper, host, 0);
+        has(helper, guest, 0);
+        MatchGameTest.reload(helper);
+        host.moveTo(home.x, home.y, home.z);
+        helper.startSequence().thenIdle(12).thenExecute(() -> {
+            has(helper, host, 16);
+            has(helper, guest, 0);
+            for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void aBrokenTableGivesEverythingBack(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 70, DieKind.LUCKY);
+        rich(guest, 64, DieKind.ODD);
+        begin(helper, host, Stake.of(64, DieKind.LUCKY), guest, Stake.of(64, DieKind.ODD));
+        guest.moveTo(guest.getX() + 30, guest.getY(), guest.getZ());
+        helper.getLevel().destroyBlock(helper.absolutePos(TableGameTest.part(3)), false);
+        has(helper, host, 70, DieKind.LUCKY);
+        has(helper, guest, 0);
+        helper.assertValueEqual(TestPlayers.dropped(helper, Items.EMERALD).stream().mapToInt(e -> e.getItem().getCount()).sum(), 64,
+                "emeralds where the table was");
+        helper.assertValueEqual(TestPlayers.dropped(helper, FarkleMod.DICE.get(DieKind.ODD)).size(), 1, "and the die");
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "no stakes")
+    public void aWorldCanDoWithout(GameTestHelper helper) {
+        var config = FarkleConfig.get();
+        try {
+            config.stakes = false;
+            var host = MatchGameTest.atTable(helper);
+            rich(host, 16);
+            MatchGameTest.use(helper, host);
+            offer(helper, host, List.of(), Stake.of(16, null));
+            helper.assertValueEqual(state(host).rival().orElseThrow().stake(), Stake.NONE, "stake");
+            helper.assertFalse(Neighbour.of(helper.spawn(EntityType.VILLAGER, new BlockPos(1, 2, 6))).stakes(), "nor with others");
+            TestPlayers.leave(host);
+        } finally {
+            config.reset(true);
+        }
+        helper.succeed();
+    }
+
+    // --- with those who live in the world ---
+
+    private static Villager neighbour(GameTestHelper helper, String skill) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+        var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 2, 6));
+        villager.addTag("farkle." + skill);
+        return villager;
+    }
+
+    /** The goal is so far away that the neighbour cannot win before the player has had a turn. */
+    private static MatchState play(GameTestHelper helper, ServerPlayer player, Villager villager, int emeralds) {
+        MatchGameTest.use(helper, player);
+        MatchGameTest.SENT.remove(player.getUUID());
+        var far = new MatchSettings(10000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED);
+        TableNet.receive(player, Request.ask(table(helper), far, List.of(), villager.getUUID()).playingFor(Stake.of(emeralds, null)));
+        return state(player).match().orElseThrow();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    public void aNeighbourPlaysForStakesOnceADay(GameTestHelper helper) {
+        var player = MatchGameTest.atTable(helper);
+        var villager = neighbour(helper, "normal");
+        rich(player, 50);
+        helper.assertTrue(play(helper, player, villager, 32).stakes().equals(Stake.NOTHING), "that is too much for them");
+        ask(helper, player, Request.Kind.LEAVE);
+        helper.assertValueEqual(play(helper, player, villager, 16).stakes(), Collections.nCopies(2, Stake.of(16, null)), "stakes");
+        has(helper, player, 34);
+        ask(helper, player, Request.Kind.LEAVE); // before they have come
+        has(helper, player, 50);
+        helper.assertTrue(Neighbour.of(villager).stakes(), "nothing has been played for yet");
+        play(helper, player, villager, 16);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(entity(helper).isAttended(villager.getUUID()), "not there yet"))
+                .thenIdle(2).thenExecute(() -> {
+            helper.assertFalse(Neighbour.of(villager).stakes(), "enough for today");
+            for (int turn = 0; turn < 400; turn++) {
+                var state = match(helper, player);
+                if (state == null) break;
+                bank(helper, player, state);
+            }
+            int now = Purse.emeralds(player);
+            helper.assertTrue(match(helper, player) == null && (now == 34 || now == 66), "won or lost all: " + now);
+            helper.assertTrue(play(helper, player, villager, 4).stakes().equals(Stake.NOTHING), "only for fun after that");
+            has(helper, player, now);
+            helper.getLevel().setDayTime(helper.getLevel().getDayTime() + 24000);
+            helper.assertTrue(Neighbour.of(villager).stakes(), "another day");
+            TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    public void whoeverGivesUpPays(GameTestHelper helper) {
+        var player = MatchGameTest.atTable(helper);
+        var villager = neighbour(helper, "hard");
+        rich(player, 32);
+        play(helper, player, villager, 32);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(entity(helper).isAttended(villager.getUUID()), "not there yet"))
+                .thenIdle(2).thenExecute(() -> {
+            ask(helper, player, Request.Kind.GIVE_UP);
+            has(helper, player, 0);
+            TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    public void nothingGoesToTheDead(GameTestHelper helper) {
+        var player = MatchGameTest.atTable(helper);
+        var villager = neighbour(helper, "easy");
+        rich(player, 4);
+        play(helper, player, villager, 4);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(entity(helper).isAttended(villager.getUUID()), "not there yet"))
+                .thenIdle(2).thenExecute(() -> {
+            has(helper, player, 0);
+            villager.discard();
+            ask(helper, player, Request.Kind.GIVE_UP);
+            has(helper, player, 4);
+            TestPlayers.leave(player);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void messagesAboutStakesArriveUnchanged(GameTestHelper helper) {
+        var at = new BlockPos(5, 6, 7);
+        var stake = Stake.of(64, DieKind.WEIGHTED);
+        var plain = Collections.nCopies(6, DieKind.ORDINARY);
+        var state = new MatchState(SHORT, plain, List.of(1, 2), List.of(1, 2, 3, 4, 5, 6), 0, 0, 1, 1, true, plain, 0,
+                List.of(stake, Stake.of(64, DieKind.EVEN)));
+        MatchGameTest.travels(helper, Request.CODEC, Request.start(at, SHORT, plain, true).playingFor(stake));
+        MatchGameTest.travels(helper, TableNet.State.CODEC, new TableNet.State(at, true, Optional.of(state),
+                Optional.of(new Rival(Rival.Phase.INVITED, "rival", Optional.of(new UUID(7, -9)), 4000, 3, stake))));
+        MatchGameTest.travels(helper, TableNet.Steps.CODEC, new TableNet.Steps(at, 9, List.of(), Optional.of(DieKind.PIE)));
+        helper.succeed();
+    }
+}

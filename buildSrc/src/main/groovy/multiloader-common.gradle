@@ -3,8 +3,13 @@ plugins {
     id 'maven-publish'
 }
 
+// The files are called farkle-v0.3.0+mc1.21.1-fabric.jar. The version of the mod itself is only 0.3.0.
 base {
-    archivesName = "${mod_id}-${project.name}-${minecraft_version}"
+    archivesName = mod_id
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "v${version}+mc${minecraft_version}-${project.name}"
 }
 
 java {
@@ -45,7 +50,7 @@ repositories {
 
 ['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements'].each { variant ->
     configurations."$variant".outgoing {
-        capability("$group:${base.archivesName.get()}:$version")
+        capability("$group:$mod_id-${project.name}:$version")
         capability("$group:$mod_id-${project.name}-${minecraft_version}:$version")
         capability("$group:$mod_id:$version")
     }
@@ -69,9 +74,9 @@ jar {
         attributes([
                 'Specification-Title'   : mod_name,
                 'Specification-Vendor'  : mod_author,
-                'Specification-Version' : project.jar.archiveVersion,
+                'Specification-Version' : version,
                 'Implementation-Title'  : project.name,
-                'Implementation-Version': project.jar.archiveVersion,
+                'Implementation-Version': version,
                 'Implementation-Vendor' : mod_author,
                 'Built-On-Minecraft'    : minecraft_version
         ])
@@ -105,7 +110,7 @@ processResources {
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            artifactId base.archivesName.get()
+            artifactId "${mod_id}-${project.name}-${minecraft_version}"
             from components.java
         }
     }

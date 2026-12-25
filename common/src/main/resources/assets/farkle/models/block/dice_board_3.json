@@ -10,17 +10,17 @@
       "from": [0, 14, 0],
       "to": [13.5, 14.5, 13.5],
       "faces": {
-        "south": { "uv": [8, 1.75, 14.75, 2], "texture": "#frame" },
-        "east": { "uv": [1.25, 1.75, 8, 2], "texture": "#frame" }
+        "south": { "uv": [8, 1.5, 14.75, 1.75], "texture": "#frame" },
+        "east": { "uv": [1.25, 1.5, 8, 1.75], "texture": "#frame" }
       }
     },
     {
       "from": [0, 14.5, 0],
       "to": [14, 16, 14],
       "faces": {
-        "south": { "uv": [8, 0.75, 15, 1.5], "texture": "#frame" },
-        "east": { "uv": [1, 0.75, 8, 1.5], "texture": "#frame" },
-        "up": { "uv": [8, 8, 15.84, 15.84], "texture": "#field" },
+        "south": { "uv": [8, 3, 15, 3.75], "texture": "#frame" },
+        "east": { "uv": [1, 3, 8, 3.75], "texture": "#frame" },
+        "up": { "uv": [7, 7, 14, 14], "texture": "#field" },
         "down": { "uv": [0, 9, 7, 16], "texture": "#frame" }
       }
     },
@@ -28,27 +28,27 @@
       "from": [12.5, 16, 12.5],
       "to": [14, 17, 14],
       "faces": {
-        "south": { "uv": [14.25, 2, 15, 2.5], "texture": "#frame" },
-        "east": { "uv": [1, 2, 1.75, 2.5], "texture": "#frame" },
-        "up": { "uv": [15, 15, 16, 16], "texture": "#field" }
+        "south": { "uv": [14.25, 7, 15, 7.5], "texture": "#frame" },
+        "east": { "uv": [1, 7, 1.75, 7.5], "texture": "#frame" },
+        "up": { "uv": [13.25, 15.25, 14, 16], "texture": "#field" }
       }
     },
     {
       "from": [0, 16, 12.5],
       "to": [12.5, 17, 14],
       "faces": {
-        "north": { "uv": [1.75, 0, 8, 0.5], "texture": "#frame" },
-        "south": { "uv": [8, 0, 14.25, 0.5], "texture": "#frame" },
-        "up": { "uv": [8, 15, 15, 16], "texture": "#field" }
+        "north": { "uv": [1.75, 7, 8, 7.5], "texture": "#frame" },
+        "south": { "uv": [8, 7, 14.25, 7.5], "texture": "#frame" },
+        "up": { "uv": [7, 15.25, 13.25, 16], "texture": "#field" }
       }
     },
     {
       "from": [12.5, 16, 0],
       "to": [14, 17, 12.5],
       "faces": {
-        "west": { "uv": [8, 0, 14.25, 0.5], "texture": "#frame" },
-        "east": { "uv": [1.75, 0, 8, 0.5], "texture": "#frame" },
-        "up": { "uv": [15, 8, 16, 15], "texture": "#field" }
+        "west": { "uv": [8, 7, 14.25, 7.5], "texture": "#frame" },
+        "east": { "uv": [1.75, 7, 8, 7.5], "texture": "#frame" },
+        "up": { "uv": [15.25, 6.5, 16, 12.75], "texture": "#field" }
       }
     }
   ]

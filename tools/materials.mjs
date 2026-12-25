@@ -10,8 +10,26 @@ export const THREAD = [214, 154, 88], HOLE = [80, 38, 22];
 export const BRASS = [[230, 174, 96], [206, 146, 73], [172, 113, 52], [126, 77, 36]];
 export const ROPE = [[228, 178, 106], [204, 149, 82], [160, 106, 53], [184, 129, 68]];
 
+/**
+ * Everything is drawn twice: finely for the pack that players can turn on, and with half as many pixels, as coarse as those
+ * of the game, for the mod itself. There four pixels become one, so that they share their grain, and a line is as wide as
+ * two of them.
+ */
+export let half = false;
+
+export function halved(draw) {
+  half = true;
+  const colour = draw();
+  half = false;
+  return colour;
+}
+
+/** Whether a pixel is on this line. */
+export const on = (p, line) => half ? p >> 1 === line >> 1 : p === line;
+
 /** A number from -1 to 1 for every pixel, always the same one. */
 export function noise(x, y, seed = 0) {
+  if (half) [x, y] = [x >> 1, y >> 1];
   let n = Math.imul(x + 374, 668265263) ^ Math.imul(y + 61, 374761393) ^ Math.imul(seed + 7, 1274126177);
   n = Math.imul(n ^ n >>> 13, 1103515245);
   n = Math.imul(n ^ n >>> 15, 668265263);
@@ -37,17 +55,25 @@ export function leather(colour, x, y, by = 0) {
   return shade(colour, by + step(8 * noise(x, y, 12)) + (pore ? -13 : edge ? 9 : 0));
 }
 
-/** @param u along the edge, @param tone 0..3, see BRASS */
-export function brass(u, v, tone) {
-  return shade(BRASS[tone], step(5 * noise(u, v, 21) + 5 * noise(u >> 2, v, 22)) + (noise(u, v, 23) > .94 ? 12 : 0));
-}
+/** Metal has no fibres: every pixel is on its own. @param tone 0..3, see BRASS */
+export const brass = (x, y, tone) => shade(BRASS[tone], 11 * noise(x, y, 21) + (noise(x, y, 23) > .94 ? 8 : 0));
 
 /** The head of a rivet, two pixels wide. */
 export const rivet = (x, y, colour = IRON) => shade(colour, [26, 6, 0, -34][(y & 1) * 2 + (x & 1)]);
 
-export const bone = (colour, x, y, by = 0) => shade(colour, by - 3 + 6 * noise(x, y, 31) + 3 * noise(x >> 2, y, 32));
+export const bone = (colour, x, y, by = 0) => shade(colour, by - 3 + 7 * noise(x, y, 31));
 
-export const rope = (i, x, y) => shade(ROPE[(i % 4 + 4) % 4], 5 * noise(x, y, 41));
+/** @param x across the strands, @param y along the cord */
+export const rope = (x, y, u = x) => shade(ROPE[(half ? (x >> 1) + (y >> 1) : x + y) % 4], 5 * noise(u, y, 41));
 
 /** Two pixels of thread and two of leather, the same from both ends of a seam that is this long. */
-export const stitch = (x, y, length) => shade((Math.abs(x + .5 - length / 2) + .5) % 4 <= 1 ? THREAD : HOLE, 7 * noise(x, y, 51));
+export function stitch(x, y, length) {
+  const far = Math.abs(x + .5 - length / 2) + .5, small = Math.abs((x >> 1) + .5 - length / 4) + .5;
+  return shade((half ? small % 2 === 1 : far % 4 <= 1) ? THREAD : HOLE, 7 * noise(x, y, 51));
+}
+
+/** What a small picture has at this pixel: a tone of brass, # for a dark one, nothing where it is empty. */
+export function badge(x, y, picture, dark) {
+  const c = picture[y]?.[x];
+  return c === '#' ? dark : c >= 0 ? BRASS[c] : undefined;
+}

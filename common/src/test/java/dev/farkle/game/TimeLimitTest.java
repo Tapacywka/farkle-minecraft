@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Between two people nobody waits forever. */
 class TimeLimitTest {
     @Test void timeUpCostsTheTurnAndNothingElse() {
-        var match = TableMatch.duel(MatchSettings.DEFAULT, FarkleGame.ORDINARY, FarkleGame.ORDINARY, new Random(4));
+        var match = TableMatch.duel(MatchSettings.DEFAULT, FarkleGame.ORDINARY, FarkleGame.ORDINARY, Stake.NOTHING, new Random(4));
         match.begin();
         int late = 0;
         for (int i = 0; i < 200; i++) {

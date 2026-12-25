@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -16,12 +17,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TableModelsTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets/farkle");
-    /** So many pixels lie on a unit of a model, and on a face as large as a block. */
+    /** The pack for those who want finer textures than the game's own, with pixels half as large. */
+    private static final Path PACK = Path.of("src/main/resources/resourcepacks/32x/assets/farkle");
+    /** So many pixels of the pack lie on a unit of a model, and on a face as large as a block. The mod itself has half as many. */
     private static final int PIXELS = 2, FACE = 32;
     /** The top of the rail for the feet, in blocks of its model. */
     static final float FOOT_REST = 9.5f / 16;
@@ -36,9 +41,9 @@ class TableModelsTest {
         }
     }
 
-    private static BufferedImage image(JsonObject model, String key) throws IOException {
+    private static BufferedImage image(Path assets, JsonObject model, String key) throws IOException {
         String texture = model.getAsJsonObject("textures").get(key.substring(1)).getAsString();
-        return ImageIO.read(ASSETS.resolve("textures/" + texture.split(":")[1] + ".png").toFile());
+        return ImageIO.read(assets.resolve("textures/" + texture.split(":")[1] + ".png").toFile());
     }
 
     private static float[] numbers(JsonElement array) {
@@ -70,9 +75,18 @@ class TableModelsTest {
         return out;
     }
 
-    /** Every face shows a painted piece of a texture as large as itself. */
+    /** All models that have boxes, those of the table and the board too. */
+    private static List<ResourceLocation> models() throws IOException {
+        try (var files = Files.walk(ASSETS.resolve("models"))) {
+            return files.filter(f -> f.toString().endsWith(".json")).map(f -> ASSETS.resolve("models").relativize(f).toString())
+                    .map(name -> FarkleMod.id(name.replace('\\', '/').replace(".json", "")))
+                    .filter(id -> model(id).has("elements")).sorted().toList();
+        }
+    }
+
+    /** Every face shows a painted piece of a texture exactly as large as itself: pixels are square and of one size everywhere. */
     @Test void theTexturesFitTheModels() throws IOException {
-        for (ResourceLocation id : TableModels.all()) {
+        for (ResourceLocation id : models()) {
             JsonObject model = model(id);
             for (JsonElement element : model.getAsJsonArray("elements")) {
                 JsonObject box = element.getAsJsonObject();
@@ -81,25 +95,71 @@ class TableModelsTest {
                 for (var entry : box.getAsJsonObject("faces").entrySet()) {
                     String side = entry.getKey(), where = id + " " + side + " of " + box.get("from");
                     JsonObject face = entry.getValue().getAsJsonObject();
-                    BufferedImage image = image(model, face.get("texture").getAsString());
+                    BufferedImage image = image(PACK, model, face.get("texture").getAsString());
                     int across = "west east".contains(side) ? 2 : 0, down = "up down".contains(side) ? 2 : 1;
                     float[] uv = numbers(face.get("uv"));
-                    int[] at = new int[4];
-                    for (int i = 0; i < 4; i++) {
-                        at[i] = Math.round(uv[i] * image.getWidth() / 16);
-                        assertEquals(at[i], uv[i] * image.getWidth() / 16, 1e-4f, where + ": whole pixels");
-                    }
-                    assertEquals((to[across] - from[across]) * PIXELS, at[2] - at[0], 1, where);
-                    assertEquals((to[down] - from[down]) * PIXELS, at[3] - at[1], 1, where);
-                    for (int x = at[0]; x < at[2]; x++) for (int y = at[1]; y < at[3]; y++) {
+                    float[] at = new float[4];
+                    for (int i = 0; i < 4; i++) at[i] = uv[i] * image.getWidth() / 16;
+                    assertEquals((to[across] - from[across]) * PIXELS, at[2] - at[0], 1e-3f, where);
+                    assertEquals((to[down] - from[down]) * PIXELS, at[3] - at[1], 1e-3f, where);
+                    // Only what ends between two pixels itself may cut one.
+                    if (whole(from[across]) && whole(to[across])) assertTrue(whole(uv[0] * 2) && whole(uv[2] * 2), where + ": whole pixels");
+                    if (whole(from[down]) && whole(to[down])) assertTrue(whole(uv[1] * 2) && whole(uv[3] * 2), where + ": whole pixels");
+                    BufferedImage small = image(ASSETS, model, face.get("texture").getAsString());
+                    for (int x = (int) at[0]; x < at[2]; x++) for (int y = (int) at[1]; y < at[3]; y++) {
                         assertEquals(255, image.getRGB(x, y) >>> 24, where + " at " + x + ", " + y);
+                        assertEquals(255, small.getRGB(x / 2, y / 2) >>> 24, where + " of the mod at " + x + ", " + y);
                     }
                 }
             }
         }
     }
 
-    /** Each face of a die has a texture of its own, 32 by 32; opposite ones make seven. */
+    /** Whether this place in a model is between two pixels. */
+    private static boolean whole(float units) {
+        return Math.abs(units * PIXELS - Math.round(units * PIXELS)) < 1e-3f;
+    }
+
+    /** The bands around the legs of the table are brass from above and from below as well, not only from the side. */
+    @Test void theBandsAreBrassAllAround() throws IOException {
+        for (Path assets : List.of(ASSETS, PACK)) for (int corner = 0; corner < 4; corner++) {
+            JsonObject model = model(FarkleMod.id("block/dice_table_" + corner));
+            int bands = 0;
+            for (JsonElement element : model.getAsJsonArray("elements")) {
+                JsonObject box = element.getAsJsonObject();
+                float[] from = numbers(box.get("from")), to = numbers(box.get("to"));
+                if (to[0] - from[0] != 4 || to[1] - from[1] != 1) continue;
+                bands++;
+                for (var face : box.getAsJsonObject("faces").entrySet()) {
+                    BufferedImage image = image(assets, model, face.getValue().getAsJsonObject().get("texture").getAsString());
+                    float[] uv = numbers(face.getValue().getAsJsonObject().get("uv"));
+                    int colour = image.getRGB((int) (uv[0] * image.getWidth() / 16), (int) (uv[1] * image.getHeight() / 16));
+                    assertTrue((colour >> 16 & 255) > 150 && (colour >> 8 & 255) > 90, assets + " " + corner + " " + face.getKey());
+                }
+            }
+            assertEquals(2, bands);
+        }
+    }
+
+    /** The pack has every texture of the things in the world, with pixels half as large, and nothing else. */
+    @Test void thePackHasAllTextures() throws IOException {
+        List<String> large = textures(PACK), small = textures(ASSETS);
+        assertEquals(large, small);
+        for (String name : large) {
+            BufferedImage a = ImageIO.read(PACK.resolve(name).toFile()), b = ImageIO.read(ASSETS.resolve(name).toFile());
+            assertEquals(List.of(a.getWidth(), a.getHeight()), List.of(2 * b.getWidth(), 2 * b.getHeight()), name);
+        }
+    }
+
+    /** Without those of the interface, which have the pixels of the game already. */
+    private static List<String> textures(Path assets) throws IOException {
+        try (var files = Files.walk(assets.resolve("textures"))) {
+            return files.filter(f -> f.toString().endsWith(".png")).map(f -> assets.relativize(f).toString().replace('\\', '/'))
+                    .filter(name -> !name.startsWith("textures/gui/")).sorted().toList();
+        }
+    }
+
+    /** Each face of a die has a texture of its own, 16 by 16 and 32 by 32 in the pack; opposite ones make seven. */
     @Test void aDieHasSixTextures() throws IOException {
         List<String> order = List.of("up", "south", "east", "west", "north", "down");
         for (DieKind kind : DieKind.values()) {
@@ -111,17 +171,20 @@ class TableModelsTest {
                 assertArrayEquals(new float[]{0, 0, 16, 16}, numbers(face.get("uv")));
                 assertTrue(TableModels.texture(kind, n).getPath()
                         .contains(model.getAsJsonObject("textures").get("" + n).getAsString().split(":")[1] + ".png"));
-                BufferedImage image = image(model, "#" + n);
+                BufferedImage image = image(PACK, model, "#" + n);
                 assertEquals(List.of(FACE, FACE), List.of(image.getWidth(), image.getHeight()));
-                assertCentred(image, FACE, FACE, true, kind + " " + n);
+                assertCentred(image, FACE, FACE, true, "fine " + kind + " " + n);
+                assertCentred(image(ASSETS, model, "#" + n), FACE / 2, FACE / 2, true, kind + " " + n);
             }
         }
     }
 
     /** Whatever is drawn on a side of the cup or the pouch looks the same from its left and from its right. */
     @Test void thePatternsAreInTheMiddle() throws IOException {
-        assertCentred(image(model(TableModels.CUP), "#all"), 24, FACE, false, "cup");
-        assertCentred(image(model(TableModels.POUCH), "#all"), 28, FACE, false, "pouch");
+        assertCentred(image(PACK, model(TableModels.CUP), "#all"), 24, FACE, false, "fine cup");
+        assertCentred(image(PACK, model(TableModels.POUCH), "#all"), 28, FACE, false, "fine pouch");
+        assertCentred(image(ASSETS, model(TableModels.CUP), "#all"), 12, FACE / 2, false, "cup");
+        assertCentred(image(ASSETS, model(TableModels.POUCH), "#all"), 14, FACE / 2, false, "pouch");
     }
 
     /** @param turned whether it is turned around instead of mirrored */
@@ -140,15 +203,105 @@ class TableModelsTest {
 
     /** Nowhere do four pixels of one colour look like a single large one. */
     @Test void everyPixelIsSeen() throws IOException {
-        for (String folder : List.of("block", "item")) try (var files = Files.walk(ASSETS.resolve("textures/" + folder))) {
-            for (Path file : files.filter(f -> f.toString().endsWith(".png")).toList()) {
-                BufferedImage image = ImageIO.read(file.toFile());
-                for (int y = 1; y < image.getHeight(); y++) for (int x = 1; x < image.getWidth(); x++) {
-                    int a = image.getRGB(x, y), b = image.getRGB(x - 1, y);
-                    boolean flat = a >>> 24 != 0 && a == b && a == image.getRGB(x, y - 1) && a == image.getRGB(x - 1, y - 1);
-                    assertFalse(flat, file + " at " + x + ", " + y);
+        for (Path assets : List.of(ASSETS, PACK)) for (String name : textures(assets)) {
+            if (name.startsWith("textures/entity/")) continue;
+            BufferedImage image = ImageIO.read(assets.resolve(name).toFile());
+            for (int y = 1; y < image.getHeight(); y++) for (int x = 1; x < image.getWidth(); x++) {
+                int a = image.getRGB(x, y), b = image.getRGB(x - 1, y);
+                boolean flat = a >>> 24 != 0 && a == b && a == image.getRGB(x, y - 1) && a == image.getRGB(x - 1, y - 1);
+                assertFalse(flat, assets.resolve(name) + " at " + x + ", " + y);
+            }
+        }
+    }
+
+    /** Whoever looks into the cup or a pouch sees its inside, never what is behind it. */
+    @Test void nothingShowsThroughTheBottoms() {
+        for (ResourceLocation id : List.of(TableModels.CUP, TableModels.POUCH, TableModels.LOOSE_POUCH, TableModels.OPEN_POUCH)) {
+            List<Box> boxes = boxes(id);
+            List<Face> faces = boxes.stream().flatMap(Box::faces).toList();
+            // The mouth is what is open in the plane of the brim.
+            for (float x = 1.13f; x < 15; x += .37f) for (float z = 1.17f; z < 15; z += .37f) {
+                if (!within(boxes, x, 15.9f, z)) continue;
+                for (float dx = -1.5f; dx <= 1.5f; dx += .3f) for (float dz = -1.5f; dz <= 1.5f; dz += .3f) {
+                    float[] from = {x, 15.9f, z}, way = {dx, -1, dz};
+                    assertTrue(faces.stream().anyMatch(f -> f.seen(from, way)), id + " from " + x + ", " + z + " towards " + dx + ", " + dz);
                 }
             }
+        }
+    }
+
+    /** Two sides in one plane would flicker. */
+    @Test void noTwoSidesShareAPlace() throws IOException {
+        for (ResourceLocation id : models()) {
+            List<Face> faces = boxes(id).stream().flatMap(Box::faces).toList();
+            for (int i = 0; i < faces.size(); i++) for (int k = 0; k < i; k++) {
+                assertFalse(faces.get(i).covers(faces.get(k)), id + ": " + faces.get(i) + " and " + faces.get(k));
+            }
+        }
+    }
+
+    /** One side of a box: where it is on this axis, which way it looks, and its corners. */
+    private record Face(int axis, float at, int sign, float[] from, float[] to) {
+        boolean covers(Face other) {
+            return axis == other.axis && sign == other.sign && at == other.at && IntStream.range(0, 3)
+                    .allMatch(i -> i == axis || Math.min(to[i], other.to[i]) - Math.max(from[i], other.from[i]) > 1e-3f);
+        }
+
+        @Override public String toString() {
+            return Box.SIDES.get(axis + (sign < 0 ? 0 : 3)) + " of " + Arrays.toString(from) + " - " + Arrays.toString(to);
+        }
+
+        /** Faces are only drawn for those they look to. */
+        boolean seen(float[] eye, float[] way) {
+            if (way[axis] * sign >= 0) return false;
+            float far = (at - eye[axis]) / way[axis];
+            if (far < 0) return false;
+            for (int i = 0; i < 3; i++) {
+                float p = eye[i] + far * way[i];
+                if (i != axis && (p < from[i] - 1e-3f || p > to[i] + 1e-3f)) return false;
+            }
+            return true;
+        }
+    }
+
+    private record Box(float[] from, float[] to, List<Integer> sides) {
+        private static final List<String> SIDES = List.of("west", "down", "north", "east", "up", "south");
+
+        Stream<Face> faces() {
+            return sides.stream().map(n -> new Face(n % 3, (n < 3 ? from : to)[n % 3], n < 3 ? -1 : 1, from, to));
+        }
+
+        boolean holds(float... at) {
+            return IntStream.range(0, 3).allMatch(i -> from[i] <= at[i] && at[i] <= to[i]);
+        }
+    }
+
+    private static List<Box> boxes(ResourceLocation id) {
+        return model(id).getAsJsonArray("elements").asList().stream().map(JsonElement::getAsJsonObject)
+                .map(box -> new Box(numbers(box.get("from")), numbers(box.get("to")),
+                        box.getAsJsonObject("faces").keySet().stream().map(Box.SIDES::indexOf).toList())).toList();
+    }
+
+    /** Whether this place is free and has walls on all of its four sides. */
+    private static boolean within(List<Box> boxes, float x, float y, float z) {
+        if (boxes.stream().anyMatch(box -> box.holds(x, y, z))) return false;
+        for (int side = 0; side < 4; side++) {
+            float dx = side < 2 ? 2 * side - 1 : 0, dz = side < 2 ? 0 : 2 * side - 5;
+            if (IntStream.range(0, 80).mapToObj(i -> i * .2f).noneMatch(far -> boxes.stream()
+                    .anyMatch(box -> box.holds(x + far * dx, y, z + far * dz)))) return false;
+        }
+        return true;
+    }
+
+    /** The bar of the stool has the same rows of pixels all around, so that they meet at its ends. */
+    @Test void theFootRestGoesAroundItsCorners() {
+        JsonObject bar = model(TableModels.STOOL).getAsJsonArray("elements").asList().stream().map(JsonElement::getAsJsonObject)
+                .filter(box -> numbers(box.get("to"))[1] == FOOT_REST * 16 && numbers(box.get("from"))[0] == 0).findFirst().orElseThrow();
+        JsonObject faces = bar.getAsJsonObject("faces");
+        float[] front = numbers(faces.getAsJsonObject("north").get("uv"));
+        for (String side : List.of("south", "west", "east")) {
+            float[] uv = numbers(faces.getAsJsonObject(side).get("uv"));
+            assertArrayEquals(new float[]{front[1], front[3]}, new float[]{uv[1], uv[3]}, side);
         }
     }
 
