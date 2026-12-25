@@ -10,9 +10,22 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Tapacywka/farkle-minecraft/releases"><img src="https://img.shields.io/github/downloads/Tapacywka/farkle-minecraft/total?style=flat&logo=github&label=downloads&color=4C9F70" alt="Downloads from GitHub"></a>
+  <img src="https://img.shields.io/badge/minecraft-1.21.1-5B8DEF?style=flat" alt="Minecraft 1.21.1">
+  <img src="https://img.shields.io/badge/loaders-Fabric%20%7C%20NeoForge-B87B3C?style=flat" alt="Fabric and NeoForge">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC0_1.0-8A8F98?style=flat" alt="License: CC0 1.0"></a>
+</p>
+
+<p align="center">
   <em>Magnus shook the cup under the cherry trees.<br>
   Before the dice lay still there was snow around the table, then ice, then the pale stone of the End.<br>
   “Well?” said Nessa. “One more throw?”</em>
+</p>
+
+<p align="center">
+  <a href="https://modrinth.com/mod/farkle-dice"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/modrinth_vector.svg" alt="Available on Modrinth" height="48"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/farkle-dice"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/curseforge_vector.svg" alt="Available on CurseForge" height="48"></a>
+  <a href="https://github.com/Tapacywka/farkle-minecraft/releases"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/github_vector.svg" alt="Available on GitHub" height="48"></a>
 </p>
 
 <p align="center">
@@ -27,8 +40,7 @@
 </p>
 
 <p align="center">
-  Minecraft 1.21.1 · Fabric and NeoForge · English and Russian<br>
-  Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
+  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -486,9 +498,22 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
+  <a href="https://github.com/Tapacywka/farkle-minecraft/releases"><img src="https://img.shields.io/github/downloads/Tapacywka/farkle-minecraft/total?style=flat&logo=github&label=downloads&color=4C9F70" alt="Скачано с GitHub"></a>
+  <img src="https://img.shields.io/badge/minecraft-1.21.1-5B8DEF?style=flat" alt="Minecraft 1.21.1">
+  <img src="https://img.shields.io/badge/loaders-Fabric%20%7C%20NeoForge-B87B3C?style=flat" alt="Fabric и NeoForge">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC0_1.0-8A8F98?style=flat" alt="Лицензия CC0 1.0"></a>
+</p>
+
+<p align="center">
   <em>Магнус встряхнул стаканчик под вишнями.<br>
   Не успели кости замереть, как вокруг стола лежал снег, потом лёд, потом бледный камень Края.<br>
   — Ну что, — сказала Несса, — ещё бросок?</em>
+</p>
+
+<p align="center">
+  <a href="https://modrinth.com/mod/farkle-dice"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/modrinth_vector.svg" alt="Доступно на Modrinth" height="48"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/farkle-dice"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/curseforge_vector.svg" alt="Доступно на CurseForge" height="48"></a>
+  <a href="https://github.com/Tapacywka/farkle-minecraft/releases"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/github_vector.svg" alt="Доступно на GitHub" height="48"></a>
 </p>
 
 <p align="center">
@@ -503,8 +528,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
-  Minecraft 1.21.1 · Fabric и NeoForge · русский и английский<br>
-  Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
+  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
