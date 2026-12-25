@@ -40,7 +40,7 @@
 </p>
 
 <p align="center">
-  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
+  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -329,8 +329,10 @@ You need Minecraft 1.21.1 and Java 21. To play together, the server and every pl
 
 | Loader | File | Also needed |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-fabric-1.21.1-0.2.1.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-neoforge-1.21.1-0.2.1.jar) | NeoForge 21.1.80 or newer |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-fabric-1.21.1-0.2.2.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-neoforge-1.21.1-0.2.2.jar) | NeoForge 21.1.80 or newer |
+
+The current versions of Easy NPC and MCA Reborn ask for a newer NeoForge than my mod does: they do not start on 21.1.80, but they do on 21.1.268.
 
 Update the server and all players together. In Creative mode everything is in the tab of functional blocks, or use `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
@@ -528,7 +530,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
-  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.1"><b>0.2.1</b></a>
+  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
@@ -817,8 +819,10 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-fabric-1.21.1-0.2.1.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.1.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.1/farkle-neoforge-1.21.1-0.2.1.jar) | NeoForge 21.1.80 или новее |
+| **Fabric** | [`farkle-fabric-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-fabric-1.21.1-0.2.2.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
+| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-neoforge-1.21.1-0.2.2.jar) | NeoForge 21.1.80 или новее |
+
+Нынешним версиям Easy NPC и MCA Reborn нужен NeoForge новее, чем моему моду: на 21.1.80 они не запускаются, на 21.1.268 работают.
 
 Сервер и всех игроков обновляйте вместе. В творческом режиме всё лежит на вкладке функциональных блоков; можно и командой: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 

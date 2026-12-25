@@ -5,7 +5,13 @@
   "name": "${mod_name}",
   "description": "${description}",
   "authors": ["${mod_author}"],
+  "contact": {
+    "homepage": "https://github.com/Tapacywka/farkle-minecraft",
+    "sources": "https://github.com/Tapacywka/farkle-minecraft",
+    "issues": "https://github.com/Tapacywka/farkle-minecraft/issues"
+  },
   "license": "${license}",
+  "icon": "assets/${mod_id}/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.farkle.FarkleFabric"],
@@ -19,5 +25,13 @@
     "minecraft": "${minecraft_version}",
     "java": ">=${java_version}"
   },
-  "suggests": { "modmenu": "*" }
+  "suggests": { "modmenu": "*" },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/mod/farkle-dice",
+        "modmenu.curseforge": "https://www.curseforge.com/minecraft/mc-mods/farkle-dice"
+      }
+    }
+  }
 }

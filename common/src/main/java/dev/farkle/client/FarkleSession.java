@@ -1098,7 +1098,7 @@ public final class FarkleSession implements Handwork {
     /** Another person takes more time than one's own hands, unless they are a turn ahead of what is shown. */
     private float calm() {
         // Quicker after giving up.
-        return !remote(actor) ? endsFor >= 0 ? .85f : DiceGather.OWN : behind() ? 1.1f : DiceGather.CALM;
+        return !remote(actor) ? endsFor >= 0 ? .85f : DiceGather.OWN : behind() ? 1.2f : DiceGather.CALM;
     }
 
     private boolean behind() {

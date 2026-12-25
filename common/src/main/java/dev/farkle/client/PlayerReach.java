@@ -32,6 +32,8 @@ public final class PlayerReach {
     static final float ARM_HALF = 2 * SCALE / 16;
     /** How much higher a person gets on the foot rail, and how much further the back may bend from there. */
     static final float RISE = .2f, STRETCH = .36f;
+    /** Whoever sits on the floor looks down on the board and has to bend further for the same dice. */
+    private static final float STOOP = .3f;
     /** For the furthest dice they also push the hips towards the table, by this much. */
     private static final float FORWARD = .22f;
     private static final float STOOL = 1.25f;
@@ -151,6 +153,8 @@ public final class PlayerReach {
         // For what lies far away they get up a little.
         float near = Math.min(right.z, left.z);
         float far = .9f * Ease.soft(.36f - near, 0, .42f) + .55f * Ease.soft(.14f - near, 0, .15f);
+        // The cup goes higher than somebody on a stool can lift it to the side.
+        far = Math.max(far, .6f * Ease.soft(right.y - .5f, 0, .3f));
         if (far > rise) {
             lean += .11f * (far - rise);
             rise = far;
@@ -175,7 +179,8 @@ public final class PlayerReach {
     /** How the back is best held for what the hands do. */
     static Torso back(Poise.Aim aim, boolean grounded, float unit) {
         Vector3f waist = waist(grounded, unit, aim.rise());
-        return Torso.working(waist, unit, aim.lean(), Torso.BEND + STRETCH * aim.rise(), aim.right(), aim.left());
+        float most = Torso.BEND + STRETCH * aim.rise() + (grounded ? STOOP : 0);
+        return Torso.working(waist, unit, aim.lean(), most, aim.right(), aim.left());
     }
 
     static Stance stance(Seat seat, Poise poise, float seconds, long now) {

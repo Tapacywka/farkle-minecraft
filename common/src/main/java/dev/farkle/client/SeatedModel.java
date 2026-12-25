@@ -83,7 +83,7 @@ public final class SeatedModel {
     private static BentLimb.Bend arm(Stance s, int side) {
         Vector3f hand = side > 0 ? s.right() : s.left();
         float unit = s.torso().unit();
-        Vector3f shoulder = s.torso().shoulder(side, slim(s) ? 5.5f : 6);
+        Vector3f shoulder = s.torso().shoulder(side, slim(s) ? 5.5f : 6, hand);
         Vector3f axis = new Vector3f(hand).sub(shoulder);
         float span = Mth.clamp(axis.length(), .04f, Torso.ARM * unit - .0001f);
         axis.normalize();

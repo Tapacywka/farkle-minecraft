@@ -13,10 +13,20 @@ record Torso(Vector3f waist, Quaternionf turn, float unit) {
     /** From the shoulder to the palm, in model pixels. */
     static final float ARM = 10;
     static final float BEND = .64f;
-    private static final float TWIST = .92f, TILT = .45f, SPARE = .045f;
+    private static final float TWIST = .92f, TILT = .45f, SPARE = .08f;
+    /** How far a shoulder can come forward, in model pixels. */
+    private static final float GIVE = 1.25f;
 
     Vector3f shoulder(int side, float width) {
         return turn.transform(new Vector3f(side * width * unit, 10 * unit, 0)).add(waist);
+    }
+
+    /** The same shoulder as it comes a little after a hand that is further away than the arm is long. */
+    Vector3f shoulder(int side, float width, Vector3f hand) {
+        Vector3f at = shoulder(side, width), way = new Vector3f(hand).sub(at);
+        float span = way.length(), slack = .02f * ARM * unit, far = span - ARM * unit + slack;
+        // It sets out before the arm is straight and so without a jerk.
+        return far <= 0 ? at : at.fma(Math.min(far * far / (far + slack), GIVE * unit) / span, way);
     }
 
     Vector3f neck() {
