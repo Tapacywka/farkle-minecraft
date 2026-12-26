@@ -8,6 +8,9 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 
 ## [Unreleased]
 
+### Changed
+- The icon in the list of mods shows a die with the new textures.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
