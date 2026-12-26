@@ -2,6 +2,7 @@ package dev.farkle;
 
 import dev.farkle.client.FarkleClient;
 import dev.farkle.compat.EasyNpc;
+import dev.farkle.table.Letters;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -43,6 +45,7 @@ public final class FarkleNeoForge {
         modBus.addListener(FarkleNeoForge::registerMessages);
         modBus.addListener(FarkleNeoForge::addTextures);
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::addDice);
+        NeoForge.EVENT_BUS.addListener(FarkleNeoForge::welcome);
         TableNet.toPlayer = PacketDistributor::sendToPlayer;
         TableNet.toServer = PacketDistributor::sendToServer;
         EasyNpc.register();
@@ -66,6 +69,10 @@ public final class FarkleNeoForge {
 
     private static void addDice(LootTableLoadEvent event) {
         DiceLoot.add(event.getName(), pool -> event.getTable().addPool(pool.name("farkle_dice").build()));
+    }
+
+    private static void welcome(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) Letters.deliver(player);
     }
 
     private static void registerMessages(RegisterPayloadHandlersEvent event) {

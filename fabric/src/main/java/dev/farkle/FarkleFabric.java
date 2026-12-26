@@ -1,12 +1,14 @@
 package dev.farkle;
 
 import dev.farkle.compat.EasyNpc;
+import dev.farkle.table.Letters;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
@@ -29,6 +31,7 @@ public final class FarkleFabric implements ModInitializer {
         TableNet.register(new Messages());
         TableNet.toPlayer = ServerPlayNetworking::send;
         EasyNpc.register();
+        ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> Letters.deliver(connection.player));
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);
         });

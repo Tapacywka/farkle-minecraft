@@ -14,6 +14,7 @@ import dev.farkle.game.Stake;
 import dev.farkle.game.TableMatch;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Guest;
+import dev.farkle.table.Letters;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Purse;
@@ -27,6 +28,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -500,7 +502,8 @@ public class DiceTableBlockEntity extends BlockEntity {
     }
 
     private boolean attends(int seat) {
-        return atTable.contains(duel.seats().get(seat).player());
+        UUID id = duel.seats().get(seat).player();
+        return atTable.contains(id) && present(id) != null;
     }
 
     private boolean expire(int seat, int move) {
@@ -790,8 +793,11 @@ public class DiceTableBlockEntity extends BlockEntity {
         }
         if (match.over()) {
             // Somebody of this world takes what they have won with them.
-            if (duel != null) pay(duel.seats().get(match.winner()).player(), match.pot());
-            else if (match.winner() == FarkleGame.HOST) pay(id, match.pot().plus(Stake.of(0, gift.orElse(null))));
+            if (duel != null) {
+                int loser = 1 - match.winner();
+                pay(duel.seats().get(match.winner()).player(), match.pot());
+                if (!attends(loser)) report(loser, "farkle.table.missed", "farkle.table.paid", match.stake(loser));
+            } else if (match.winner() == FarkleGame.HOST) pay(id, match.pot().plus(Stake.of(0, gift.orElse(null))));
             if (duel == null) end(id);
             else {
                 duel = null;
@@ -825,16 +831,21 @@ public class DiceTableBlockEntity extends BlockEntity {
     private void lose(int seat, Rival.Phase how) {
         Seat loser = duel.seats().get(seat), winner = duel.seats().get(1 - seat);
         pay(winner.player(), duel.match().pot());
+        if (how == Rival.Phase.LOST) report(seat, "farkle.table.lost", "farkle.table.paid", duel.match().stake(seat));
+        if (!attends(1 - seat)) report(1 - seat, "farkle.table.won", "farkle.table.prize", duel.match().pot());
         duel = null;
         if (level.getPlayerByUUID(winner.player()) instanceof ServerPlayer player) {
             TableNet.toPlayer.accept(player, new TableNet.State(worldPosition, false, Optional.empty(),
                     Optional.of(new Rival(how, loser.name(), Optional.of(loser.player()), 0, winner.facing()))));
         }
-        if (how == Rival.Phase.LOST && level.getServer().getPlayerList()
-                .getPlayer(loser.player()) instanceof ServerPlayer player) {
-            player.displayClientMessage(Component.translatable("farkle.table.lost", winner.name()), false);
-        }
         setChanged();
+    }
+
+    /** This side does not see how the match ends and has to be told, with what it loses or gets. */
+    private void report(int seat, String news, String about, Stake stake) {
+        MutableComponent text = Component.translatable(news, duel.seats().get(1 - seat).name());
+        if (!stake.isEmpty()) text.append("\n").append(Component.translatable(about, Purse.describe(stake)));
+        Letters.send(level.getServer(), duel.seats().get(seat).player(), text);
     }
 
     /** The table is taken away or destroyed, and with it whatever is played here. */
@@ -844,8 +855,10 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (duel != null) duel.seats().forEach(seat -> players.add(seat.player()));
         for (UUID id : atTable) if (matches.containsKey(id)) players.add(id);
         for (UUID id : players) {
+            Component text = Component.translatable("farkle.table.broken");
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-            if (player != null) player.displayClientMessage(Component.translatable("farkle.table.broken"), true);
+            if (player != null) player.displayClientMessage(text, true);
+            else Letters.send(level.getServer(), id, text);
         }
         // Everybody gets back what is theirs; for those who are not here it lies where the table was.
         if (duel != null) for (int seat = 0; seat < 2; seat++) pay(duel.seats().get(seat).player(), duel.match().stake(seat));

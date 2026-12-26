@@ -641,6 +641,8 @@ public class MatchGameTest implements FabricGameTest {
                 helper.assertTrue(!told(host, MatchGameTest::lost), "and a new one every time")
         ).thenIdle(20 * 7).thenExecute(() -> {
             helper.assertTrue(told(host, MatchGameTest::lost), "the one who waited wins");
+            helper.assertValueEqual(TestPlayers.heard(host), List.of(), "what the winner reads, who sees it");
+            helper.assertValueEqual(TestPlayers.heard(back[0]), List.of("farkle.table.lost"), "what the loser reads");
             SENT.clear();
             helper.assertTrue(open(helper, host) == null, "the table is free again");
             for (var player : List.of(host, back[0])) TestPlayers.leave(player);
@@ -675,6 +677,20 @@ public class MatchGameTest implements FabricGameTest {
         ask(helper, guest, Request.Kind.LEAVE);
         helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "nobody wins or loses");
         for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void whoeverIsGoneHearsOfABrokenTable(GameTestHelper helper) {
+        var host = atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        begin(helper, host, guest);
+        TestPlayers.leave(guest);
+        helper.getLevel().destroyBlock(helper.absolutePos(TableGameTest.part(3)), false);
+        helper.assertValueEqual(TestPlayers.heard(host), List.of(), "the host has read it above their pockets");
+        var back = TestPlayers.join(helper, guest.getGameProfile());
+        helper.assertValueEqual(TestPlayers.heard(back), List.of("farkle.table.broken"), "what the guest reads");
+        for (var player : List.of(host, back)) TestPlayers.leave(player);
         helper.succeed();
     }
 

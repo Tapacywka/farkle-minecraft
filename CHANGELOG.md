@@ -8,6 +8,10 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 
 ## [Unreleased]
 
+### Added
+- Whoever was not there when a match with another player ended reads in the chat who has won and what has become of the
+  stake. Players who have left the server read it when they are back.
+
 ### Changed
 - The icon in the list of mods shows a die with the new textures.
 

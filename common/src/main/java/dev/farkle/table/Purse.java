@@ -5,6 +5,8 @@ import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.Stake;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -59,6 +61,20 @@ public final class Purse {
     public static void drop(Level level, BlockPos at, Stake stake) {
         for (DieKind kind : stake.dice()) Block.popResource(level, at, new ItemStack(FarkleMod.DICE.get(kind)));
         for (ItemStack stack : emeralds(stake)) Block.popResource(level, at, stack);
+    }
+
+    /** All of it in words. */
+    public static Component describe(Stake stake) {
+        List<Component> parts = new ArrayList<>();
+        if (stake.emeralds() > 0) parts.add(some(stake.emeralds(), Items.EMERALD));
+        for (DieKind kind : stake.dice().stream().distinct().toList()) {
+            parts.add(some(Collections.frequency(stake.dice(), kind), FarkleMod.DICE.get(kind)));
+        }
+        return ComponentUtils.formatList(parts, Component.literal(", "));
+    }
+
+    private static Component some(int count, Item item) {
+        return count == 1 ? item.getDescription() : Component.literal(count + " × ").append(item.getDescription());
     }
 
     private static List<ItemStack> emeralds(Stake stake) {

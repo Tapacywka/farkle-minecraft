@@ -4,7 +4,10 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -13,12 +16,30 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Real server players on a dummy connection. */
 final class TestPlayers {
+    private static final Map<UUID, EmbeddedChannel> LINES = new HashMap<>();
+
     private TestPlayers() {
+    }
+
+    /** The keys of what the mod has told the player in the chat since the last time, one for every line. */
+    static List<String> heard(ServerPlayer player) {
+        List<String> keys = new ArrayList<>();
+        for (Object packet; (packet = LINES.get(player.getUUID()).readOutbound()) != null; ) {
+            if (!(packet instanceof ClientboundSystemChatPacket chat) || chat.overlay()) continue;
+            Stream.concat(Stream.of(chat.content()), chat.content().getSiblings().stream()).map(Component::getContents)
+                    .filter(TranslatableContents.class::isInstance).map(text -> ((TranslatableContents) text).getKey())
+                    .filter(key -> key.startsWith("farkle.")).forEach(keys::add);
+        }
+        return keys;
     }
 
     static ServerPlayer join(GameTestHelper helper, String name) {
@@ -29,7 +50,7 @@ final class TestPlayers {
         var level = helper.getLevel();
         var player = new ServerPlayer(level.getServer(), level, profile, ClientInformation.createDefault());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        LINES.put(profile.getId(), new EmbeddedChannel(connection));
         level.getServer().getPlayerList().placeNewPlayer(connection, player,
                 CommonListenerCookie.createInitial(profile, false));
         player.setGameMode(GameType.SURVIVAL);

@@ -15,6 +15,7 @@ import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,6 +28,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -188,6 +190,64 @@ public class StakesGameTest implements FabricGameTest {
             has(helper, guest, 0);
             for (var player : List.of(host, guest)) TestPlayers.leave(player);
         }).thenSucceed();
+    }
+
+    /** The one who waits has closed the screen, so that they see nothing of the end. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void whoeverLooksAwayReadsHowItEnded(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 8);
+        rich(guest, 8);
+        begin(helper, host, Stake.of(8, null), guest, Stake.of(8, null));
+        for (int turn = 0;; turn++) {
+            helper.assertTrue(turn < 400, "the duel ends");
+            var mine = match(helper, host);
+            var player = mine.current() == 0 ? host : guest;
+            var other = player == host ? guest : host;
+            var state = match(helper, player);
+            ask(helper, other, Request.Kind.LEAVE);
+            bank(helper, player, state);
+            if (match(helper, player) != null) continue;
+            helper.assertValueEqual(TestPlayers.heard(player), List.of(), "what the winner reads, who sees it");
+            helper.assertValueEqual(TestPlayers.heard(other), List.of("farkle.table.missed", "farkle.table.paid"),
+                    "what the loser reads");
+            break;
+        }
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void stakesAreToldInWords(GameTestHelper helper) {
+        var both = Stake.of(16, DieKind.LUCKY).plus(Stake.of(16, DieKind.LUCKY));
+        helper.assertValueEqual(Purse.describe(both).getString(), "32 × Emerald, 2 × Lucky Die", "both stakes");
+        helper.assertValueEqual(Purse.describe(Stake.of(0, DieKind.PIE)).getString(), new ItemStack(FarkleMod.DICE.get(DieKind.PIE))
+                .getHoverName().getString(), "one die");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void whoeverComesBackReadsThatTheyHaveWon(GameTestHelper helper) throws IOException {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        rich(host, 8);
+        rich(guest, 8);
+        begin(helper, host, Stake.of(8, null), guest, Stake.of(8, null));
+        TestPlayers.leave(guest);
+        ask(helper, host, Request.Kind.GIVE_UP);
+        helper.assertValueEqual(TestPlayers.heard(host), List.of(), "whoever gives up knows it");
+        var disk = helper.getLevel().getServer().overworld().getDataStorage();
+        disk.save();
+        var saved = disk.readTagFromDisk("farkle_letters", null, SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        helper.assertTrue(saved.getCompound("data").getCompound("waiting").contains(guest.getStringUUID()), "it survives a restart");
+        var back = TestPlayers.join(helper, guest.getGameProfile());
+        helper.assertValueEqual(TestPlayers.heard(back), List.of("farkle.table.won", "farkle.table.prize"), "what they read");
+        TestPlayers.leave(back);
+        back = TestPlayers.join(helper, guest.getGameProfile());
+        helper.assertValueEqual(TestPlayers.heard(back), List.of(), "only once");
+        for (var player : List.of(host, back)) TestPlayers.leave(player);
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
