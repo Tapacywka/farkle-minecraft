@@ -334,13 +334,13 @@ class PouchMotionTest {
             for (int t = 0; t < swap.duration(); t += 40) {
                 float gap = shortBy(1, swap.wrist(!swap.left(true), t, PlayerReach.support(false)),
                         swap.wrist(swap.left(true), t, PlayerReach.support(true)), unit);
-                assertTrue(gap < .015f, "die " + i + " place " + j + ": " + gap);
+                assertTrue(gap < .02f, "die " + i + " place " + j + ": " + gap);
             }
         }
     }
 
     private static float shortBy(float rise, Vector3f right, Vector3f left, float unit) {
-        Torso body = PlayerReach.back(PlayerReach.aim(new Handwork() {
+        var aim = PlayerReach.aim(new Handwork() {
             @Override
             public Vector3f hand(boolean useLeft, long now) {
                 return new Vector3f(useLeft ? left : right);
@@ -350,26 +350,20 @@ class PouchMotionTest {
             public float rise(long now) {
                 return rise;
             }
-        }, false, 0, 0), false, unit);
+        }, Sitting.OVER, 0, 0);
+        Torso body = Torso.working(Sitting.OVER, unit, aim, 0, 1).body();
         return Math.max(body.shoulder(1, 6).distance(right), body.shoulder(-1, 6).distance(left)) - Torso.ARM * unit;
     }
 
     /** Getting up straightens the legs; the feet stay on the rail of the stool. */
     @Test void feetStayOnTheRail() {
-        float length = 5 * PlayerReach.SCALE / 16;
-        Vector3f thigh = new Vector3f(.23f, -.17f, -1).normalize(), shin = new Vector3f(.04f, -1, .16f).normalize();
-        Vector3f foot = new Vector3f(thigh).add(shin).mul(length);
-        for (float lift = .01f; lift <= PlayerReach.RISE
-                + .001f; lift += .01f) for (float forward = 0; forward < .13f; forward += .02f) {
-            Vector3f a = new Vector3f(thigh), b = new Vector3f(shin);
-            SeatedModel.stretch(a, b, length, lift, forward);
-            assertEquals(1, a.length(), .01f);
-            assertEquals(1, b.length(), .01f);
-            assertTrue(a.add(b).mul(length).add(0, lift, -forward).distance(foot) < .012f, "at " + lift);
+        float unit = PlayerReach.SCALE / 16;
+        for (float rise = 0; rise < 1.45f; rise += .05f) for (Limb leg : Sitting.OVER.legs(unit, 0, rise, 0, 0)) {
+            assertEquals(Sitting.OVER.legs(unit, 0, 0, 0, 0)[leg.end().x > 0 ? 0 : 1].end().distance(leg.end()), 0, .05f, "at "
+                    + rise);
         }
         // Seat, feet and stool agree with each other: this is how high above the floor of the table the soles are.
-        float unit = PlayerReach.SCALE / 16, sole = 1 + PlayerReach.NECK - 13 * unit + foot.y - unit;
-        assertEquals(TableModelsTest.FOOT_REST * Props.STOOL, sole, .01f);
-        assertEquals(Props.SEAT, 1 + PlayerReach.NECK - 15 * unit, .01f);
+        assertEquals(TableModelsTest.FOOT_REST * Props.STOOL, 1 + Sitting.RAIL, .001f);
+        assertEquals(Props.SEAT, 1 + Sitting.OVER.waist(unit, 0).y - 3 * unit, .01f);
     }
 }

@@ -8,6 +8,8 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 - **Stakes**: play for emeralds against another player, people of Easy NPC and villagers of MCA Reborn. Both stakes lie
   on the table where everybody can see them. In the end the loser pushes theirs to the middle, and the winner draws
@@ -16,11 +18,25 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
   loses sometimes adds a special die.
 - Whoever gives up or does not come back in time loses the stake. If the table is broken, everybody gets back theirs.
 - A rule of the world that turns stakes off.
+- **Eight ways to sit.** The two who face each other never sit alike. At the table: half turned away, leaning back with a
+  foot swinging, bent over with both arms on the board, or with a foot around the leg of the stool. At a board on the floor:
+  with the legs crossed, on the heels, with one knee up, or on one knee.
+- Whoever waits for their turn sits back, looks at the dice, at you and around the room, and taps with a hand or a foot now
+  and then.
 - **Textures of 32×32**: a built-in resource pack for those who like the finer pixels of the earlier versions better. It is
   off at first; turn on “Farkle: 32×32 textures” among the resource packs of the game.
 
 ### Changed
 - All things have pixels as large as those of Minecraft itself now: 16×16 on a face as large as a block, drawn anew.
+- The arms and legs of everybody at a table bend like two blocks with a hinge between them. No pixel of a skin or of an
+  armour is stretched at elbows and knees any more, and a sleeve stays whole down to its end.
+- Shoulders, elbows, knees, hips and necks move like those of a real body and never turn further. An elbow finds its way
+  around the head, the table and the knees, the hips turn with the shoulders, and the feet stay on the rail of the stool or on
+  the floor, also while somebody gets up to reach a far die, sits down or leaves.
+- Nobody lies down on the table for a far die any more: they bend a little, come nearer and lean on the other hand.
+- Both hands hold the cup from its sides while it is shaken.
+- A body at a table takes the game half the time, and the pictures of the mod take a quarter less room.
+- The names of the things begin with capital letters, like those of Minecraft: “Dice Pouch”, “Lucky Die”.
 - The files are named after the version, the game and the loader: `farkle-v0.3.0+mc1.21.1-fabric.jar`.
 
 ### Fixed
@@ -30,6 +46,8 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
   stay inside its margin.
 - The dice of the longer combinations on the page of rules no longer run into each other.
 - The words on all buttons are exactly in the middle, with the same margins in the whole row.
+- Whoever comes back to a lost match is no longer told about a minute when the server waits longer or shorter than that.
+- Whoever sits at a board on the floor takes the pouch from their belt and no longer out of the ground.
 - The pouch has a whole bottom and a whole neck: nothing shows through between them and its walls any more.
 - The brass bar of the stool is no longer drawn with stretched pixels, and its rows meet at the ends.
 - The pixels of all things are square and of one size: the board, the sides of the cup and the hem of the open pouch were
@@ -67,7 +85,8 @@ The first public release, for Minecraft 1.21.1 on Fabric and NeoForge.
   or open them from the list of mods.
 - English and Russian translations.
 
-[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.0

@@ -24,8 +24,11 @@ class CupCycleTest {
     @Test void allViewsAgreeDuringSpill() {
         for (int ms = 630; ms <= 1960; ms++) {
             for (boolean reload : new boolean[]{true, false}) {
+                // Other people only do not lift it as high.
                 var physical = CupCycle.throwPose(ms * .001f, reload, false);
-                assertTrue(physical.equals(CupCycle.throwPose(ms * .001f, reload, true), 1e-6f));
+                var seen = CupCycle.throwPose(ms * .001f, reload, true);
+                assertTrue(seen.m31() <= physical.m31() + 1e-6f && physical.m31() - seen.m31() < .25f, "at " + ms);
+                assertTrue(physical.equals(seen.m31(physical.m31()), 1e-6f), "at " + ms);
             }
         }
     }

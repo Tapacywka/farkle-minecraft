@@ -1,12 +1,12 @@
 <p align="right"><a href="#russian"><b>Русская версия ↓</b></a></p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=xYM1YJFppdI"><img src="docs/images/trailer-en.jpg" alt="Watch the trailer of Farkle, a dice game for Minecraft. Magnus has turned his cup over in a cherry grove, and the dice scatter across the board." width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=TRgAJp2RwEg"><img src="docs/images/trailer-en.jpg" alt="Watch the trailer of Farkle 0.3.0. Magnus shakes his cup at a table in the inn; before him lie his stake, a handful of emeralds and a lucky die." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=xYM1YJFppdI"><b>▶ Watch the trailer</b></a> · 1:39 · best with sound<br>
-  <sub>Music co-authored by <a href="https://youtu.be/ZrwvRogDLzE">Elysium</a></sub>
+  <a href="https://www.youtube.com/watch?v=TRgAJp2RwEg"><b>▶ Watch the trailer</b></a> · 2:01 · best with sound<br>
+  <sub>Music co-authored by <a href="https://www.youtube.com/watch?v=21auTVZU_XM">Elysium</a></sub>
 </p>
 
 <p align="center">
@@ -17,9 +17,9 @@
 </p>
 
 <p align="center">
-  <em>Magnus shook the cup under the cherry trees.<br>
-  Before the dice lay still there was snow around the table, then ice, then the pale stone of the End.<br>
-  “Well?” said Nessa. “One more throw?”</em>
+  <em>Four tables, eight players, one fire.<br>
+  Somebody poured a handful of emeralds onto the wood, and the inn grew quiet.<br>
+  “Well?” said Nessa. “Are you playing, or only looking?”</em>
 </p>
 
 <p align="center">
@@ -29,26 +29,28 @@
 </p>
 
 <p align="center">
-  <a href="#board">The board</a> ·
   <a href="#table">The table</a> ·
+  <a href="#sitting">Eight poses</a> ·
   <a href="#rules">The rules</a> ·
   <a href="#rival">Opponents</a> ·
+  <a href="#stakes">Stakes</a> ·
   <a href="#pouch">The pouch</a> ·
   <a href="#dice">Six dice</a> ·
+  <a href="#board">The board</a> ·
   <a href="#install">Installation</a> ·
   <a href="#backstage">Backstage</a>
 </p>
 
 <p align="center">
-  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a> · <a href="CHANGELOG.md">Changelog</a>
+  English and Russian · Latest version: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.3.0"><b>0.3.0</b></a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<h2 align="center">One throw, seven places</h2>
+<h2 align="center">One inn, four tables</h2>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=xYM1YJFppdI&amp;t=9s"><img src="docs/images/journey.webp" alt="One throw goes around the world: the cup is turned over in a cherry grove and shaken in a desert, on a snowy mountain, in a warped forest, on the ice, in a crimson forest and in the End" width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=TRgAJp2RwEg&amp;t=59s"><img src="docs/images/tables.webp" alt="One throw after another at four tables of the same inn: two pairs sit on stools, two on the floor beside a board. The cup is shaken and turned over, and the dice tumble out" width="100%"></a>
 </p>
 
 **Farkle** is an old tavern game. Six dice, one cup, and a single question that comes back with every throw: *once more, or enough?*
@@ -59,46 +61,20 @@ My mod turns it into something you can touch. The board stands on real blocks, t
 - **Against anyone.** Another player, somebody who lives nearby or, when there is nobody around, a bot.
 - **With dice of your own.** A pouch holds eighteen of them, and six special kinds lie in the chests of the world.
 - **For something.** Lay emeralds on the table, and the winner sweeps them in.
+- **In the pixels of the game.** Sixteen by sixteen on a block, as if all of it had always been there.
 - **In plain sight.** Every hand, every die and every throw is seen and heard by all who stand around, at the same moment.
 
 ### The film, scene by scene
 
 | | Scene | Read on |
 |---:|---|---|
-| [0:00](https://www.youtube.com/watch?v=xYM1YJFppdI) | **Six dice.** One throw travels through seven places | [The board](#board) |
-| [0:19](https://www.youtube.com/watch?v=xYM1YJFppdI&t=19s) | **The pouch.** Eighteen dice run out onto the table, six are chosen | [The pouch](#pouch), [six dice](#dice) |
-| [0:28](https://www.youtube.com/watch?v=xYM1YJFppdI&t=28s) | **Who sits across.** A friend, or a bot | [Opponents](#rival) |
-| [0:38](https://www.youtube.com/watch?v=xYM1YJFppdI&t=38s) | **The match.** Keep what scores, throw the rest, bank it or risk it | [The rules](#rules) |
-| [0:57](https://www.youtube.com/watch?v=xYM1YJFppdI&t=57s) | **One last die.** A turn is lost, and the next one hangs on a single die | [Hot dice](#rules) |
-| [1:19](https://www.youtube.com/watch?v=xYM1YJFppdI&t=79s) | **Any world.** Victory, and the board is on its way again | [Installation](#install) |
-
-<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
-
-<a id="board"></a>
-<p align="center"><img src="docs/images/board.svg" alt="Stencil of a portable board with raised edges, three dice and a cup on it" width="280"></p>
-<h2 align="center">In the open. A board for any world</h2>
-
-<p align="center"><em>“Four blocks are a table,” he said.<br>Barrels in the grove, gold in the crimson forest, purpur where the world ends.</em></p>
-
-<p align="center">
-  <img src="docs/images/worlds.jpg" alt="The same board in six places: on barrels in a cherry grove, on a snowy mountain, on the ice, on shroomlights in a warped forest, on gold in a crimson forest and on purpur in the End" width="100%">
-</p>
-
-An inn ends where its roof does. The game does not. Lay the board on four blocks that stand together, and a stool slides under you as you sit down. Lay it on the grass, and you sit right on the ground beside it. The rules are the same everywhere.
-
-| | | |
-|:---:|:---:|:---:|
-| Green carpet | Green carpet | Green carpet |
-| Planks | Planks | Planks |
-
-- It covers two blocks by two, and each quarter needs a full, flat block below.
-- **Shift + right-click** puts it on barrels. Without Shift you open the barrel.
-- **Right-click** begins a match. **Shift + right-click** with empty hands takes the board back.
-- Take away what it lies on, and it drops as an item.
-
-<p align="center">
-  <img src="docs/images/board-rain.jpg" alt="The dice board lies on the grass beside a campfire in the rain, with two cups on it and a lantern on a barrel nearby" width="100%">
-</p>
+| [0:00](https://www.youtube.com/watch?v=TRgAJp2RwEg) | **New textures.** The same table before and now | [The table](#table), [the finer pack](#install) |
+| [0:17](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=17s) | **Stakes.** From 4 to 64 emeralds, and a special die on top | [Stakes](#stakes) |
+| [0:28](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=28s) | **Eight poses.** On a stool and on the floor | [How they sit](#sitting) |
+| [0:41](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=41s) | **One inn, four tables.** Some play for emeralds, some just for fun | [Opponents](#rival) |
+| [1:13](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=73s) | **The last throw.** Five ones, and the match is over | [The rules](#rules) |
+| [1:30](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=90s) | **In the villages.** As if it had always been there | [The table](#table) |
+| [1:45](https://www.youtube.com/watch?v=TRgAJp2RwEg&t=105s) | **Funny bugs.** What did not get into the release | [Changelog](CHANGELOG.md) |
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -109,7 +85,7 @@ An inn ends where its roof does. The game does not. Lay the board on four blocks
 <p align="center"><em>Between two roads there is always an inn.<br>The fire is lit, a stool is free, and somebody is turning a cup in his hands.</em></p>
 
 <p align="center">
-  <img src="docs/images/tavern.jpg" alt="Nessa and Magnus face each other across the table in front of the hearth" width="100%">
+  <img src="docs/images/tavern.jpg" alt="The inn in the evening: two pairs play at tables, one on a red carpet by the hearth, and one on the floor in front" width="100%">
 </p>
 
 The table takes up two blocks by two. Right-click it, and a stool slides under you. Whatever you were holding goes down, your eyes drop to the board, and the cup is already standing at your right hand.
@@ -123,10 +99,33 @@ The table takes up two blocks by two. Right-click it, and a stool slides under y
 Any kind of wood will do. The recipe appears in the book once you have a green carpet.
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="A throw seen from across the table: Nessa shakes the cup, turns it over, and the dice tumble out, knock against each other and come to rest" width="85%">
+  <img src="docs/images/throw.webp" alt="A throw seen from the side: Magnus turns the cup over, the dice tumble out, knock against each other and come to rest. The stakes of both lie on the table" width="85%">
 </p>
 
 Choose how far to play: 1,000, 2,000, 4,000 or 10,000 points. Then shake the cup.
+
+All of it is drawn with pixels as large as those of the world around. Put the table down in a village, and it looks as if it had always been there.
+
+<p align="center">
+  <img src="docs/images/villages.jpg" alt="The same table in four villages of the game: on the grass of the plains, in the desert, in the savanna and in the snow. Two people play, and villagers watch" width="100%">
+</p>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="sitting"></a>
+<h2 align="center">On a stool, on the floor. Eight ways to sit</h2>
+
+<p align="center"><em>“You can tell players by the way they sit,” said the innkeeper.<br>“Whoever leans back has already counted.”</em></p>
+
+<p align="center">
+  <img src="docs/images/poses.jpg" alt="Eight people at their tables. Above, on stools: half turned away, leaning in with both arms on the board, leaning back, and with a foot around the leg of the stool. Below, on the floor: with crossed legs, on the heels, with one knee up, and on one knee" width="100%"><br>
+  <sub><b>At the table:</b> sideways · leaning in · leaning back · hooked foot<br>
+  <b>On the floor:</b> cross-legged · on the heels · one knee up · on one knee</sub>
+</p>
+
+Two who face each other never sit alike. Whoever waits for their turn looks at the dice, at you and around the room, and now and then taps with a hand or a foot.
+
+And when it is their turn, the whole body plays along. A shoulder follows the arm, the hips turn with the shoulders, and an elbow finds its way around the head, the table and the knees. For a far die they rise a little, come nearer and lean on the other hand.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -146,12 +145,12 @@ Whoever is the first to score the chosen number of points wins.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/farkle.jpg" alt="Nessa looks up from the table with folded hands, her four dice in a row beside her"></td>
-    <td width="50%"><img src="docs/images/last-die.jpg" alt="A single die has come to rest showing a one, and the others stand in a row behind it"></td>
+    <td width="50%"><img src="docs/images/farkle.jpg" alt="Four dice lie on the board and show six, four, three and two"></td>
+    <td width="50%"><img src="docs/images/straight.jpg" alt="Six dice lie on the board, and every number from one to six is among them"></td>
   </tr>
   <tr>
-    <td align="center"><em>Nothing scores. A thousand and fifty points are gone</em></td>
-    <td align="center"><em>One die was left, and it shows a one. All six are hers again</em></td>
+    <td align="center"><em>Nothing scores. The points of the turn are gone</em></td>
+    <td align="center"><em>One to six. Fifteen hundred points with a single throw</em></td>
   </tr>
 </table>
 
@@ -216,21 +215,6 @@ In an empty inn choose **Practice**. The place across the table stays empty, and
 
 Neither changes the dice. They are ordinary and honest.
 
-### For emeralds
-
-Against another player or somebody who lives nearby you can play for something. Choose the stake in the menu before the match. Both of you lay it out at your left hand, where the whole inn can see it. When the match is over, the loser pushes theirs to the middle, and the winner draws everything in.
-
-| Against | Emeralds | A special die |
-|---|---|---|
-| **Another player** | up to 64 | one from each pouch, if you like |
-| **A novice** | up to 4 | — |
-| **A regular** | up to 16 | — |
-| **An expert** | up to 32 | one time in ten they add one of their own when they lose |
-
-Those who live nearby play for emeralds once a day. The weighted die they never give away: it lies in ancient cities only.
-
-Whoever gives up, or does not come back in time, has lost the stake. Break the table, and everybody gets back what is theirs.
-
 ### If somebody gets up
 
 The table remembers the match. Leave the game in the middle of a turn, come back a week later, and everything lies where you left it.
@@ -250,6 +234,37 @@ Between two people the clock is running: **20 seconds** for a decision, or the t
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="stakes"></a>
+<h2 align="center">Emeralds on the wood. Playing for something</h2>
+
+<p align="center"><em>“What are we playing for?” he asked.<br>She untied her purse and laid the answer on the table.</em></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/stake.jpg" alt="Magnus bends over the table and lays down a pile of emeralds with a lucky die beside it"></td>
+    <td width="50%"><img src="docs/images/win.jpg" alt="Nessa pushes her emeralds towards the middle of the table, and Magnus watches"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>He lays out his stake</em></td>
+    <td align="center"><em>The loser pushes theirs to the middle</em></td>
+  </tr>
+</table>
+
+Against another player or somebody who lives nearby you can play for something. Choose the stake in the menu before the match. Both of you lay it out at your left hand, where the whole inn can see it. When the match is over, the loser pushes theirs to the middle, and the winner draws everything in.
+
+| Against | Emeralds | A special die |
+|---|---|---|
+| **Another player** | up to 64 | one from each pouch, if you like |
+| **A novice** | up to 4 | — |
+| **A regular** | up to 16 | — |
+| **An expert** | up to 32 | one time in ten they add one of their own when they lose |
+
+Those who live nearby play for emeralds once a day. The weighted die they never give away: it lies in ancient cities only.
+
+Whoever gives up, or does not come back in time, has lost the stake. Break the table, and everybody gets back what is theirs.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="pouch"></a>
 <p align="center"><img src="docs/images/pouch.svg" alt="Stencil of a tied leather pouch with a die beside it" width="280"></p>
 <h2 align="center">On her belt. One pouch, eighteen dice</h2>
@@ -258,12 +273,12 @@ Between two people the clock is running: **20 seconds** for a decision, or the t
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Nessa tips her pouch over, and coloured dice pour out onto the board"></td>
-    <td width="50%"><img src="docs/images/pouch-table-en.jpg" alt="First-person view: a hand reaches for a coloured die beside the empty pouch, and the row of six chosen dice lies below"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Astrid has tipped her pouch over, and coloured dice lie in a heap on the board"></td>
+    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="The board from above: coloured dice beside the empty pouch, and the row of the chosen ones behind them"></td>
   </tr>
   <tr>
     <td align="center"><em>She empties her pouch</em></td>
-    <td align="center"><em>You choose six for the match</em></td>
+    <td align="center"><em>Six of them go into the match</em></td>
   </tr>
 </table>
 
@@ -338,6 +353,30 @@ The chance is rolled once, when a chest is filled. One that has been opened befo
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="board"></a>
+<p align="center"><img src="docs/images/board.svg" alt="Stencil of a portable board with raised edges, three dice and a cup on it" width="280"></p>
+<h2 align="center">In the open. A board for any world</h2>
+
+<p align="center"><em>“Four blocks are a table,” he said.<br>Barrels in the grove, gold in the crimson forest, purpur where the world ends.</em></p>
+
+<p align="center">
+  <img src="docs/images/board-rain.jpg" alt="Nessa and Magnus sit on the grass beside a dice board in the rain, with a campfire behind them and a lantern on a barrel" width="100%">
+</p>
+
+An inn ends where its roof does. The game does not. Lay the board on four blocks that stand together, and a stool slides under you as you sit down. Lay it on the grass, and you sit right on the ground beside it. The rules are the same everywhere.
+
+| | | |
+|:---:|:---:|:---:|
+| Green carpet | Green carpet | Green carpet |
+| Planks | Planks | Planks |
+
+- It covers two blocks by two, and each quarter needs a full, flat block below.
+- **Shift + right-click** puts it on barrels. Without Shift you open the barrel.
+- **Right-click** begins a match. **Shift + right-click** with empty hands takes the board back.
+- Take away what it lies on, and it drops as an item.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="install"></a>
 <h2 align="center">Your throw. Getting the mod</h2>
 
@@ -345,14 +384,14 @@ You need Minecraft 1.21.1 and Java 21. To play together, the server and every pl
 
 | Loader | File | Also needed |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-fabric-1.21.1-0.2.2.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-neoforge-1.21.1-0.2.2.jar) | NeoForge 21.1.80 or newer |
+| **Fabric** | [`farkle-v0.3.0+mc1.21.1-fabric.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.3.0/farkle-v0.3.0+mc1.21.1-fabric.jar) | Fabric Loader 0.16.9 or newer, Fabric API |
+| **NeoForge** | [`farkle-v0.3.0+mc1.21.1-neoforge.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.3.0/farkle-v0.3.0+mc1.21.1-neoforge.jar) | NeoForge 21.1.80 or newer |
 
 The current versions of Easy NPC and MCA Reborn ask for a newer NeoForge than my mod does: they do not start on 21.1.80, but they do on 21.1.268.
 
 Update the server and all players together. In Creative mode everything is in the tab of functional blocks, or use `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-The table and everything on it have the same plain pixels as the world around them. If you like finer wood and leather better, turn on **Farkle: 32×32 textures** among the resource packs of the game. It is part of the mod and only changes what you see yourself. The trailer and the pictures on this page show the finer textures.
+The table and everything on it have the same plain pixels as the world around them. If you like finer wood and leather better, turn on **Farkle: 32×32 textures** among the resource packs of the game. It is part of the mod and only changes what you see yourself. The trailer shows both, side by side.
 
 <details>
 <summary><b>Settings</b></summary>
@@ -394,9 +433,13 @@ The rules of a world belong to its server.
 
 <br>
 
-**[Farkle — a dice game](https://www.youtube.com/watch?v=xYM1YJFppdI)**, also [in Russian](https://www.youtube.com/watch?v=p8SeeD3O59E). It is filmed in the game without a shader pack; the light, the haze and the depth of field are added for the film. The dice of its match are picked for a good story, the rules and the scoring are the real ones.
+**[Farkle 0.3.0: the vanilla-like update](https://www.youtube.com/watch?v=TRgAJp2RwEg)**, also [in Russian](https://www.youtube.com/watch?v=DnUM7rD264k). It is filmed in the game without a shader pack; the light, the haze and the depth of field are added for the film. The dice of its last match are picked for a good story, the rules and the scoring are the real ones. The tables in the villages were put there for the film. The bugs at the end were real, and I brought them back for the camera: in the release they are fixed.
 
-Music co-authored by **Elysium**: [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE). The original theme “Adventure (Emerald Trail)” from Wynncraft was written by Salted. The licence of the mod does not cover the music.
+Music co-authored by **Elysium**: [Wynncraft OST - Luxury of the Cease-Fire (Instrumental Remix)](https://www.youtube.com/watch?v=21auTVZU_XM). The original theme is part of the [soundtrack of Wynncraft](https://www.youtube.com/watch?v=AaKzpBH65FE).
+
+The trailer of 0.2.0, **[One throw, seven places](https://www.youtube.com/watch?v=xYM1YJFppdI)**, travels with the board from a cherry grove to the End. Its music is co-authored by Elysium, too: [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE), after “Adventure (Emerald Trail)” by Salted.
+
+The licence of the mod does not cover the music.
 
 </details>
 
@@ -433,7 +476,11 @@ The server throws the dice and checks every move. The players only receive the f
 
 `DiceMotion` does that before the throw is shown: one position and one turn for every millisecond. `DieHull` finds out whether two dice touch, whatever way they are turned, and they pass on their speed. A die that is set aside can be nudged, but it returns to its place. At the end each one tips over its nearest edge, and the number of the server comes to lie on top.
 
-Hands never let go of a moment. `OwnArms` begins every movement of your arms where the last one has brought them, `Poise` does the same for those across the table and gives their backs some weight, and `Grip` keeps every fist outside of the cup and the pouch it holds. The sounds follow the same clock, so a knock is heard when a die hits the wood.
+Hands never let go of a moment. `OwnArms` begins every movement of your arms where the last one has brought them, `Poise` does the same for those across the table and gives their backs some weight, and `Grip` keeps every fist outside of the cup and the pouch it holds.
+
+`Sitting` holds the eight ways to sit, and `Anatomy` knows how far each joint may turn. `Elbow` looks for a place for every elbow, and `Idle` lets those who wait look around. `LimbHalves` cuts an arm or a leg in two at the joint, as if there were a hinge between two blocks, so no pixel of a skin or of an armour is ever stretched.
+
+The sounds follow the same clock, so a knock is heard when a die hits the wood.
 
 </details>
 
@@ -486,18 +533,18 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=xYM1YJFppdI"><img src="docs/images/credits-en.jpg" alt="The end of the trailer: Nessa and Magnus at a board among the chorus trees of the End, the name Farkle above them and the credits below" width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=TRgAJp2RwEg"><img src="docs/images/credits-en.jpg" alt="The end of the trailer: the inn with its four tables, the name Farkle above and the credits below" width="100%"></a>
 </p>
 
 <p align="center">
-  <em>She tucked the board under her arm and went on.<br>
-  Somewhere the cherry trees were in bloom, and nobody had thrown yet.</em>
+  <em>The fire burned low, and the four tables stood empty.<br>
+  Somebody had left a die on the board. It showed a one.</em>
 </p>
 
 <p align="center">
   <sub>I am <b>Tapacywka</b>, and this is my mod. It is free for any use under <a href="LICENSE">CC0 1.0</a>.<br>
   The pictures and the trailer were filmed in the game, with cinematic light and depth of field added.<br>
-  Music of the trailer co-authored by <a href="https://youtu.be/ZrwvRogDLzE">Elysium</a>. The inn is built from ordinary blocks and is not part of the mod.<br>
+  Music of the trailer co-authored by <a href="https://www.youtube.com/watch?v=21auTVZU_XM">Elysium</a>. The inn is built from ordinary blocks and is not part of the mod.<br>
   Not affiliated with Mojang or Microsoft.</sub>
 </p>
 
@@ -510,12 +557,12 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 <br>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=p8SeeD3O59E"><img src="docs/images/trailer.jpg" alt="Смотреть трейлер мода «Фаркл» — игры в кости для Minecraft. Магнус опрокинул стаканчик в вишнёвой роще, и кости разлетаются по доске." width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=DnUM7rD264k"><img src="docs/images/trailer.jpg" alt="Смотреть трейлер мода «Фаркл» 0.3.0. Магнус встряхивает стаканчик за столом в трактире, перед ним лежит ставка: горсть изумрудов и счастливая кость." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=p8SeeD3O59E"><b>▶ Смотреть трейлер</b></a> · 1:39 · лучше со звуком<br>
-  <sub>Соавтор музыкального сопровождения: <a href="https://youtu.be/ZrwvRogDLzE">Elysium</a></sub>
+  <a href="https://www.youtube.com/watch?v=DnUM7rD264k"><b>▶ Смотреть трейлер</b></a> · 2:01 · лучше со звуком<br>
+  <sub>Соавтор музыкального сопровождения: <a href="https://www.youtube.com/watch?v=21auTVZU_XM">Elysium</a></sub>
 </p>
 
 <p align="center">
@@ -526,9 +573,9 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
-  <em>Магнус встряхнул стаканчик под вишнями.<br>
-  Не успели кости замереть, как вокруг стола лежал снег, потом лёд, потом бледный камень Края.<br>
-  — Ну что, — сказала Несса, — ещё бросок?</em>
+  <em>Четыре стола, восемь игроков, один очаг.<br>
+  Кто-то высыпал на доски горсть изумрудов, и в трактире стало тихо.<br>
+  — Ну что, — сказала Несса, — играешь или только смотришь?</em>
 </p>
 
 <p align="center">
@@ -538,26 +585,28 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 </p>
 
 <p align="center">
-  <a href="#ru-board">Доска</a> ·
   <a href="#ru-table">Стол</a> ·
+  <a href="#ru-sitting">Восемь поз</a> ·
   <a href="#ru-rules">Правила</a> ·
   <a href="#ru-rival">Соперники</a> ·
+  <a href="#ru-stakes">Ставки</a> ·
   <a href="#ru-pouch">Мешочек</a> ·
   <a href="#ru-dice">Шесть костей</a> ·
+  <a href="#ru-board">Доска</a> ·
   <a href="#ru-install">Установка</a> ·
   <a href="#ru-backstage">За кулисами</a>
 </p>
 
 <p align="center">
-  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.2.2"><b>0.2.2</b></a> · <a href="CHANGELOG.md">Список изменений</a>
+  Русский и английский языки · Самая новая версия: <a href="https://github.com/Tapacywka/farkle-minecraft/releases/tag/v0.3.0"><b>0.3.0</b></a> · <a href="CHANGELOG.md">Список изменений</a>
 </p>
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
-<h2 align="center">Один бросок, семь мест</h2>
+<h2 align="center">Один трактир, четыре стола</h2>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=p8SeeD3O59E&amp;t=9s"><img src="docs/images/journey.webp" alt="Один бросок обходит весь мир: стаканчик опрокидывают в вишнёвой роще и встряхивают в пустыне, на снежной горе, в искажённом лесу, на льду, в багровом лесу и в Крае" width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=DnUM7rD264k&amp;t=59s"><img src="docs/images/tables.webp" alt="Бросок за броском за четырьмя столами одного трактира: две пары сидят на табуретах, две на полу у доски. Стаканчик встряхивают, опрокидывают, и кости высыпаются" width="100%"></a>
 </p>
 
 **Фаркл** — старая трактирная игра. Шесть костей, один стаканчик и один вопрос, который возвращается с каждым броском: *ещё раз или хватит?*
@@ -568,46 +617,20 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 - **С кем угодно.** С другим игроком, с тем, кто живёт поблизости, а если рядом никого нет — с ботом.
 - **Своими костями.** В мешочек помещается восемнадцать, и шесть особых видов лежат в сундуках мира.
 - **На что-нибудь.** Положите на стол изумруды, и победитель сгребёт их к себе.
+- **Пикселями самой игры.** Шестнадцать на шестнадцать на блок, будто всё это было здесь всегда.
 - **У всех на виду.** Каждую руку, каждую кость и каждый бросок видят и слышат все вокруг, в одно и то же мгновение.
 
 ### Ролик по сценам
 
 | | Сцена | Подробнее |
 |---:|---|---|
-| [0:00](https://www.youtube.com/watch?v=p8SeeD3O59E) | **Шесть костей.** Один бросок проходит через семь мест | [Доска](#ru-board) |
-| [0:19](https://www.youtube.com/watch?v=p8SeeD3O59E&t=19s) | **Мешочек.** Восемнадцать костей высыпаются на стол, шесть идут в игру | [Мешочек](#ru-pouch), [шесть костей](#ru-dice) |
-| [0:28](https://www.youtube.com/watch?v=p8SeeD3O59E&t=28s) | **Кто напротив.** Друг или бот | [Соперники](#ru-rival) |
-| [0:38](https://www.youtube.com/watch?v=p8SeeD3O59E&t=38s) | **Партия.** Отложить удачные, бросить остальные, записать или рискнуть | [Правила](#ru-rules) |
-| [0:57](https://www.youtube.com/watch?v=p8SeeD3O59E&t=57s) | **Последняя кость.** Один ход сгорел, а следующий висит на единственной кости | [Горячие кости](#ru-rules) |
-| [1:19](https://www.youtube.com/watch?v=p8SeeD3O59E&t=79s) | **Любой мир.** Победа, и доска снова в пути | [Установка](#ru-install) |
-
-<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
-
-<a id="ru-board"></a>
-<p align="center"><img src="docs/images/board.svg" alt="Трафарет: переносная доска с бортиками, на ней три кости и стаканчик" width="280"></p>
-<h2 align="center">Под открытым небом. Доска для любого мира</h2>
-
-<p align="center"><em>— Четыре блока — это уже стол, — сказал он.<br>Бочки в вишнёвой роще, золото в багровом лесу, пурпур там, где кончается мир.</em></p>
-
-<p align="center">
-  <img src="docs/images/worlds.jpg" alt="Одна и та же доска в шести местах: на бочках в вишнёвой роще, на снежной горе, на льду, на грибосветах в искажённом лесу, на золоте в багровом лесу и на пурпуре в Крае" width="100%">
-</p>
-
-Трактир кончается там же, где его крыша. Игра — нет. Положите доску на четыре блока, стоящие рядом, и под вами окажется табурет, как только вы сядете. Положите её на траву — и сядете прямо на землю. Правила везде одни и те же.
-
-| | | |
-|:---:|:---:|:---:|
-| Зелёный ковёр | Зелёный ковёр | Зелёный ковёр |
-| Доски | Доски | Доски |
-
-- Она занимает два блока на два, и под каждой четвертью нужен целый ровный блок.
-- **Shift + ПКМ** кладёт её на бочки. Без Shift откроется бочка.
-- **ПКМ** начинает партию. **Shift + ПКМ** пустыми руками забирает доску.
-- Уберите то, на чём она лежит, и она выпадет предметом.
-
-<p align="center">
-  <img src="docs/images/board-rain.jpg" alt="Доска для игры лежит на траве у костра под дождём, на ней два стаканчика, рядом на бочке стоит фонарь" width="100%">
-</p>
+| [0:00](https://www.youtube.com/watch?v=DnUM7rD264k) | **Новые текстуры.** Тот же стол раньше и теперь | [Стол](#ru-table), [набор с тонкими текстурами](#ru-install) |
+| [0:17](https://www.youtube.com/watch?v=DnUM7rD264k&t=17s) | **Ставки.** От 4 до 64 изумрудов и особая кость сверху | [Ставки](#ru-stakes) |
+| [0:28](https://www.youtube.com/watch?v=DnUM7rD264k&t=28s) | **Восемь поз.** На табурете и на полу | [Как они сидят](#ru-sitting) |
+| [0:41](https://www.youtube.com/watch?v=DnUM7rD264k&t=41s) | **Один трактир, четыре стола.** Кто-то играет на изумруды, кто-то просто так | [Соперники](#ru-rival) |
+| [1:13](https://www.youtube.com/watch?v=DnUM7rD264k&t=73s) | **Последний бросок.** Пять единиц, и партия окончена | [Правила](#ru-rules) |
+| [1:30](https://www.youtube.com/watch?v=DnUM7rD264k&t=90s) | **В деревнях.** Будто всегда здесь стоял | [Стол](#ru-table) |
+| [1:45](https://www.youtube.com/watch?v=DnUM7rD264k&t=105s) | **Забавные баги.** То, что в релиз не попало | [Список изменений](CHANGELOG.md) |
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -618,7 +641,7 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 <p align="center"><em>Между двумя дорогами всегда найдётся трактир.<br>Огонь горит, табурет свободен, и кто-то уже вертит в руках стаканчик.</em></p>
 
 <p align="center">
-  <img src="docs/images/tavern.jpg" alt="Несса и Магнус сидят друг напротив друга за столом перед очагом" width="100%">
+  <img src="docs/images/tavern.jpg" alt="Вечер в трактире: две пары играют за столами, одна на красном ковре у очага и ещё одна на полу впереди" width="100%">
 </p>
 
 Стол занимает два блока на два. Нажмите по нему ПКМ — и под вами окажется табурет. То, что было в руках, опускается, взгляд ложится на доску, а у правой руки уже стоит стаканчик.
@@ -632,10 +655,33 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 Дерево подойдёт любое. Рецепт появится в книге, как только у вас будет зелёный ковёр.
 
 <p align="center">
-  <img src="docs/images/throw.webp" alt="Бросок с другой стороны стола: Несса встряхивает стаканчик, опрокидывает его, кости высыпаются, сталкиваются и замирают" width="85%">
+  <img src="docs/images/throw.webp" alt="Бросок сбоку: Магнус опрокидывает стаканчик, кости высыпаются, сталкиваются и замирают. На столе лежат ставки обоих" width="85%">
 </p>
 
 Решите, до скольких играть: 1000, 2000, 4000 или 10 000 очков. И встряхните стаканчик.
+
+Всё это нарисовано пикселями того же размера, что и мир вокруг. Поставьте стол в деревне, и он будет выглядеть так, будто стоял там всегда.
+
+<p align="center">
+  <img src="docs/images/villages.jpg" alt="Один и тот же стол в четырёх деревнях игры: на траве равнин, в пустыне, в саванне и в снегу. Двое играют, жители смотрят" width="100%">
+</p>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
+<a id="ru-sitting"></a>
+<h2 align="center">На табурете и на полу. Восемь поз</h2>
+
+<p align="center"><em>— Игрока видно по тому, как он сидит, — сказал трактирщик.<br>— Кто откинулся назад, тот уже всё посчитал.</em></p>
+
+<p align="center">
+  <img src="docs/images/poses.jpg" alt="Восемь человек за своими столами. Сверху на табуретах: вполоборота, навалившись на доску, откинувшись и зацепив ногой ножку стула. Снизу на полу: по-турецки, на пятках, подняв колено и на одном колене" width="100%"><br>
+  <sub><b>За столом:</b> вполоборота · навалившись на доску · откинувшись · нога за ножкой стула<br>
+  <b>На полу:</b> по-турецки · на пятках · колено кверху · на одном колене</sub>
+</p>
+
+Двое напротив друг друга никогда не сидят одинаково. Кто ждёт своего хода, смотрит на кости, на вас и по сторонам, а порой постукивает рукой или ногой.
+
+А когда ход его, играет всё тело. Плечо идёт за рукой, таз поворачивается вслед за плечами, а локоть находит дорогу мимо головы, стола и коленей. За дальней костью игрок привстаёт, придвигается ближе и опирается на другую руку.
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
@@ -655,12 +701,12 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/farkle.jpg" alt="Несса сложила руки и смотрит поверх стола, рядом с ней ряд из четырёх костей"></td>
-    <td width="50%"><img src="docs/images/last-die.jpg" alt="Одна кость остановилась единицей вверх, остальные стоят в ряд позади неё"></td>
+    <td width="50%"><img src="docs/images/farkle.jpg" alt="На доске лежат четыре кости: шестёрка, четвёрка, тройка и двойка"></td>
+    <td width="50%"><img src="docs/images/straight.jpg" alt="На доске лежат шесть костей, среди них все числа от одного до шести"></td>
   </tr>
   <tr>
-    <td align="center"><em>Очков нет. Тысяча пятьдесят сгорели</em></td>
-    <td align="center"><em>Оставалась одна кость, и на ней единица. Все шесть снова её</em></td>
+    <td align="center"><em>Очков нет. Всё, что накоплено за ход, сгорело</em></td>
+    <td align="center"><em>От одного до шести. Полторы тысячи одним броском</em></td>
   </tr>
 </table>
 
@@ -725,21 +771,6 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 На кости это не влияет. Они обычные и честные.
 
-### На изумруды
-
-С другим игроком и с теми, кто живёт поблизости, можно играть на ставку. Она выбирается в меню перед партией. Каждый выкладывает свою у левой руки, на виду у всего трактира. Когда партия закончена, проигравший сдвигает свою ставку на середину, а победитель сгребает всё к себе.
-
-| Соперник | Изумруды | Особая кость |
-|---|---|---|
-| **Другой игрок** | до 64 | по одной из мешочка, если захотите |
-| **Новичок** | до 4 | — |
-| **Бывалый** | до 16 | — |
-| **Мастер** | до 32 | проиграв, один раз из десяти добавит свою |
-
-Те, кто живёт поблизости, играют на изумруды раз в день. Утяжелённую кость мастер не отдаст: она лежит только в древних городах.
-
-Кто сдался или не вернулся вовремя, ставку проиграл. Если стол сломать, каждый получит своё обратно.
-
 ### Если кто-то встал
 
 Стол помнит партию. Выйдите из игры посреди хода, вернитесь через неделю — всё лежит так, как вы оставили.
@@ -759,6 +790,37 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="ru-stakes"></a>
+<h2 align="center">Изумруды на досках. Игра на ставку</h2>
+
+<p align="center"><em>— На что играем? — спросил он.<br>Она развязала кошель и выложила ответ на стол.</em></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/stake.jpg" alt="Магнус наклонился над столом и выкладывает горсть изумрудов, рядом с ней счастливая кость"></td>
+    <td width="50%"><img src="docs/images/win.jpg" alt="Несса сдвигает свои изумруды на середину стола, а Магнус на это смотрит"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Он выкладывает свою ставку</em></td>
+    <td align="center"><em>Проигравший сдвигает свою на середину</em></td>
+  </tr>
+</table>
+
+С другим игроком и с теми, кто живёт поблизости, можно играть на ставку. Она выбирается в меню перед партией. Каждый выкладывает свою у левой руки, на виду у всего трактира. Когда партия закончена, проигравший сдвигает свою ставку на середину, а победитель сгребает всё к себе.
+
+| Соперник | Изумруды | Особая кость |
+|---|---|---|
+| **Другой игрок** | до 64 | по одной из мешочка, если захотите |
+| **Новичок** | до 4 | — |
+| **Бывалый** | до 16 | — |
+| **Мастер** | до 32 | проиграв, один раз из десяти добавит свою |
+
+Те, кто живёт поблизости, играют на изумруды раз в день. Утяжелённую кость мастер не отдаст: она лежит только в древних городах.
+
+Кто сдался или не вернулся вовремя, ставку проиграл. Если стол сломать, каждый получит своё обратно.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="ru-pouch"></a>
 <p align="center"><img src="docs/images/pouch.svg" alt="Трафарет: завязанный кожаный мешочек и кость рядом" width="280"></p>
 <h2 align="center">На поясе. Один мешочек, восемнадцать костей</h2>
@@ -767,12 +829,12 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Несса переворачивает мешочек, и на доску сыплются цветные кости"></td>
-    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Вид от первого лица: рука тянется к цветной кости рядом с пустым мешочком, ниже лежит ряд из шести выбранных"></td>
+    <td width="50%"><img src="docs/images/pouch-rival.jpg" alt="Астрид перевернула мешочек, и цветные кости лежат грудой на доске"></td>
+    <td width="50%"><img src="docs/images/pouch-table.jpg" alt="Доска сверху: цветные кости рядом с пустым мешочком, а за ними ряд выбранных"></td>
   </tr>
   <tr>
     <td align="center"><em>Она высыпает свой мешочек</em></td>
-    <td align="center"><em>Вы выбираете шесть для партии</em></td>
+    <td align="center"><em>Шесть из них пойдут в игру</em></td>
   </tr>
 </table>
 
@@ -847,6 +909,30 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
+<a id="ru-board"></a>
+<p align="center"><img src="docs/images/board.svg" alt="Трафарет: переносная доска с бортиками, на ней три кости и стаканчик" width="280"></p>
+<h2 align="center">Под открытым небом. Доска для любого мира</h2>
+
+<p align="center"><em>— Четыре блока — это уже стол, — сказал он.<br>Бочки в вишнёвой роще, золото в багровом лесу, пурпур там, где кончается мир.</em></p>
+
+<p align="center">
+  <img src="docs/images/board-rain.jpg" alt="Несса и Магнус сидят на траве у доски под дождём, позади горит костёр, на бочке стоит фонарь" width="100%">
+</p>
+
+Трактир кончается там же, где его крыша. Игра — нет. Положите доску на четыре блока, стоящие рядом, и под вами окажется табурет, как только вы сядете. Положите её на траву — и сядете прямо на землю. Правила везде одни и те же.
+
+| | | |
+|:---:|:---:|:---:|
+| Зелёный ковёр | Зелёный ковёр | Зелёный ковёр |
+| Доски | Доски | Доски |
+
+- Она занимает два блока на два, и под каждой четвертью нужен целый ровный блок.
+- **Shift + ПКМ** кладёт её на бочки. Без Shift откроется бочка.
+- **ПКМ** начинает партию. **Shift + ПКМ** пустыми руками забирает доску.
+- Уберите то, на чём она лежит, и она выпадет предметом.
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
+
 <a id="ru-install"></a>
 <h2 align="center">Ваш бросок. Как поставить мод</h2>
 
@@ -854,14 +940,14 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 | Загрузчик | Файл | Что ещё нужно |
 |---|---|---|
-| **Fabric** | [`farkle-fabric-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-fabric-1.21.1-0.2.2.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
-| **NeoForge** | [`farkle-neoforge-1.21.1-0.2.2.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.2.2/farkle-neoforge-1.21.1-0.2.2.jar) | NeoForge 21.1.80 или новее |
+| **Fabric** | [`farkle-v0.3.0+mc1.21.1-fabric.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.3.0/farkle-v0.3.0+mc1.21.1-fabric.jar) | Fabric Loader 0.16.9 или новее, Fabric API |
+| **NeoForge** | [`farkle-v0.3.0+mc1.21.1-neoforge.jar`](https://github.com/Tapacywka/farkle-minecraft/releases/download/v0.3.0/farkle-v0.3.0+mc1.21.1-neoforge.jar) | NeoForge 21.1.80 или новее |
 
 Нынешним версиям Easy NPC и MCA Reborn нужен NeoForge новее, чем моему моду: на 21.1.80 они не запускаются, на 21.1.268 работают.
 
 Сервер и всех игроков обновляйте вместе. В творческом режиме всё лежит на вкладке функциональных блоков; можно и командой: `/give @s farkle:dice_table`, `farkle:dice_board`, `farkle:dice_pouch`, `farkle:lucky_die`.
 
-Стол и всё, что на нём, нарисованы такими же простыми пикселями, как мир вокруг. Если вам ближе тонкие дерево и кожа, включите среди наборов ресурсов игры **Farkle: текстуры 32×32**. Набор уже лежит внутри мода и меняет только то, что видите вы сами. В трейлере и на картинках этой страницы — тонкие текстуры.
+Стол и всё, что на нём, нарисованы такими же простыми пикселями, как мир вокруг. Если вам ближе тонкие дерево и кожа, включите среди наборов ресурсов игры **Farkle: текстуры 32×32**. Набор уже лежит внутри мода и меняет только то, что видите вы сами. В трейлере они показаны рядом.
 
 <details>
 <summary><b>Настройки</b></summary>
@@ -903,9 +989,13 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 
 <br>
 
-**[Фаркл — игра в кости](https://www.youtube.com/watch?v=p8SeeD3O59E)**, есть и [на английском](https://www.youtube.com/watch?v=xYM1YJFppdI). Он снят в игре без шейдеров; свет, дымка и размытие фона добавлены для ролика. Броски его партии подобраны ради хорошей истории, правила и подсчёт очков настоящие.
+**[Фаркл 0.3.0: обновление в духе ванили](https://www.youtube.com/watch?v=DnUM7rD264k)**, есть и [на английском](https://www.youtube.com/watch?v=TRgAJp2RwEg). Он снят в игре без шейдеров; свет, дымка и размытие фона добавлены для ролика. Броски последней партии подобраны ради хорошей истории, правила и подсчёт очков настоящие. Столы в деревнях я поставил для съёмки. Баги в конце тоже настоящие, я вернул их ради камеры: в релизе они исправлены.
 
-Соавтор музыкального сопровождения: **Elysium**, [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE). Оригинальная тема — «Adventure (Emerald Trail)» из Wynncraft, композитор Salted. Лицензия мода на музыку не распространяется.
+Соавтор музыкального сопровождения: **Elysium**, [Wynncraft OST - Luxury of the Cease-Fire (Instrumental Remix)](https://www.youtube.com/watch?v=21auTVZU_XM). Оригинальная тема — из [саундтрека Wynncraft](https://www.youtube.com/watch?v=AaKzpBH65FE).
+
+Трейлер версии 0.2.0, **[«Один бросок, семь мест»](https://www.youtube.com/watch?v=p8SeeD3O59E)**, путешествует с доской от вишнёвой рощи до Края. Соавтор музыки в нём тоже Elysium: [Wynncraft OST - Adventure (Instrumental Remix)](https://youtu.be/ZrwvRogDLzE) по теме «Adventure (Emerald Trail)» композитора Salted.
+
+Лицензия мода на музыку не распространяется.
 
 </details>
 
@@ -942,7 +1032,11 @@ cd farkle-minecraft
 
 `DiceMotion` делает это до того, как бросок покажут: одно положение и один поворот на каждую миллисекунду. `DieHull` узнаёт, коснулись ли две кости, как бы они ни были повёрнуты, и они передают друг другу скорость. Отложенную кость можно задеть, но она вернётся на место. В конце каждая переваливается через ближайшее ребро, и сверху оказывается число, которое выбрал сервер.
 
-У рук нет пропущенных мгновений. `OwnArms` начинает каждое движение ваших рук там, где закончилось прошлое, `Poise` делает то же для сидящих напротив и даёт их спинам вес, а `Grip` не пускает кулак внутрь стаканчика или мешочка, который он держит. Звуки идут по тем же часам, поэтому стук слышен тогда, когда кость ударяется о дерево.
+У рук нет пропущенных мгновений. `OwnArms` начинает каждое движение ваших рук там, где закончилось прошлое, `Poise` делает то же для сидящих напротив и даёт их спинам вес, а `Grip` не пускает кулак внутрь стаканчика или мешочка, который он держит.
+
+В `Sitting` описаны восемь поз, а `Anatomy` знает, насколько поворачивается каждый сустав. `Elbow` ищет место каждому локтю, `Idle` даёт ждущим смотреть по сторонам. `LimbHalves` делит руку или ногу по суставу надвое, будто между двумя блоками стоит петля, поэтому ни один пиксель скина или брони не растягивается.
+
+Звуки идут по тем же часам, поэтому стук слышен тогда, когда кость ударяется о дерево.
 
 </details>
 
@@ -995,18 +1089,18 @@ cd farkle-minecraft
 <p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=p8SeeD3O59E"><img src="docs/images/credits.jpg" alt="Конец трейлера: Несса и Магнус за доской среди хоруса в Крае, над ними название «Фаркл», ниже титры" width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=DnUM7rD264k"><img src="docs/images/credits.jpg" alt="Конец трейлера: трактир с четырьмя столами, над ним название «Фаркл», ниже титры" width="100%"></a>
 </p>
 
 <p align="center">
-  <em>Она взяла доску под мышку и пошла дальше.<br>
-  Где-то цвели вишни, и там ещё никто не бросал.</em>
+  <em>Огонь догорал, и четыре стола опустели.<br>
+  Кто-то забыл на доске кость. На ней была единица.</em>
 </p>
 
 <p align="center">
   <sub>Я <b>Tapacywka</b>, и это мой мод. Пользуйтесь им как угодно, лицензия <a href="LICENSE">CC0 1.0</a>.<br>
   Кадры и трейлер сняты в игре, к ним добавлены кинематографичный свет и глубина резкости.<br>
-  Соавтор музыкального сопровождения трейлера: <a href="https://youtu.be/ZrwvRogDLzE">Elysium</a>. Трактир построен из обычных блоков и в мод не входит.<br>
+  Соавтор музыкального сопровождения трейлера: <a href="https://www.youtube.com/watch?v=21auTVZU_XM">Elysium</a>. Трактир построен из обычных блоков и в мод не входит.<br>
   Проект не связан с Mojang и Microsoft.</sub>
 </p>
 

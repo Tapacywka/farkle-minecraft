@@ -14,10 +14,12 @@ final class Grip {
      *
      * @param from where the right one comes from; the left one comes from the other side
      * @param half half of their width
+     * @param past how far they go on beyond the place of the hand
      */
-    record Arms(Vector3f from, float half) {
-        static final Arms OWN = new Arms(new Vector3f(.78f, .55f, 1.62f), CupThrow.ARM_HALF),
-                OTHERS = new Arms(new Vector3f(.35f, .32f, PlayerReach.SEAT), PlayerReach.ARM_HALF);
+    record Arms(Vector3f from, float half, float past) {
+        static final Arms OWN = new Arms(new Vector3f(.78f, .55f, 1.62f), CupThrow.ARM_HALF, 0),
+                OTHERS = new Arms(new Vector3f(.35f, .32f, PlayerReach.SEAT), PlayerReach.ARM_HALF, Limb.PAST
+                * PlayerReach.SCALE / 16);
 
         /** The way of an arm whose hand is here. */
         Vector3f way(Vector3f hand, boolean left) {
@@ -38,8 +40,12 @@ final class Grip {
      * @param arm  half the width of the arm
      */
     static Vector3f touch(Matrix4f box, Vector3f half, Vector3f way, Vector3f ray, float arm) {
+        return touch(box, half, new Matrix3f().rotation(CupThrow.armRotation(way)), ray, arm);
+    }
+
+    /** @param limb the edges of the arm, with the way it goes in the middle */
+    static Vector3f touch(Matrix4f box, Vector3f half, Matrix3f limb, Vector3f ray, float arm) {
         Matrix3f turn = new Matrix3f().rotation(box.getNormalizedRotation(new Quaternionf()));
-        Matrix3f limb = new Matrix3f().rotation(CupThrow.armRotation(way));
         Vector3f[] walls = new Vector3f[3], sides = new Vector3f[3];
         for (int i = 0; i < 3; i++) {
             walls[i] = turn.getColumn(i, new Vector3f());

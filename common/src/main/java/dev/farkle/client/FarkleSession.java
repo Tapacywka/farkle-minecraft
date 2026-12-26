@@ -494,8 +494,11 @@ public final class FarkleSession implements Handwork {
     private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands) {
         boolean active = hands && (stowing() || game.phase != FarkleGame.Phase.OVER);
         Handwork paying = stakes.work(side, Util.getMillis());
-        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, Vec3.atLowerCornerOf(table).add(center),
-                place(side).turn());
+        Vec3 middle = Vec3.atLowerCornerOf(table).add(center);
+        Sitting way = PlayerReach.way(body, middle, place(side).turn());
+        stakes.sit(side, way);
+        others[side].sit(way);
+        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, middle, place(side).turn());
     }
 
     /** An onlooker has seen everything and those who played have left the table. */

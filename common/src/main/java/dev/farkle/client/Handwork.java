@@ -5,6 +5,10 @@ import org.joml.Vector3f;
 
 /** What another person does with their hands at a table. Everything is in their own table space. */
 interface Handwork {
+    /** Tells how the one whose hands these are sits. Nothing is asked before that is known. */
+    default void sit(Sitting way) {
+    }
+
     /** Where a hand is as long as it does not deal with the cup. */
     Vector3f hand(boolean left, long now);
 

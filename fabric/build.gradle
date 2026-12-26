@@ -55,3 +55,8 @@ loom {
 tasks.withType(Jar).configureEach {
     exclude 'com/terraformersmc/**'
 }
+
+// Fabric API opens what NeoForge needs this list for.
+processResources {
+    exclude 'META-INF/accesstransformer.cfg'
+}

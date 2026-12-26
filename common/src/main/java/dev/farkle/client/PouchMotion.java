@@ -36,7 +36,8 @@ final class PouchMotion {
     static final float LIES = .146f;
     /** The middle of the dice on the board. */
     static final Vector3f PLACE = new Vector3f(-.07f, 0, .2f);
-    private static final Vector3f BELT = new Vector3f(-.37f, -.33f, 1.19f), STAND = new Vector3f(-.36f, 0, .32f);
+    static final Vector3f BELT = new Vector3f(-.37f, -.33f, 1.19f);
+    private static final Vector3f STAND = new Vector3f(-.36f, 0, .32f);
     // The belly of the pouch: it turns around this point.
     private static final Vector3f BELLY = new Vector3f(0, .1f, 0);
     private static final Vector3f OVER = new Vector3f(-.44f, .32f, .3f), ASIDE = new Vector3f(-.61f, .103f, .43f);
@@ -44,13 +45,11 @@ final class PouchMotion {
     /** The size of packed dice, compared to those on the board. */
     static final float PACKED = .68f;
     private static final Vector3f[] SPOTS = spots();
-    final int count;
     /** Which die falls out as the how manieth, those for the row counted after the others. */
     private final int[] order;
     private static final int SLIDE = 90, FLIGHT = 500;
 
     PouchMotion(int count) {
-        this.count = count;
         order = new int[count + Pouch.ROW];
         // Those that roll back under the pouch go first.
         var sorted = IntStream.range(0, order.length).boxed()
@@ -113,14 +112,14 @@ final class PouchMotion {
 
         /** Moves a hand out of the leather, away from the belly and from the hem. At the belt it simply hangs in the hand. */
         private Vector3f outside(Vector3f hand, boolean left, Grip.Arms arms) {
-            Vector3f way = arms.way(hand, left), clear = new Vector3f(hand);
+            Vector3f way = arms.way(hand, left), clear = new Vector3f(hand).fma(arms.past(), way);
             for (int part = 0; part < 2; part++) {
                 float low = part * SHOULDER, high = part == 0 ? SHOULDER : HEM;
                 float wide = part == 0 ? SIDE : Mth.lerp(loose, TIED_HEM, OPEN_HEM);
                 Matrix4f box = new Matrix4f().translate(point(new Vector3f(0, (low + high) / 2, 0))).rotate(turn);
                 Grip.clear(box, new Vector3f(wide, (high - low) / 2, wide).mul(size), way, clear, arms.half());
             }
-            return hand.lerp(clear, Ease.smooth(1.1f - at.z, 0, .4f));
+            return hand.lerp(clear.fma(-arms.past(), way), Ease.smooth(1.1f - at.z, 0, .4f));
         }
 
         Bag with(float loose, float empty) {
@@ -182,7 +181,15 @@ final class PouchMotion {
 
     /** A hand that holds the belly from the side that comes to lie on top. */
     static Vector3f top(Bag bag, Grip.Arms arms) {
-        return bag.outside(bag.point(new Vector3f(-.165f, .1f, .02f)), true, arms);
+        if (arms == Grip.Arms.OWN) return bag.outside(bag.point(new Vector3f(-.165f, .1f, .02f)), true, arms);
+        // Another person takes it from their own side, however it is turned, and so their arm stays below their face.
+        return side(bag, arms, new Vector3f());
+    }
+
+    /** @param off how much further around than on the shortest way it is held */
+    static Vector3f side(Bag bag, Grip.Arms arms, Vector3f off) {
+        Vector3f belly = bag.point(new Vector3f(BELLY)), way = arms.way(belly, true);
+        return belly.fma(SIDE + .01f, new Vector3f(off).sub(way).normalize()).fma(-arms.past(), way);
     }
 
     /** The left hand carries the pouch, pulls it open, tips it over and lays it aside; it starts and ends at rest. */
@@ -354,7 +361,7 @@ final class PouchMotion {
         Vector3f wrist(boolean personal, long now, Vector3f rest) {
             boolean left = left(personal);
             int t = time(now);
-            float w = personal ? Ease.soft(t, 0, PERSONAL_UP) * (1 - Ease.soft(t, PERSONAL_DOWN, 1400))
+            float w = personal ? Ease.soft(t, 0, PERSONAL_UP) * (1 - Ease.soft(t, PERSONAL_DOWN, 1290))
                     : Ease.soft(t, 0, HOUSE_UP) * (1 - Ease.soft(t, HOUSE_DOWN, END));
             Vector3f target = position(personal, now).add(left ? -.104f : .104f, .096f, .019f);
             return new Vector3f(rest).lerp(target, w).add(0, .65f * w * (1 - w), 0);

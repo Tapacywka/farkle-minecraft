@@ -9,7 +9,6 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.resources.PlayerSkin;
-import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -18,13 +17,16 @@ import org.joml.Vector3f;
 public final class SeatedModel {
     /** The arms of the model that is drawn right now are three pixels wide. */
     private static boolean slim;
-    /** Where the limbs of that model start and which way they go without a table, in the order of the bends. */
-    private static final Vector3f[] START = new Vector3f[4], WAY = new Vector3f[4];
+    /** Where the limbs of that model start and how they are turned without a table, in the order of the bends. */
+    private static final Vector3f[] START = new Vector3f[4];
+    private static final Quaternionf[] TURN = new Quaternionf[4];
+    /** The outer sides of knees and elbows. No joint of a body bends the other way. */
+    private static final Vector3f FRONT = new Vector3f(0, 0, -1), BACK = new Vector3f(0, 0, 1);
 
     static {
         for (int i = 0; i < 4; i++) {
             START[i] = new Vector3f();
-            WAY[i] = new Vector3f(0, 1, 0);
+            TURN[i] = new Quaternionf();
         }
     }
 
@@ -48,22 +50,24 @@ public final class SeatedModel {
 
     /** Right arm, left arm, right leg and left leg in the space of the model. */
     static BentLimb.Bend[] bends(Stance s) {
-        return new BentLimb.Bend[]{arm(s, 1), arm(s, -1), leg(s, 1), leg(s, -1) };
+        Posture body = s.body();
+        float width = slim(s) ? 5.5f : 6;
+        Limb[] limbs = {body.arm(1, width), body.arm(-1, width), body.legs()[0], body.legs()[1]};
+        BentLimb.Bend[] bends = new BentLimb.Bend[4];
+        for (int i = 0; i < 4; i++) {
+            BentLimb.Bend there = bend(body.torso(), limbs[i], i < 2 ? BACK : FRONT);
+            bends[i] = s.taken() < 1 ? there.from(START[i], TURN[i], s.taken()) : there;
+        }
+        return bends;
     }
 
-    /** @param taken how far the limb has left the pose the game gives it, 0..1 */
-    private static BentLimb.Bend limb(Stance s, int limb, float taken, Vector3f at, Vector3f upper, Vector3f lower) {
-        Torso torso = s.torso();
-        var pivot = new Vector3f(-at.x, torso.waist().y + 12 * torso.unit() - at.y, at.z - torso.waist().z)
-                .div(16 * torso.unit());
-        upper.mul(-1, -1, 1).normalize();
-        lower.mul(-1, -1, 1).normalize();
-        if (taken < 1) {
-            pivot = new Vector3f(START[limb]).lerp(pivot, taken);
-            upper = new Vector3f(WAY[limb]).lerp(upper, taken).normalize();
-            lower = new Vector3f(WAY[limb]).lerp(lower, taken).normalize();
-        }
-        return BentLimb.Bend.between(pivot, upper, lower);
+    // Table space has x and y the other way round.
+    static BentLimb.Bend bend(Torso torso, Limb limb, Vector3f outer) {
+        Vector3f at = limb.start();
+        var pivot = new Vector3f(-at.x, torso.waist().y + 12 * torso.unit() - at.y, at.z - torso.waist().z).div(16
+                * torso.unit());
+        return BentLimb.Bend.towards(pivot, limb.upper().mul(-1, -1, 1), new Vector3f(limb.out()).mul(-1, -1, 1), outer,
+                limb.bend());
     }
 
     /** Keeps how the game would hold the arms and legs of the model that is drawn next. */
@@ -76,49 +80,8 @@ public final class SeatedModel {
             // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
             float middle = i > 1 ? 0 : (i == 0 ? -1 : 1) * (slim ? .5f : 1);
             START[i].set(middle, i > 1 ? 1 : -1, 0).rotate(turn).add(part.x, part.y, part.z).div(16);
-            WAY[i].set(0, 1, 0).rotate(turn);
+            TURN[i].set(turn);
         }
-    }
-
-    private static BentLimb.Bend arm(Stance s, int side) {
-        Vector3f hand = side > 0 ? s.right() : s.left();
-        float unit = s.torso().unit();
-        Vector3f shoulder = s.torso().shoulder(side, slim(s) ? 5.5f : 6, hand);
-        Vector3f axis = new Vector3f(hand).sub(shoulder);
-        float span = Mth.clamp(axis.length(), .04f, Torso.ARM * unit - .0001f);
-        axis.normalize();
-        float drive = Ease.smooth(s.lean(), .065f, .29f);
-        Vector3f pole = new Vector3f(side * (.91f + .25f * drive), -.61f + .78f * drive, .32f);
-        pole.fma(-pole.dot(axis), axis).normalize();
-        float bend = (float) Math.sqrt(25 * unit * unit - span * span * .25f);
-        Vector3f elbow = new Vector3f(shoulder).fma(span * .5f, axis).fma(bend, pole);
-        return limb(s, side > 0 ? 0 : 1, s.taken(), shoulder, new Vector3f(elbow).sub(shoulder),
-                new Vector3f(shoulder).fma(span, axis).sub(elbow));
-    }
-
-    private static BentLimb.Bend leg(Stance s, int side) {
-        float unit = s.torso().unit();
-        Vector3f hip = new Vector3f(side * .125f, s.torso().waist().y - unit, s.torso().waist().z);
-        Vector3f thigh = (s.folded() ? new Vector3f(side, .08f, -.36f) : new Vector3f(side * .23f, -.17f, -1)).normalize();
-        Vector3f shin = (s.folded() ? new Vector3f(-side * .91f, -.06f, -.36f)
-                : new Vector3f(side * .04f, -1, .16f)).normalize();
-        float lift = hip.y - (PlayerReach.NECK - 13 * unit);
-        if (!s.folded() && lift > 0) stretch(thigh, shin, 5 * unit, lift, PlayerReach.SEAT - hip.z);
-        Vector3f straight = new Vector3f(0, -1, 0);
-        thigh.lerp(straight, 1 - s.seated()).normalize();
-        shin.lerp(straight, 1 - s.seated()).normalize();
-        return limb(s, side > 0 ? 2 : 3, Stance.taken(s.seated()), hip, thigh, shin);
-    }
-
-    /** Straightens a leg whose hip has gone up and forward while the foot stays where it is. */
-    static void stretch(Vector3f thigh, Vector3f shin, float length, float lift, float forward) {
-        Vector3f foot = new Vector3f(thigh).add(shin).mul(length).add(0, -lift, forward);
-        float span = Math.min(foot.length(), 2 * length - .0001f);
-        Vector3f down = foot.normalize();
-        Vector3f knee = new Vector3f(thigh).fma(-thigh.dot(down), down).normalize();
-        float out = (float) Math.sqrt(length * length - span * span / 4);
-        thigh.set(down).mul(span / 2).fma(out, knee).div(length);
-        shin.set(down).mul(span / 2).fma(-out, knee).div(length);
     }
 
     /** Whether this draws somebody with the model of a player. Only such a body can sit at a table. */
@@ -136,12 +99,12 @@ public final class SeatedModel {
     public static void pose(HumanoidModel<?> model, boolean narrow, Stance s) {
         slim = narrow;
         remember(model);
-        Torso torso = s.torso();
+        Torso torso = s.body().torso();
         // Model space has x and y the other way round.
         Vector3f neck = torso.neck().sub(torso.waist()).div(torso.unit());
         Quaternionf turn = new Quaternionf(-torso.turn().x, -torso.turn().y, torso.turn().z, torso.turn().w);
         Quaternionf look = new Quaternionf().rotationZYX(model.head.zRot, model.head.yRot, model.head.xRot)
-                .slerp(new Quaternionf().rotationYXZ(s.look(), s.pitch(), 0), s.eyes());
+                .slerp(new Quaternionf().rotationYXZ(s.body().look(), s.body().pitch(), 0), s.eyes());
         place(model.body, neck, turn);
         place(model.head, neck, look);
         model.hat.copyFrom(model.head);

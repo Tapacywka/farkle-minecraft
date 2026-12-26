@@ -21,6 +21,8 @@ import java.util.List;
  */
 final class PouchSpread implements Handwork {
     private static final Vector3f OWN_VIEW = new Vector3f(0, .92f, .48f), HELD = new Vector3f(.06f, .4f, .8f);
+    /** The height of a palm that lies on the board. */
+    private static final float PALM = .128f;
     /** How long it takes to turn around in the middle of the opening. */
     private static final int TURN = 260;
     private final TableSide side;
@@ -28,6 +30,10 @@ final class PouchSpread implements Handwork {
     private final TableAudio audio;
     private final PouchMotion motion;
     private final long opened;
+    /** Where the hands of another person come from, the left one first. */
+    private final Vector3f[] ready = {PlayerReach.rest(true), PlayerReach.rest(false)};
+    /** Their belt, from that of somebody on a stool. */
+    private final Vector3f belt = new Vector3f();
     private Pouch pouch;
     private long closed = -1;
     /** How it is put away. One that is still being opened then goes back the way it came, which is null here. */
@@ -92,8 +98,22 @@ final class PouchSpread implements Handwork {
         return Math.max(0, undone - Ease.back(now - closed, TURN) / PouchMotion.PACE);
     }
 
-    private PouchMotion.Bag bag(long now) {
-        return back != null ? back.bag(now - closed) : PouchMotion.bag(time(now));
+    PouchMotion.Bag bag(long now) {
+        var bag = back != null ? back.bag(now - closed) : PouchMotion.bag(time(now));
+        return bag.moved(aside(now, 1));
+    }
+
+    /**
+     * Not everybody has their belt at the same place, and on the way from there the pouch passes beside the knee of its owner.
+     *
+     * @param held whether the hand has it already, 0..1
+     */
+    private Vector3f aside(long now, float held) {
+        if (!outside) return new Vector3f();
+        float t = back != null ? back.opening(now - closed) : time(now);
+        float near = 1 - Ease.soft(t, PouchMotion.GRAB, PouchMotion.SET), way = 4 * near * (1 - near);
+        return new Vector3f(belt).mul(near).add(-.1f * way, -(.08f + .34f * belt.y) * way, -(.05f + .2f * belt.y)
+                * way).mul(Math.max(held, Ease.soft(t, 0, PouchMotion.GRAB)));
     }
 
     /** How long it takes to put it away. */
@@ -261,6 +281,13 @@ final class PouchSpread implements Handwork {
     }
 
     @Override
+    public void sit(Sitting way) {
+        ready[0] = way.ready(true);
+        ready[1] = way.ready(false);
+        belt.set(way.belt()).sub(PouchMotion.BELT);
+    }
+
+    @Override
     public float rise(long now) {
         return !outside ? 0 : back != null ? back.rise(now - closed) : PouchMotion.rise(time(now));
     }
@@ -272,13 +299,18 @@ final class PouchSpread implements Handwork {
 
     @Override
     public Vector3f hand(boolean left, long now) {
-        Vector3f rest = !outside ? PickingHands.home(left) : PlayerReach.rest(left).lerp(PlayerReach.support(left), rise(now));
+        Vector3f rest = !outside ? PickingHands.home(left)
+                : new Vector3f(ready[left ? 0 : 1]).lerp(PlayerReach.support(left), rise(now));
         if (exchange != null && exchange.active(now)) return exchange.wrist(exchange.left(true) == left, now, rest);
         var arms = outside ? Grip.Arms.OTHERS : Grip.Arms.OWN;
         float t = time(now);
-        Vector3f hand = back != null ? left ? back.left(now - closed, rest, arms) : back.right(now - closed, rest, arms)
-                : left ? PouchMotion.left(t, rest, arms) : PouchMotion.right(t, rest, arms);
-        if (left || moving < 0) return hand;
+        if (left) {
+            return (back != null ? back.left(now - closed, rest, arms) : PouchMotion.left(t, rest, arms)).add(aside(now, 0));
+        }
+        Vector3f hand = back != null ? back.right(now - closed, rest, arms) : PouchMotion.right(t, rest, arms);
+        // The whole arm of another person is to be seen, and it lies on the board.
+        if (outside && back != null) hand.y = Math.max(hand.y, PALM);
+        if (moving < 0) return hand;
         float age = now - moveStart;
         if (returning && age >= finish) return hand;
         float hold = (returning ? 1 : Ease.smooth(age / contact))

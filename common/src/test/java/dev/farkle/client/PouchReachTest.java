@@ -26,8 +26,8 @@ class PouchReachTest {
             spread.lift(die, now);
             float gap = 0;
             for (long t = now; spread.busy(t); t += 20) {
-                var aim = PlayerReach.aim(spread, false, 0, t);
-                Torso body = PlayerReach.back(aim, false, UNIT);
+                var aim = PlayerReach.aim(spread, Sitting.OVER, 0, t);
+                Torso body = Torso.working(Sitting.OVER, UNIT, aim, 0, 1).body();
                 for (int side = -1; side <= 1; side += 2) {
                     gap = Math.max(gap, body.shoulder(side, 6).distance(side < 0 ? aim.left() : aim.right())
                             - Torso.ARM * UNIT);

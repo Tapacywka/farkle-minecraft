@@ -8,6 +8,8 @@ import org.joml.Vector3f;
 final class CupCycle {
     static final int PICKUP_MS = 760;
     static final int LIFT_MS = 455;
+    /** Up to the first of these heights others see the cup where its owner does, and it never gets to the second one. */
+    private static final float LOW = .27f, HIGH = .42f;
 
     private CupCycle() {
     }
@@ -35,6 +37,8 @@ final class CupCycle {
             cup.m32(z + blend * (cup.m32() - z));
             cup.m31(y + blend * (cup.m31() - y));
         }
+        // Nobody lifts it above their own shoulders to turn it over.
+        if (outside && cup.m31() > LOW) cup.m31(LOW + (HIGH - LOW) * (float) Math.tanh((cup.m31() - LOW) / (HIGH - LOW)));
         return cup;
     }
 }

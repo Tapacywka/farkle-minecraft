@@ -16,8 +16,9 @@ class WornLimbsTest {
     private static final float FAR = 2048 / 16f;
 
     private static BentLimb.Bend bend(int limb, float angle) {
-        return BentLimb.Bend.between(new Vector3f(limb * .3f, .1f, -.2f), new Vector3f(.3f, .8f, -.2f).normalize(),
-                new Vector3f(.3f, .8f, -.2f).rotateX(angle).normalize());
+        Vector3f outer = limb > 1 ? new Vector3f(0, 0, -1) : new Vector3f(limb == 0 ? -1 : 1, 0, 0);
+        return BentLimb.Bend.towards(new Vector3f(limb * .3f, .1f, -.2f), new Vector3f(.3f, .8f, -.2f), new Vector3f(.5f, 0, -1),
+                outer, angle);
     }
 
     /** The armour of the game is bent to exactly the shape of the arms and legs below it. */
@@ -40,7 +41,7 @@ class WornLimbsTest {
                 float x = limb == 0 ? -3 : limb == 1 ? -1 : -2, y = limb < 2 ? -2 : 0;
                 new ModelPart.Cube(40, 16, x, y, -2, 4, 12, 4, 1, 1, 1, mirror, 64, 32, EnumSet.allOf(Direction.class))
                         .compile(pose.last(), sleeves, 0, 0, -1);
-                assertEquals(40, worn.points.size());
+                assertEquals(wanted.points.size(), worn.points.size());
                 for (var p : wanted.points) {
                     assertTrue(worn.points.stream().anyMatch(q -> q.at().distance(p.at()) < 2e-3f
                             && Math.abs(q.u() - p.u()) < 1e-4f && Math.abs(q.v() - p.v()) < 1e-4f),

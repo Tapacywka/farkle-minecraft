@@ -18,12 +18,17 @@ final class Poise {
     private final Free right = new Free(), left = new Free();
     private final Quaternionf turn = new Quaternionf(), wanted = new Quaternionf();
     private final Vector3f spin = new Vector3f();
-    private final float[] value = new float[4], speed = new float[4];
+    /** The lean, the pitch, the look, the rise and the chin. */
+    private final float[] value = new float[5], speed = new float[5];
     private boolean started;
 
     /** What somebody is about to do: hands in table space, and how firmly they hold something that moves by itself. */
     record Aim(Vector3f right, Vector3f left, float holdRight, float holdLeft, float lean, float pitch, float look,
                float rise) {
+        /** The same from another height. */
+        Aim rising(float rise) {
+            return new Aim(right, left, holdRight, holdLeft, lean, pitch, look, rise);
+        }
     }
 
     /** A hand: its source and what is left of the difference to where the hand was before. */
@@ -51,7 +56,7 @@ final class Poise {
             Vector3f jump = new Vector3f(now).sub(source).fma(-.5f * seconds, pace).fma(-.5f * seconds, moving);
             if (jump.length() > .0025f + 6 * seconds * seconds) rest.sub(jump);
             Vector3f change = new Vector3f(moving).sub(pace);
-            float most = (20 + 700 * hold) * seconds;
+            float most = (20 + 50 * hold) * seconds;
             if (change.length() > most) drift.fma(-(1 - most / change.length()), change);
             source.set(now);
             pace.set(moving);
@@ -67,9 +72,10 @@ final class Poise {
      * @param soon  the same GLANCE later
      * @param later the same LEAD later
      * @param back  how the back is best held then
+     * @param chin  how far the head has to give way to the arms then
      */
-    void step(Aim now, Aim soon, Aim later, Quaternionf back, float seconds) {
-        float[] goal = {later.lean, later.pitch, later.look, later.rise};
+    void step(Aim now, Aim soon, Aim later, Quaternionf back, float chin, float seconds) {
+        float[] goal = {later.lean, later.pitch, later.look, later.rise, chin};
         if (!started || seconds > .35f) {
             started = true;
             right.start(now.right);
@@ -138,5 +144,10 @@ final class Poise {
 
     float rise() {
         return value[3];
+    }
+
+    /** How far the chin is lifted because an arm goes below it. */
+    float chin() {
+        return value[4];
     }
 }

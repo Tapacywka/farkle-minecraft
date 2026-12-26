@@ -110,11 +110,14 @@ final class PouchReturn {
 
     // --- the pouch ---
 
+    /** The moment of the opening that looks like this one, once the pouch is tied. */
+    float opening(float s) {
+        return s < belt ? Mth.lerp(Math.max(0, (s - tied) / (belt - tied)), PouchMotion.SET, PouchMotion.GRAB)
+                : PouchMotion.GRAB * (1 - (s - belt) / (duration - belt));
+    }
+
     PouchMotion.Bag bag(float s) {
-        if (s >= tied) {
-            return PouchMotion.bag(Mth.lerp(Math.min(1, (s - tied) / (belt - tied)), PouchMotion.SET, PouchMotion.GRAB))
-                    .with(0, 0);
-        }
+        if (s >= tied) return PouchMotion.bag(Math.max(PouchMotion.GRAB, opening(s))).with(0, 0);
         float full = 0;
         for (int i = 0; i < sweeps.size(); i++) full += Ease.soft(s, start(i) + 200, end(i)) / sweeps.size();
         if (sweeps.isEmpty()) full = 1;
@@ -132,9 +135,14 @@ final class PouchReturn {
     // --- the hands ---
 
     Vector3f left(float s, Vector3f rest, Grip.Arms arms) {
-        if (s < TAKE) return PouchMotion.go(rest, PouchMotion.top(bag(TAKE), arms), s, 0, TAKE, .1f);
-        if (s < belt) return PouchMotion.top(bag(s), arms).lerp(PouchMotion.neck(bag(s), true, arms), Ease.soft(s, in + 40, up));
+        if (s < TAKE) return PouchMotion.go(rest, holding(bag(TAKE), arms), s, 0, TAKE, .1f);
+        if (s < belt) return holding(bag(s), arms).lerp(PouchMotion.neck(bag(s), true, arms), Ease.soft(s, in + 40, up));
         return PouchMotion.go(PouchMotion.neck(bag(belt), true, arms), rest, s, belt, duration, .06f);
+    }
+
+    // From behind, where the other hand does not come to.
+    private static Vector3f holding(PouchMotion.Bag bag, Grip.Arms arms) {
+        return arms == Grip.Arms.OWN ? PouchMotion.top(bag, arms) : PouchMotion.side(bag, arms, new Vector3f(-.7f, .7f, 0));
     }
 
     Vector3f right(float s, Vector3f rest, Grip.Arms arms) {

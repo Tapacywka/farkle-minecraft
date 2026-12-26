@@ -3,11 +3,11 @@ package dev.farkle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.farkle.client.LimbHalves.Corner;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -15,13 +15,11 @@ import java.util.List;
 
 /**
  * Bends whatever is worn on arms and legs together with them. The limbs of the model are put far away, each to a place of its
- * own; whatever is drawn there afterwards belongs to that limb, is cut at the joint and brought back.
+ * own; whatever is drawn there afterwards belongs to that limb, is cut in two stiff halves like it and brought back.
  */
 public final class WornLimbs {
     /** In pixels. Nothing else on a player is that far from them. */
     private static final float FAR = 2048;
-    /** Along a limb, from the start of its bend to the joint. */
-    private static final float HALF = 5 / 16f;
 
     private WornLimbs() {
     }
@@ -55,14 +53,6 @@ public final class WornLimbs {
             VertexConsumer out = buffers.getBuffer(type);
             return type.mode() == VertexFormat.Mode.QUADS ? new Sleeves(out, model, back, bends, middle) : out;
         };
-    }
-
-    /** A corner in the space of the model, or of the limb it belongs to: down along it from the start of its bend. */
-    private record Corner(Vector3f at, Vector3f normal, int color, float u, float v, int u1, int v1, int u2, int v2) {
-        Corner towards(Corner o, float t) {
-            return new Corner(new Vector3f(at).lerp(o.at, t), new Vector3f(normal).lerp(o.normal, t), color,
-                    u + (o.u - u) * t, v + (o.v - v) * t, u1, v1, u2, v2);
-        }
     }
 
     static final class Sleeves implements VertexConsumer {
@@ -129,7 +119,7 @@ public final class WornLimbs {
         }
 
         private void draw(List<Corner> face) {
-            Vector3f near = back.transformPosition(face.getFirst().at, new Vector3f());
+            Vector3f near = back.transformPosition(face.getFirst().at(), new Vector3f());
             float far = FAR / 32;
             int limb = near.x > far ? 0 : near.x < -far ? 1 : near.z > far ? 2 : near.z < -far ? 3 : -1;
             if (limb < 0) {
@@ -139,42 +129,16 @@ public final class WornLimbs {
             // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
             Vector3f start = place(limb).div(16).add(limb < 2 ? limb == 0 ? -middle : middle : 0, limb < 2 ? -1 / 16f : 1 / 16f,
                     0);
-            List<Corner> local = face.stream().map(c -> new Corner(back.transformPosition(c.at, new Vector3f()).sub(start),
-                    back.transformDirection(c.normal, new Vector3f()).normalize(), c.color, c.u, c.v, c.u1, c.v1, c.u2, c.v2))
-                    .toList();
-            half(local, bends[limb], true);
-            half(local, bends[limb], false);
-        }
-
-        // The part of a face on one side of the joint, as quads.
-        private void half(List<Corner> face, BentLimb.Bend bend, boolean upper) {
-            List<Corner> cut = new ArrayList<>(6);
-            for (int i = 0; i < face.size(); i++) {
-                Corner a = face.get(i), b = face.get((i + 1) % face.size());
-                float from = (upper ? HALF - a.at.y : a.at.y - HALF), to = (upper ? HALF - b.at.y : b.at.y - HALF);
-                if (from >= 0) cut.add(a);
-                if (from > 1e-5f && to < -1e-5f || from < -1e-5f && to > 1e-5f) cut.add(a.towards(b, from / (from - to)));
-            }
-            if (cut.size() < 3 || cut.stream().allMatch(c -> Math.abs(c.at.y - HALF) < 1e-5f) && !upper) return;
-            for (int i = 1; i + 1 < cut.size(); i += 2) {
-                Corner[] four = {cut.getFirst(), cut.get(i), cut.get(i + 1), cut.get(Math.min(i + 2, cut.size() - 1)) };
-                for (Corner c : four) emit(worn(c, bend, upper));
-            }
-        }
-
-        private Corner worn(Corner c, BentLimb.Bend bend, boolean upper) {
-            boolean joint = Math.abs(c.at.y - HALF) < 1e-5f;
-            Quaternionf turn = upper ? bend.upper() : bend.lower();
-            Vector3f p = new Vector3f(c.at.x, joint ? 0 : upper ? c.at.y : c.at.y - HALF, c.at.z)
-                    .rotate(joint ? bend.middle() : turn).add(joint || !upper ? bend.joint() : bend.start());
-            return new Corner(model.transformPosition(p), model.transformDirection(new Vector3f(c.normal).rotate(turn))
-                    .normalize(),
-                    c.color, c.u, c.v, c.u1, c.v1, c.u2, c.v2);
+            List<Corner> local = face.stream().map(c -> new Corner(back.transformPosition(c.at(), new Vector3f()).sub(start),
+                    back.transformDirection(c.normal(), new Vector3f()).normalize(), c.color(), c.u(), c.v(), c.u1(), c.v1(),
+                    c.u2(), c.v2())).toList();
+            LimbHalves.bend(local, bends[limb], false, (c, above) -> emit(c.at(model.transformPosition(new Vector3f(c.at())),
+                    model.transformDirection(new Vector3f(c.normal())).normalize())));
         }
 
         private void emit(Corner c) {
-            out.addVertex(c.at.x, c.at.y, c.at.z).setColor(c.color).setUv(c.u, c.v).setUv1(c.u1, c.v1).setUv2(c.u2, c.v2)
-                    .setNormal(c.normal.x, c.normal.y, c.normal.z);
+            out.addVertex(c.at().x, c.at().y, c.at().z).setColor(c.color()).setUv(c.u(), c.v()).setUv1(c.u1(), c.v1())
+                    .setUv2(c.u2(), c.v2()).setNormal(c.normal().x, c.normal().y, c.normal().z);
         }
     }
 }

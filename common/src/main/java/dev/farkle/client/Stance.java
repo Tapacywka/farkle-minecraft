@@ -8,21 +8,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /**
  * How somebody sits or stands in this frame.
  *
  * @param feet   where the seated model stands in the world
- * @param seated 0 = standing upright, 1 = in the seat
  * @param moved  0 = where the player really stands, 1 = at the table
+ * @param body   the trunk, the limbs and the head, on their way into the seat already
  * @param eyes   how far they look at what they do instead of where the player looks, 0..1
- * @param taken  how far the arms have left the pose the game gives them, 0..1
+ * @param taken  how far the limbs have left the pose the game gives them, 0..1
  * @param stool  the place of the stool on the floor, or null when they sit on something else
  */
-public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, float moved, boolean folded, float lean,
-                     Torso torso, float pitch, float look, float eyes, float taken, Vector3f right, Vector3f left, Vec3 stool) {
+public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Posture body, float eyes, float taken, Vec3 stool) {
     /** After this part of the way the limbs are entirely in the new pose. */
     static float taken(float way) {
         return Ease.smooth(2.5f * way);
@@ -30,9 +27,8 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, fl
 
     Stance rising(float amount, boolean far) {
         if (amount >= 1) return this;
-        Torso t = new Torso(torso.waist(), new Quaternionf().slerp(torso.turn(), amount), torso.unit());
-        return new Stance(player, feet, yaw, amount, far ? amount > 0 ? 1 : 0 : amount, folded, lean, t, pitch, look, amount,
-                taken(amount), hanging(t, 1).lerp(right, amount), hanging(t, -1).lerp(left, amount), stool);
+        return new Stance(player, feet, yaw, far ? amount > 0 ? 1 : 0 : amount, body.rising(amount), amount, taken(amount),
+                stool);
     }
 
     /** Draws the stool from the place the model is drawn from. */
@@ -46,20 +42,16 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float seated, fl
      * @param from where the pose is
      */
     void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 from) {
-        if (stool == null || seated <= 0) return;
+        if (stool == null || eyes <= 0) return;
         Vec3 at = stool.subtract(from);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(180 - yaw));
-        float size = Ease.smooth(seated * 1.6f);
+        float size = Ease.smooth(eyes * 1.6f);
         pose.scale(size, size, size);
         Props.stool(pose, buffers,
                 LevelRenderer.getLightColor(player.level(), BlockPos.containing(stool.add(0, .6, 0))));
         pose.popPose();
-    }
-
-    static Vector3f hanging(Torso torso, int side) {
-        return torso.shoulder(side, 6).sub(0, Torso.ARM * torso.unit(), 0);
     }
 
     public Vec3 offset(Vec3 standing, float partialTick) {

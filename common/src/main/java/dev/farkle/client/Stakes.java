@@ -66,6 +66,8 @@ final class Stakes {
         final List<Way> ways = new ArrayList<>();
         final QuietHands hands;
         final PickingHands own;
+        /** Where its owner takes it from and puts it. */
+        final Vector3f lap;
         final float pace;
         /** Since when and until when each hand has something to do here, the left one first. */
         private final long[] from = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2}, until = from.clone();
@@ -76,14 +78,11 @@ final class Stakes {
             hands = viewer ? null : new QuietHands();
             own = viewer ? new PickingHands() : null;
             pace = viewer ? PACE : 1;
+            lap = new Vector3f(viewer ? OWN_LAP : LAP);
         }
 
         int take() {
             return Math.round(QuietHands.TAKE * pace);
-        }
-
-        Vector3f lap() {
-            return hands == null ? OWN_LAP : LAP;
         }
 
         /** The hand goes to something, takes it and carries it; what it carries goes this way. */
@@ -97,9 +96,9 @@ final class Stakes {
             return way;
         }
 
-        // The hand itself stays above the edge of the table.
-        private static Vector3f grip(Vector3f at, boolean left) {
-            return new Vector3f(at.x + (left ? GRIP.x : -GRIP.x), GRIP.y, at.z + GRIP.z);
+        // The viewer's own hand stays above the edge of the table.
+        private Vector3f grip(Vector3f at, boolean left) {
+            return new Vector3f(at.x + (left ? GRIP.x : -GRIP.x), GRIP.y + (hands == null ? 0 : at.y), at.z + GRIP.z);
         }
 
         @Nullable Vector3f at(long now) {
@@ -114,6 +113,12 @@ final class Stakes {
 
         boolean busy(long now) {
             return hands != null && (hands.busy(true, now) || hands.busy(false, now));
+        }
+
+        @Override
+        public void sit(Sitting way) {
+            hands.sit(way);
+            lap.set(way.lap());
         }
 
         @Override
@@ -181,6 +186,11 @@ final class Stakes {
         return sides[side].at(now);
     }
 
+    /** How the one of this side sits, who is not the viewer. */
+    void sit(int side, Sitting way) {
+        if (sides[side].hands != null) sides[side].sit(way);
+    }
+
     // --- what happens to them ---
 
     /** This one has been there for a while. */
@@ -192,7 +202,7 @@ final class Stakes {
     void lay(int side, TableAudio audio, TableSide place, long now) {
         Side at = sides[side];
         if (at.stake.isEmpty() || !at.ways.isEmpty()) return;
-        at.ways.add(at.carry(at.lap(), PLACE, true, true, now));
+        at.ways.add(at.carry(at.lap, PLACE, true, true, now));
         audio.gems(at.ways.getLast().end() - 60, place.at(PLACE), at.stake.emeralds());
     }
 
@@ -220,7 +230,7 @@ final class Stakes {
         giftFrom = push.start;
         // The right hand is there when the other one lets go. Seen from across the table right is left.
         long reach = push.end() - back.take();
-        Vector3f lap = back.lap();
+        Vector3f lap = back.lap;
         Way home = back.carry(across(MIDDLE), new Vector3f(-lap.x, lap.y, lap.z), true, false, reach);
         won.ways.add(new Way(home.start, home.time, across(home.from), across(home.to), true));
         back.ways.add(back.carry(PLACE, lap, true, true, reach));
@@ -250,7 +260,8 @@ final class Stakes {
         Side viewer = sides[0];
         int i = useLeft ? 0 : 1;
         if (viewer.own == null || now < viewer.from[i] || now >= viewer.until[i] + GO) return null;
-        float there = Ease.smooth((now - viewer.from[i]) / (float) COME) * (1 - Ease.smooth((now - viewer.until[i]) / (float) GO));
+        float there = Ease.smooth((now - viewer.from[i]) / (float) COME)
+                * (1 - Ease.smooth((now - viewer.until[i]) / (float) GO));
         return viewer.own.pose(useLeft, null, there, now);
     }
 
@@ -289,8 +300,8 @@ final class Stakes {
             for (Gem gem : side.gems) gem(gem, pose, buffers, light);
             for (int n = 0; n < kinds.size(); n++) {
                 float whole = n < side.stake.dice().size() ? 1 : added;
-                Props.die(kinds.get(n), new Vec3(dice.get(n)), new Quaternionf().rotationY(.35f + 1.1f * n), Board.DIE * whole, pose,
-                        buffers, light);
+                Props.die(kinds.get(n), new Vec3(dice.get(n)), new Quaternionf().rotationY(.35f + 1.1f * n), Board.DIE * whole,
+                        pose, buffers, light);
             }
             pose.popPose();
         }

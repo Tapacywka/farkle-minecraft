@@ -43,8 +43,8 @@ class CupUnloadTest {
                 true, new TableAudio(), 0);
         float worst = 0;
         for (int t = 0; !unload.done(t); t += 20) {
-            var aim = PlayerReach.aim(unload, false, 0, t);
-            Torso body = PlayerReach.back(aim, false, UNIT);
+            var aim = PlayerReach.aim(unload, Sitting.OVER, 0, t);
+            Torso body = Torso.working(Sitting.OVER, UNIT, aim, 0, 1).body();
             for (int side = -1; side <= 1; side += 2) {
                 worst = Math.max(worst, body.shoulder(side, 6).distance(side < 0 ? aim.left() : aim.right())
                         - Torso.ARM * UNIT);

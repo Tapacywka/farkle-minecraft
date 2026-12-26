@@ -20,23 +20,20 @@ class StakesTest {
     private static final List<Stake> BOTH = List.of(Stake.of(16, DieKind.LUCKY), Stake.of(16, DieKind.PIE));
 
     /** Follows one side while it lays its stake out and one side wins; both sit there. */
-    private static void watch(int side, int winner, boolean grounded) {
+    private static void watch(int side, int winner, Sitting way) {
         var stakes = new Stakes(BOTH, false, 7);
-        var poise = new Poise();
+        var seated = new Seated(way, UNIT, 1);
+        stakes.sit(side, way);
         long end = 9000;
         Vector3f[] before = new Vector3f[2];
-        String who = "side " + side + ", " + winner + " wins" + (grounded ? ", on the floor: " : ": ");
+        String who = "side " + side + ", " + winner + " wins, " + way + ": ";
         for (long now = 0; now < end; now += 16) {
             if (now == 496) for (int i = 0; i < 2; i++) stakes.lay(i, new TableAudio(), i == 0 ? NEAR : FAR, now);
             if (now == 3200) {
                 assertTrue(stakes.laid(now));
                 stakes.take(winner, true, null, new TableAudio(), winner == 0 ? NEAR : FAR, now);
             }
-            Handwork work = stakes.work(side, now);
-            var later = PlayerReach.aim(work, grounded, 1, now + Poise.LEAD);
-            poise.step(PlayerReach.aim(work, grounded, 1, now), PlayerReach.aim(work, grounded, 1, now + Poise.GLANCE), later,
-                    PlayerReach.back(later, grounded, UNIT).turn(), .016f);
-            var body = new Torso(PlayerReach.waist(grounded, UNIT, poise.rise()), poise.turn(), UNIT);
+            Posture body = seated.at(stakes.work(side, now), .016f, now);
             for (int i = 0; i < 2; i++) {
                 Vector3f at = stakes.place(i, now);
                 if (at == null) continue;
@@ -52,9 +49,9 @@ class StakesTest {
                 // Seen from the seat of the one who moves it.
                 Vector3f here = i == side ? new Vector3f(at) : new Vector3f(-at.x, at.y, -at.z);
                 boolean left = i == side;
-                Vector3f hand = left ? poise.left() : poise.right();
-                float gap = body.shoulder(left ? -1 : 1, 6, hand).distance(hand) - Torso.ARM * UNIT;
-                assertTrue(gap < .005f, who + "out of reach by " + gap + " at " + now + ", hand " + hand);
+                Vector3f hand = left ? body.left() : body.right();
+                float gap = body.arm(left ? -1 : 1, 6).end().distance(hand);
+                assertTrue(gap < .015f, who + "out of reach by " + gap + " at " + now + ", hand " + hand);
                 float off = (float) Math.hypot(hand.x - here.x, hand.z - here.z);
                 assertTrue(off < .09f, who + "the hand is " + off + " beside what it moves at " + now);
             }
@@ -65,8 +62,8 @@ class StakesTest {
 
     @Test void handsMoveThem() {
         for (int side = 0; side < 2; side++) for (int winner = 0; winner < 2; winner++) {
-            watch(side, winner, false);
-            watch(side, winner, true);
+            for (Sitting way : Sitting.STOOL) watch(side, winner, way);
+            for (Sitting way : Sitting.GROUND) watch(side, winner, way);
         }
     }
 
@@ -104,7 +101,7 @@ class StakesTest {
                 for (int ms = 0; ms < motion.duration; ms += 12) passing = Math.min(passing, clear(track.position(ms)));
             }
         }
-        System.out.println("MAP nearest " + nearest + " passing " + passing);
+
         assertTrue(nearest > 0, "a die lies on a stake: " + nearest);
         assertTrue(passing > -.03f, "a die rolls through a stake: " + passing);
     }

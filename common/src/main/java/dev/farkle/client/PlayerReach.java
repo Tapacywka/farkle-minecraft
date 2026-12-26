@@ -19,6 +19,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -30,12 +31,8 @@ public final class PlayerReach {
     static final float SEAT = 1.22f, NECK = .445f, SCALE = .9375f;
     /** Half the width of an arm. */
     static final float ARM_HALF = 2 * SCALE / 16;
-    /** How much higher a person gets on the foot rail, and how much further the back may bend from there. */
-    static final float RISE = .2f, STRETCH = .36f;
-    /** Whoever sits on the floor looks down on the board and has to bend further for the same dice. */
-    private static final float STOOP = .3f;
-    /** For the furthest dice they also push the hips towards the table, by this much. */
-    private static final float FORWARD = .22f;
+    /** How much higher a person gets on the foot rail. */
+    static final float RISE = .2f;
     private static final float STOOL = 1.25f;
     /** Sitting down and getting up take this long. */
     private static final int MOVE_MS = 760;
@@ -48,14 +45,17 @@ public final class PlayerReach {
         Glide amount = new Glide(0);
         boolean far; // too far away to glide there
         long posed;
-        Poise poise = new Poise();
+        Seated body;
         Vec3 place;
 
         /** Goes on from the pose of the last frame, unless they sit somewhere else now. */
         void sit(Seat next, long now) {
-            if (!next.place().equals(place)) poise = new Poise();
+            if (!next.place().equals(place)) {
+                LivingEntity person = next.player;
+                body = new Seated(way(person, next.middle, next.turn), SCALE * person.getScale() / 16, person.getId());
+            }
             place = next.place();
-            seat = stance(next, poise, (now - posed) / 1000f, now);
+            seat = stance(next, body, (now - posed) / 1000f, now);
             posed = now;
         }
 
@@ -75,6 +75,22 @@ public final class PlayerReach {
                 && seat.y - below.getY() - shape.max(Direction.Axis.Y) < .5;
     }
 
+    /**
+     * How this person sits at a table. Everybody has a way of their own, and those who face each other never have the same.
+     *
+     * @param middle of the board
+     * @param turn   that of their table space
+     */
+    static Sitting way(LivingEntity person, Vec3 middle, Quaternionf turn) {
+        Vector3f back = turn.transform(new Vector3f(0, 0, 1));
+        Vec3 place = middle.add(back.x * SEAT, 0, back.z * SEAT);
+        Chair chair = CHAIRS.get(person);
+        if (chair != null && place.equals(chair.place)) return chair.body.way;
+        List<Sitting> ways = onFloor(person.level(), place.add(0, .05, 0)) ? Sitting.GROUND : Sitting.STOOL;
+        long habit = person.getUUID().getLeastSignificantBits() * 31 + BlockPos.containing(middle).asLong();
+        return ways.get(2 * (Idle.chance(habit, 0) < .5f ? 0 : 1) + (back.x + back.z > 0 ? 0 : 1));
+    }
+
     // The place of the stool, or null when there is something else to sit on.
     private static @Nullable Vec3 stool(Level level, Vec3 middle, Vector3f back) {
         Vec3 at = middle.add(back.x * STOOL, -1, back.z * STOOL);
@@ -82,9 +98,9 @@ public final class PlayerReach {
         return level.getBlockState(place).getCollisionShape(level, place).isEmpty() ? at : null;
     }
 
-    /** Where hands lie that have nothing to do: one over the other on the edge of the table. */
+    /** Where hands lie between two moves of a die: one over the other on the edge of the table. */
     static Vector3f rest(boolean left) {
-        return left ? new Vector3f(-.152f, .149f, .864f) : new Vector3f(.138f, .146f, .853f);
+        return left ? new Vector3f(-.152f, .2f, .875f) : new Vector3f(.138f, .2f, .865f);
     }
 
     /** Where they lean on the edge of the table when their owner has got up to see better. */
@@ -95,13 +111,14 @@ public final class PlayerReach {
     /** Somebody at a table, and what they do there. */
     record Seat(LivingEntity player, Handwork playing, Vec3 middle, Quaternionf turn) {
         Vec3 place() {
-            Vector3f back = turn.transform(new Vector3f(0, 0, SEAT));
-            return middle.add(back.x, 0, back.z);
+            Vector3f back = turn.transform(new Vector3f(0, 0, 1));
+            return middle.add(back.x * SEAT, 0, back.z * SEAT);
         }
     }
 
-    // What the hands, the back and the head are meant to do at this moment, as if they weighed nothing.
-    static Poise.Aim aim(Handwork playing, boolean grounded, float person, long now) {
+    /** What the hands, the back and the head are meant to do for a move at this moment, as if they weighed nothing. */
+    static Poise.Aim aim(Handwork playing, Sitting way, float person, long now) {
+        boolean grounded = way.floor();
         float rise = playing == null ? 0 : playing.rise(now);
         float t = playing == null ? -1 : playing.cycleTime(now);
         Matrix4f cup = playing == null ? null : playing.cup(now);
@@ -110,11 +127,11 @@ public final class PlayerReach {
         float collect = gather == null ? 0 : Ease.smooth(ms, 0, gather.contact(gather.first()))
                 * (1 - Ease.smooth(ms, gather.pour, gather.withdraw));
         float press = Ease.smooth(t, .43f, CupThrow.SLAM) * (1 - Ease.smooth(t, CupThrow.REVEAL, 1.93f));
-        float breath = (float) Math.sin(now * .0018 + person);
-        float lean = (grounded ? .225f : .037f) + .012f * breath + .255f * press + .178f * collect;
+        float breath = Idle.breath(person, now);
+        float lean = (grounded ? .225f : .037f + Seated.MANNER * way.lean()) + .012f * breath + .255f * press + .178f * collect;
         float look = .036f * breath, pitch = (grounded ? .315f : .17f) + .022f * breath + .24f * press + .16f * collect;
-        Vector3f right = playing == null ? rest(false) : playing.hand(false, now);
-        Vector3f left = playing == null ? rest(true) : playing.hand(true, now);
+        Vector3f right = playing == null ? way.ready(false) : playing.hand(false, now);
+        Vector3f left = playing == null ? way.ready(true) : playing.hand(true, now);
         float grip = 0, support = 0;
         lean += .11f * rise;
         pitch += .1f * rise;
@@ -125,12 +142,9 @@ public final class PlayerReach {
             float release = Ease.smooth(t, CupThrow.RELEASE - .07f, CupThrow.DURATION - .055f);
             if (gather != null && gather.stowing) release = Ease.smooth(ms, gather.down, gather.duration);
             grip = take * (1 - release);
-            float cover = Ease.smooth(t, .48f, CupThrow.SLAM) * (1 - Ease.smooth(t, CupThrow.REVEAL, 1.83f));
-            // Approach the near wall, curl over the base during inversion and arc back around the rim.
-            Vector3f side = new Vector3f(.1f * (1 - cover), .028f + .142f * cover, .197f - .014f * cover);
-            right.lerp(touch(cup, center, side, false), grip);
+            right.lerp(touch(cup, false, t), grip);
             float arc = 4 * grip * (1 - grip);
-            right.add(0, .084f * arc, .112f * arc);
+            right.add(0, .084f * arc, .05f * arc);
             support = (gather == null ? Ease.smooth(t, -.4f, -.04f) : Ease.smooth(ms, gather.withdraw, gather.duration))
                     * (1 - Ease.smooth(t, .32f, .69f));
             if (gather != null) {
@@ -138,7 +152,7 @@ public final class PlayerReach {
                 if (gather.stowing) support = 0;
                 left.lerp(gather.fist(ms), follow);
             }
-            left.lerp(touch(cup, center, new Vector3f(-.192f, .067f, .117f), true), support);
+            left.lerp(touch(cup, true, t), support);
             float free = 4 * support * (1 - support);
             left.add(-.06f * free, .079f * free, .02f * free);
             look += (center.x * .42f - .04f * breath) * grip;
@@ -150,58 +164,44 @@ public final class PlayerReach {
             look += .55f * (float) Math.atan2(gaze.x, SEAT - gaze.z);
             pitch += .2f + .12f * Math.max(0, gaze.z);
         }
-        // For what lies far away they get up a little.
-        float near = Math.min(right.z, left.z);
-        float far = .9f * Ease.soft(.36f - near, 0, .42f) + .55f * Ease.soft(.14f - near, 0, .15f);
-        // The cup goes higher than somebody on a stool can lift it to the side.
-        far = Math.max(far, .6f * Ease.soft(right.y - .5f, 0, .3f));
-        if (far > rise) {
-            lean += .11f * (far - rise);
-            rise = far;
-        }
         return new Poise.Aim(right, left, grip, support, lean, pitch, look, rise);
     }
 
-    // Where a hand touches the cup on one of its sides.
-    private static Vector3f touch(Matrix4f cup, Vector3f center, Vector3f side, boolean left) {
-        return Grip.touch(cup, CupThrow.HALF, Grip.Arms.OTHERS.way(center, left), side.normalize(), ARM_HALF);
+    /** Where a hand is on the cup, seen from the middle of that. */
+    static Vector3f hold(Matrix4f cup, boolean left, float t) {
+        if (left) return new Vector3f(-.192f, .067f, .117f).normalize();
+        // Before the chest it is held from both sides; in its corner the near wall is the one at hand.
+        float corner = Ease.smooth(cup.m30(), .05f, .5f) * (1 - Ease.smooth(t, -.4f, 0)
+                * (1 - Ease.smooth(t, CupThrow.SLAM, CupThrow.REVEAL)));
+        Vector3f side = new Vector3f(.19f, .05f, .12f).lerp(new Vector3f(-.05f, .028f, .197f), corner);
+        // From its outer side the hand turns it over, curls over the base and goes back around the rim.
+        side.lerp(new Vector3f(.2f, .02f, .04f), Ease.smooth(t, .3f, .55f)
+                * (1 - Ease.smooth(t, CupThrow.SLAM, CupThrow.REVEAL)));
+        float cover = Ease.smooth(t, .52f, CupThrow.SLAM) * (1 - Ease.smooth(t, CupThrow.REVEAL, 1.83f));
+        return side.lerp(new Vector3f(.03f, .12f, .19f), cover).normalize();
     }
 
-    // From the foot rail of the stool the legs lift the body; on the floor it is high enough above the board already.
-    private static float neck(boolean grounded, float unit, float rise) {
-        return grounded ? 13 * unit + .035f : NECK + RISE * Math.min(1, rise);
+    /** Where it touches the cup when the arm comes straight from its usual side. */
+    static Vector3f touch(Matrix4f cup, boolean left, float t) {
+        var arms = Grip.Arms.OTHERS;
+        Vector3f way = arms.way(cup.getTranslation(new Vector3f()), left);
+        // It rolls over the edges of the cup.
+        Vector3f at = new Vector3f();
+        for (int i = -2; i <= 2; i++) {
+            at.fma((3 - Math.abs(i)) / 9f, Grip.touch(cup, CupThrow.HALF, way, hold(cup, left, t + .018f * i), arms.half()));
+        }
+        return at.fma(-arms.past(), way);
     }
 
-    static Vector3f waist(boolean grounded, float unit, float rise) {
-        return new Vector3f(0, neck(grounded, unit, rise) - 12 * unit, SEAT - FORWARD * Math.max(0, rise - 1));
-    }
-
-    /** How the back is best held for what the hands do. */
-    static Torso back(Poise.Aim aim, boolean grounded, float unit) {
-        Vector3f waist = waist(grounded, unit, aim.rise());
-        float most = Torso.BEND + STRETCH * aim.rise() + (grounded ? STOOP : 0);
-        return Torso.working(waist, unit, aim.lean(), most, aim.right(), aim.left());
-    }
-
-    static Stance stance(Seat seat, Poise poise, float seconds, long now) {
+    private static Stance stance(Seat seat, Seated body, float seconds, long now) {
         LivingEntity player = seat.player;
-        float unit = SCALE * player.getScale() / 16;
-        boolean grounded = onFloor(player.level(), seat.place().add(0, .05, 0));
-        float person = player.getId();
-        Poise.Aim later = aim(seat.playing, grounded, person, now + Poise.LEAD);
-        poise.step(aim(seat.playing, grounded, person, now), aim(seat.playing, grounded, person, now + Poise.GLANCE), later,
-                back(later, grounded, unit).turn(), seconds);
-        float neck = neck(grounded, unit, poise.rise());
-        Torso torso = new Torso(waist(grounded, unit, poise.rise()), poise.turn(), unit);
-        Vector3f back = seat.turn.transform(new Vector3f(0, 0, 1));
-        // The eyes stay on the dice while the back bends further than usual.
-        float pitch = poise.pitch() + .45f * Math.max(0, torso.bend() - poise.lean());
-        float forward = SEAT - torso.waist().z;
+        Posture posture = body.at(seat.playing, seconds, now);
+        Vector3f back = seat.turn.transform(new Vector3f(0, 0, 1)), waist = posture.torso().waist();
+        float forward = SEAT - waist.z, neck = waist.y + 12 * posture.torso().unit();
         return new Stance(player,
                 seat.place().add(-back.x * forward, neck - 1.501 * SCALE * player.getScale(), -back.z * forward),
-                (float) Mth.atan2(back.x, -back.z) * Mth.RAD_TO_DEG, 1, 1, grounded, poise.lean(), torso,
-                pitch, poise.look(), 1, 1, poise.right(), poise.left(),
-                grounded ? null : stool(player.level(), seat.middle, back));
+                (float) Mth.atan2(back.x, -back.z) * Mth.RAD_TO_DEG, 1, posture, 1, 1,
+                body.way.floor() ? null : stool(player.level(), seat.middle, back));
     }
 
     /**
@@ -212,21 +212,26 @@ public final class PlayerReach {
      */
     static Stance standing(LivingEntity player, Vector3f left, Vector3f right, float up, Vector3f look) {
         float unit = SCALE * player.getScale() / 16;
-        Torso torso = new Torso(waist(false, unit, 0), new Quaternionf(), unit);
+        Torso torso = upright(unit);
         Vector3f way = torso.neck().add(0, 4 * unit, 0).sub(look);
         // On the way up they bend instead of cutting through the body.
         float out = .3f * up * (1 - up);
-        return new Stance(player, Vec3.ZERO, 0, 0, 0, false, 0, torso, (float) Math.atan2(way.y, way.z),
-                (float) Math.atan2(-way.x, way.z), .6f * up, Stance.taken(up),
-                right == null ? Stance.hanging(torso, 1) : Stance.hanging(torso, 1).lerp(right, up).add(0, 0, -out),
-                Stance.hanging(torso, -1).lerp(left, up).add(0, 0, -out), null);
+        var body = new Posture(torso, 0,
+                right == null ? Posture.hanging(torso, 1) : Posture.hanging(torso, 1).lerp(right, up).add(0, 0, -out),
+                Posture.hanging(torso, -1).lerp(left, up).add(0, 0, -out), new Vector3f(.8f, -.55f, .35f),
+                new Vector3f(-.8f, -.55f, .35f),
+                Posture.standing(torso.waist(), unit), (float) Math.atan2(way.y, way.z), (float) Math.atan2(-way.x, way.z));
+        return new Stance(player, Vec3.ZERO, 0, 0, body, .6f * up, Stance.taken(up), null);
+    }
+
+    private static Torso upright(float unit) {
+        return new Torso(new Vector3f(0, NECK - 12 * unit, SEAT), new Quaternionf(), unit);
     }
 
     /** Where somebody on their feet holds something, a little in front of the hand. */
     static Vector3f holding(LivingEntity player, boolean left) {
         float unit = SCALE * player.getScale() / 16;
-        Torso torso = new Torso(waist(false, unit, 0), new Quaternionf(), unit);
-        return torso.shoulder(left ? -1 : 1, 6).add(0, -9 * unit, -5.5f * unit);
+        return upright(unit).shoulder(left ? -1 : 1, 6).add(0, -9 * unit, -5.5f * unit);
     }
 
     /** Turns the space of the player's model into that of the table they sit at, or would sit at. */

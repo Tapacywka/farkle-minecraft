@@ -23,6 +23,12 @@ final class QuietHands {
         this(PlayerReach.rest(true), PlayerReach.rest(false));
     }
 
+    /** Between two dice they go back to where their owner has them at rest. */
+    void sit(Sitting way) {
+        left.home.set(way.ready(true));
+        right.home.set(way.ready(false));
+    }
+
     QuietHands(Vector3f restLeft, Vector3f restRight) {
         left = new Hand(-1, restLeft);
         right = last = new Hand(1, restRight);
@@ -111,7 +117,7 @@ final class QuietHands {
 
         Hand(int side, Vector3f home) {
             this.side = side;
-            this.home = home;
+            this.home = new Vector3f(home);
         }
 
         Vector3f over(Vector3f die) {

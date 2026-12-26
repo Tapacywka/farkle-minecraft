@@ -274,8 +274,8 @@ final class MatchMenu {
             case NEIGHBOUR -> Component.literal(Hud.shortName(font, around.get().get(i).name(), width - 6));
             case SKILL -> named(LEVELS[i]);
             case STYLE -> named(STYLES[i]);
-            case STAKE -> i == 0 ? text("no_stake") : Component.literal(sums().get(i).toString());
-            case DIE -> i == 0 ? text("no_die") : Component.empty();
+            case STAKE -> i == 0 ? text("none") : Component.literal(sums().get(i).toString());
+            case DIE -> i == 0 ? text("none") : Component.empty();
         };
     }
 

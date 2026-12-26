@@ -2,70 +2,100 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.farkle.client.LimbHalves.Corner;
+import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** One continuous vanilla limb strip. The two halves share all four joint vertices. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** An arm or a leg of the game in two stiff halves with a hinge between them, so that no pixel of a skin is ever stretched. */
 record BentLimb(int u, int v, int width, float extra, int height, int across) {
     BentLimb(int u, int v, int width, float extra, int height) {
         this(u, v, width, extra, height, 64);
     }
 
-    // Coordinates in model space, after converting the player's table-space axes.
-    record Bend(Vector3f start, Vector3f joint, Vector3f end,
-                Quaternionf upper, Quaternionf middle, Quaternionf lower) {
-        static Bend between(Vector3f pivot, Vector3f a, Vector3f b) {
-            Quaternionf upper = new Quaternionf().rotationTo(0, 1, 0, a.x, a.y, a.z);
-            // The first frame is carried across the bend.
-            Quaternionf lower = new Quaternionf().rotationTo(a, b).mul(upper);
-            return new Bend(pivot, new Vector3f(pivot).fma(5 / 16f, a),
-                    new Vector3f(pivot).fma(5 / 16f, a).fma(5 / 16f, b),
-                    upper, new Quaternionf(upper).slerp(lower, .5f), lower);
-        }
-    }
+    /**
+     * How a limb is bent, in the space of the model. Its own space has y down along it and z towards its back.
+     *
+     * @param start one pixel below its top
+     * @param upper the turn of its upper half
+     * @param outer the side of it that is the outer one of the bend, in its own space: along x or z
+     * @param angle how far the lower half is turned away from that side, never below 0
+     */
+    record Bend(Vector3f start, Quaternionf upper, Vector3f outer, float angle) {
+        /** From the start to the hinge, and from there to one pixel above the end. */
+        static final float HALF = 5 / 16f;
 
-    private Vector3f[] ring(Vector3f at, Quaternionf rotation, float y, boolean mirror) {
-        float x = (width * .5f + extra) / 16 * (mirror ? -1 : 1);
-        float z = (2 + extra) / 16;
-        Vector3f[] corners = {new Vector3f(-x, y, -z), new Vector3f(-x, y, z),
-                new Vector3f(x, y, z), new Vector3f(x, y, -z) };
-        for (var corner : corners) corner.rotate(rotation).add(at);
-        return corners;
+        /**
+         * @param along  the way of the upper half
+         * @param facing where the outer side has to look, as far as the way along the limb allows
+         */
+        static Bend towards(Vector3f start, Vector3f along, Vector3f facing, Vector3f outer, float angle) {
+            Vector3f y = new Vector3f(along).normalize(), side = new Vector3f(facing).fma(-y.dot(facing), y).normalize();
+            Vector3f down = new Vector3f(0, 1, 0);
+            Matrix3f there = new Matrix3f(side, y, new Vector3f(side).cross(y));
+            Matrix3f here = new Matrix3f(outer, down, new Vector3f(outer).cross(down));
+            return new Bend(start, there.mul(here.transpose()).getNormalizedRotation(new Quaternionf()), outer, angle);
+        }
+
+        /** The same limb on its way there from a straight one. */
+        Bend from(Vector3f start, Quaternionf turn, float way) {
+            return new Bend(new Vector3f(start).lerp(this.start, way), new Quaternionf(turn).slerp(upper, way), outer, angle
+                    * way);
+        }
+
+        /** That of the hinge. */
+        Vector3f axis() {
+            return new Vector3f(outer).cross(0, 1, 0);
+        }
+
+        Quaternionf lower() {
+            Vector3f axis = axis();
+            return new Quaternionf(upper).rotateAxis(angle, axis.x, axis.y, axis.z);
+        }
+
+        Vector3f joint() {
+            return new Vector3f(0, HALF, 0).rotate(upper).add(start);
+        }
+
+        Vector3f end() {
+            return new Vector3f(0, HALF, 0).rotate(lower()).add(joint());
+        }
     }
 
     void draw(Bend bend, boolean mirror, PoseStack.Pose pose, VertexConsumer out, int light, int overlay, int color) {
-        Vector3f[] top = ring(bend.start, bend.upper, -(1 + extra) / 16, mirror);
-        Vector3f[] mid = ring(bend.joint, bend.middle, 0, mirror);
-        Vector3f[] bottom = ring(bend.end, bend.lower, (1 + extra) / 16, mirror);
-        var mesh = new Surface(pose, out, light, overlay, color, mirror, height, across);
-        mesh.quad(top[2], top[1], top[0], top[3], u + 4, v, u + 4 + width, v + 4);
-        mesh.quad(bottom[3], bottom[0], bottom[1], bottom[2], u + 4 + width, v + 4, u + 4 + 2 * width, v);
-        // West, north, east, south in the order of the unfolded Minecraft texture.
-        int x = u;
-        for (int i = 0; i < 4; i++) {
-            int a = (4 - i) % 4, b = (a + 1) % 4;
-            int next = x + (i % 2 == 0 ? 4 : width);
-            mesh.quad(top[a], top[b], mid[b], mid[a], x, v + 4, next, v + 10);
-            mesh.quad(mid[a], mid[b], bottom[b], bottom[a], x, v + 10, next, v + 16);
-            x = next;
+        for (List<Corner> face : faces(mirror, light, overlay, color)) {
+            LimbHalves.bend(face, bend, extra == 0, (corner, above) -> out.addVertex(pose, corner.at()).setColor(corner.color())
+                    .setUv(corner.u(), corner.v()).setUv1(corner.u1(), corner.v1()).setUv2(corner.u2(), corner.v2())
+                    .setNormal(pose, corner.normal().x, corner.normal().y, corner.normal().z));
         }
     }
 
-    private record Surface(PoseStack.Pose pose, VertexConsumer out, int light, int overlay,
-                           int color, boolean mirror, int height, int across) {
-        void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, int u, int v, int right, int bottom) {
-            Vector3f n = new Vector3f(c).sub(a).cross(new Vector3f(d).sub(b)).normalize();
-            if (mirror) {
-                n.negate();
-                point(d, right, bottom, n); point(c, u, bottom, n); point(b, u, v, n); point(a, right, v, n);
-            } else {
-                point(a, right, v, n); point(b, u, v, n); point(c, u, bottom, n); point(d, right, bottom, n);
+    // Those of a straight limb of the game, seen from its start.
+    List<List<Corner>> faces(boolean mirror, int light, int overlay, int color) {
+        float x = (width * .5f + extra) / 16 * (mirror ? -1 : 1), z = (2 + extra) / 16, top = -(1 + extra) / 16,
+                end = (11 + extra) / 16;
+        Vector3f[] p = {new Vector3f(-x, top, -z), new Vector3f(-x, top, z), new Vector3f(x, top, z), new Vector3f(x, top, -z),
+                new Vector3f(-x, end, -z), new Vector3f(-x, end, z), new Vector3f(x, end, z), new Vector3f(x, end, -z) };
+        // The corners of a face, then the left, upper, right and lower edge of its place on the texture.
+        int[][] faces = {{2, 1, 0, 3, 4, 0, 4 + width, 4}, {7, 4, 5, 6, 4 + width, 4, 4 + 2 * width, 0},
+                {0, 1, 5, 4, 0, 4, 4, 16}, {3, 0, 4, 7, 4, 4, 4 + width, 16},
+                {2, 3, 7, 6, 4 + width, 4, 8 + width, 16}, {1, 2, 6, 5, 8 + width, 4, 8 + 2 * width, 16}};
+        List<List<Corner>> out = new ArrayList<>(6);
+        for (int[] f : faces) {
+            Vector3f a = p[f[0]], b = p[f[1]], c = p[f[2]];
+            Vector3f normal = new Vector3f(c).sub(a).cross(new Vector3f(p[f[3]]).sub(b)).normalize(mirror ? -1 : 1);
+            List<Corner> face = new ArrayList<>(4);
+            for (int i = 0; i < 4; i++) {
+                int k = mirror ? 3 - i : i;
+                float right = k == 0 || k == 3 ? f[6] : f[4], down = k < 2 ? f[5] : f[7];
+                face.add(new Corner(p[f[k]], normal, color, (u + right) / across, (v + down) / height,
+                        overlay & 0xFFFF, overlay >> 16, light & 0xFFFF, light >> 16));
             }
+            out.add(face);
         }
-
-        void point(Vector3f p, int x, int y, Vector3f normal) {
-            out.addVertex(pose, p).setColor(color).setUv(x / (float) across, y / (float) height)
-                    .setOverlay(overlay).setLight(light).setNormal(pose, normal.x, normal.y, normal.z);
-        }
+        return out;
     }
 }

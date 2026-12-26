@@ -143,6 +143,6 @@ public final class PouchLook {
 
     /** Whether this person stands there with an open pouch right now. */
     public static boolean shows(AbstractClientPlayer player) {
-        return PlayerReach.of(player) != null && PlayerReach.of(player).seated() <= 0 && LOOKS.containsKey(player.getUUID());
+        return PlayerReach.of(player) != null && PlayerReach.of(player).moved() <= 0 && LOOKS.containsKey(player.getUUID());
     }
 }

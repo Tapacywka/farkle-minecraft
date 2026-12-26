@@ -20,12 +20,15 @@ final class CupUnload implements Handwork {
     private static final float OWN = .82f, CALM = 1.4f;
     private static final float TILT = 1.95f;
     private static final Vector3f OVER = new Vector3f(.2f, .43f, .8f), CATCH = new Vector3f(-.07f, .245f, .87f),
-            BELT = new Vector3f(-.37f, -.33f, 1.19f);
+            BELT = PouchMotion.BELT;
 
     private final PackedDie[] dice;
     private final TableSide side;
     private final boolean outside;
     private final long start;
+    /** Where the hands of another person come from, the left one first. */
+    private final Vector3f[] ready = {PlayerReach.rest(true), PlayerReach.rest(false)};
+    private final Vector3f lower = new Vector3f();
 
     CupUnload(PackedDie[] dice, TableSide side, boolean outside, TableAudio audio, long now) {
         this.dice = dice;
@@ -99,8 +102,21 @@ final class CupUnload implements Handwork {
         return new Vector4f(way, 1 - Ease.soft(t, CAUGHT + 220, CAUGHT + 440));
     }
 
+    @Override
+    public void sit(Sitting way) {
+        ready[0] = way.ready(true);
+        ready[1] = way.ready(false);
+        // The hand of somebody whose whole arm is to be seen goes to the pouch, not below it.
+        lower.set(way.belt()).sub(BELT).add(0, .17f, 0);
+    }
+
+    // How far the hand with the dice is from the place where it is with somebody on a stool.
+    private Vector3f lowered(float t) {
+        return new Vector3f(lower).mul(Ease.soft(t, CAUGHT + 40, CAUGHT + 520));
+    }
+
     private Vector3f rest(boolean left) {
-        return outside ? PlayerReach.rest(left) : PickingHands.home(left).add(0, 0, .94f);
+        return outside ? new Vector3f(ready[left ? 0 : 1]) : PickingHands.home(left).add(0, 0, .94f);
     }
 
     @Override
@@ -108,7 +124,7 @@ final class CupUnload implements Handwork {
         float t = time(now);
         if (left) {
             float out = Ease.soft(t, 230, 800) * (1 - Ease.soft(t, CAUGHT + 560, DURATION));
-            return rest(true).lerp(palm(t), out).add(0, .22f * out * (1 - out), 0);
+            return rest(true).lerp(palm(t).add(lowered(t)), out).add(0, .22f * out * (1 - out), 0);
         }
         float grip = Ease.soft(t, 0, TAKE) * (1 - Ease.soft(t, DOWN, DURATION - 60));
         Matrix4f cup = cupAt(t);
@@ -142,7 +158,7 @@ final class CupUnload implements Handwork {
             var p = die(i, dice.length, t);
             if (p.w <= 0) continue;
             float size = Board.DIE * p.w * scale, out = falling(i, t);
-            Vec3 at = side.at(new Vector3f(p.x, p.y, p.z));
+            Vec3 at = side.at(new Vector3f(p.x, p.y, p.z).add(lowered(t)));
             if (out > 0) Props.shadow(pose, buffers, at, size, light, side.surface());
             // In the cup it turns with that, in the hand it lies as it falls.
             Quaternionf held = cupAt(leaving(i, t)).getNormalizedRotation(new Quaternionf())

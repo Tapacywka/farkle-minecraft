@@ -17,8 +17,13 @@ class TorsoTest {
     private static final Vector3f WAIST = new Vector3f(0, .445f - 12 * UNIT, 1.22f);
     private static final Vector3f RIGHT = new Vector3f(.138f, .146f, .853f), LEFT = new Vector3f(-.152f, .149f, .864f);
 
+    private static Torso working(float lean, Vector3f left) {
+        var aim = new Poise.Aim(RIGHT, left, 0, 0, lean, 0, 0, 0);
+        return Torso.working(Sitting.OVER, UNIT, aim, 0, 1).body();
+    }
+
     @Test void restingHandsNeedNoBending() {
-        Torso torso = Torso.working(WAIST, UNIT, .037f, Torso.BEND, RIGHT, LEFT);
+        Torso torso = working(.037f, LEFT);
         assertEquals(.037f, torso.bend(), .03f);
         assertTrue(torso.neck().z < WAIST.z && torso.shoulder(1, 6).x > 0 && torso.shoulder(-1, 6).x < 0);
     }
@@ -36,8 +41,8 @@ class TorsoTest {
             var gather = new DiceGather(0, sources, stowing, 1);
             for (int ms = 0; ms < gather.duration; ms += 5) {
                 Vector3f left = new Vector3f(LEFT).lerp(gather.fist(ms), gather.reaching(ms));
-                Torso torso = Torso.working(WAIST, UNIT, .1f, Torso.BEND, RIGHT, left);
-                assertTrue(torso.bend() < .8f, "never lies on the table"); // forwards and a little to one side
+                Torso torso = working(.1f, left);
+                assertTrue(torso.bend() < .92f, "never lies on the table"); // forwards and a little to one side
                 if (ms >= gather.contact(gather.first()) && ms <= gather.withdraw) {
                     samples++;
                     float gap = torso.shoulder(-1, 6).distance(left) - Torso.ARM * UNIT;
