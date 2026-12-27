@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -18,6 +19,10 @@ final class SitDown {
     private static final float BEAT = .5f, STEP = .55f, STRIDE = .66f, TURN = 1.15f;
     /** The ankles of two feet have this much room between them when one passes the other, and across the hips on the way. */
     private static final float PASS = .25f, APART = .16f;
+    /** On a bench somebody moves up by this much at a time, how long that takes, and how high they lift themselves. */
+    private static final float HOP = .45f, TIME = .5f, LIFT = .035f;
+    /** How far from the end of a bench and from the table one passes who comes from behind it. */
+    private static final float AROUND = .62f, BACK = 2.35f;
     /** How long a stool takes to come out of the floor. */
     private static final float GROW = .34f;
     /** Before somebody sits their left hand sets out for the pouch; it takes that to its place and comes back. */
@@ -31,13 +36,12 @@ final class SitDown {
         final Limb[] legs = new Limb[2];
         /** Where all of this ends: the same person on their seat. */
         final Posture seated;
-        final float unit, floor, wide;
+        final float unit, floor;
         Torso torso;
 
-        Body(Posture seated, float floor, float wide) {
+        Body(Posture seated, float floor) {
             this.seated = seated;
             this.floor = floor;
-            this.wide = wide;
             unit = seated.torso().unit();
         }
 
@@ -52,9 +56,7 @@ final class SitDown {
     private record Place(float x, float y, float up, float z) implements Keys.At {
         @Override
         public Vector3f of(Body body, int i) {
-            // A chair or a block is wider than a stool.
-            float out = body.wide * Ease.smooth(Math.abs(x), .15f, .45f) * Ease.smooth(z, .95f, 1.05f);
-            return new Vector3f(x + Math.signum(x) * out, y + up * body.unit, z);
+            return new Vector3f(x, y + up * body.unit, z);
         }
 
         @Override
@@ -213,10 +215,14 @@ final class SitDown {
     /** The height of an ankle while the foot is on the rail of the stool. */
     private static final float RAIL = 1 + Sitting.RAIL + 1.15f * Sitting.UNIT;
 
-    /** The two ways to every stool, from its right side and from its left one, and those to the floor. */
-    private static final Map<Sitting, Move[]> MOVES = Map.of(Sitting.ASIDE, aside(), Sitting.BACK, back(), Sitting.OVER, over(),
-            Sitting.HOOKED, hooked(), Sitting.CROSSED, new Move[]{crossed() }, Sitting.HEELS, new Move[]{heels() },
-            Sitting.KNEE_UP, new Move[]{kneeUp() }, Sitting.ONE_KNEE, new Move[]{oneKnee() });
+    /**
+     * The two ways to every stool, from its right side and from its left one, and those to the floor. They are found by the
+     * legs of whoever sits like that: their pouch may be somewhere else, see Sitting.with.
+     */
+    private static final Map<Sitting.Leg[], Move[]> MOVES = Map.of(Sitting.ASIDE.work(), aside(), Sitting.BACK.work(), back(),
+            Sitting.OVER.work(), over(), Sitting.HOOKED.work(), hooked(), Sitting.CROSSED.work(), new Move[]{crossed() },
+            Sitting.HEELS.work(), new Move[]{heels() }, Sitting.KNEE_UP.work(), new Move[]{kneeUp() },
+            Sitting.ONE_KNEE.work(), new Move[]{oneKnee() });
     private static final Move AMID = amid();
 
     // Sits down sideways, one hand on the table, and turns on the seat until the legs are below the table.
@@ -428,7 +434,10 @@ final class SitDown {
     private final Keys waist = new Keys(), yaw = new Keys(), hips = new Keys(), lean = new Keys(), tilt = new Keys(),
             fold = new Keys(), gaze = new Keys();
     private final Keys[] feet = {new Keys(), new Keys()}, knees, hands, elbows;
-    private final float floor, wide, sits, hung, stool;
+    private final float floor, sits, hung, stool;
+    /** Where they sit down first, from their place; how high they stand on what they sit on; when they are in their place. */
+    private final float aside, up, slid;
+    private final int hops;
     /** When they set out, and when they are on their seat and their pouch is in its place. */
     final float start, end;
     final boolean pouch;
@@ -437,17 +446,18 @@ final class SitDown {
      * @param side  1 to get to a stool from the right, -1 from the left, 0 when there is no room beside it
      * @param from  where they stand, in table space
      * @param turn  how far they are turned to the left there
-     * @param wide  how much further out they have to go around a chair or a block
+     * @param out   how far from their place the end of a bench is, 0 for a stool: they sit down there and move up
      * @param pouch whether they bring one along
      */
-    SitDown(Sitting way, int side, Vector3f from, float turn, float wide, boolean pouch) {
+    SitDown(Sitting way, int side, Vector3f from, float turn, float out, boolean pouch) {
         this.way = way;
         this.pouch = pouch;
-        this.wide = way.floor() ? 0 : wide;
         floor = way.floor() ? Sitting.FLOOR : -1;
-        Move[] sides = MOVES.get(way);
+        aside = way.floor() ? 0 : side * out;
+        up = side == 0 ? Math.max(0, from.y - floor) : 0;
+        Move[] sides = MOVES.get(way.work());
         Move move = way.floor() ? sides[0] : side == 0 ? AMID : sides[side > 0 ? 0 : 1];
-        Vector3f ground = new Vector3f(from).sub(0, floor, 0);
+        Vector3f ground = new Vector3f(from).sub(aside, floor + up, 0);
         float begin = walk(move, ground, turn, 0), apart = apart(begin);
         // With the other foot first they may get there without crossing their legs.
         if (apart < APART) {
@@ -463,7 +473,9 @@ final class SitDown {
         hands = scaled(move.hands);
         elbows = scaled(move.elbows);
         sits = move.end * PACE;
-        hung = sits + (pouch ? HANG : 0);
+        hops = (int) Math.ceil(Math.abs(aside) / HOP);
+        slid = sits + hops * TIME;
+        hung = slid + (pouch ? HANG : 0);
         end = hung + (pouch ? HOME : 0);
         stool = way.floor() ? Float.NaN : move.stool >= 0 ? move.stool : room();
     }
@@ -475,21 +487,32 @@ final class SitDown {
     // The steps up to the seat: one foot after the other, both beside it in the end.
     private float walk(Move move, Vector3f from, float turn, int more) {
         for (Keys keys : new Keys[]{waist, yaw, feet[0], feet[1]}) keys.clear();
-        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor, wide);
-        Vector3f to = move.waist.first().of(stand, 0), way = new Vector3f(to).sub(from).setComponent(1, 0);
-        float far = way.length(), facing = move.yaw.first().of(stand, 0).x;
+        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor);
+        Vector3f to = move.waist.first().of(stand, 0).setComponent(1, 0), corner = null;
+        if (aside != 0 && from.z > 1.6f && Math.signum(aside) * from.x < AROUND) {
+            corner = new Vector3f(Math.signum(aside) * AROUND, 0, Math.max(from.z, BACK));
+        }
+        var path = new Path(new Vector3f(from).setComponent(1, 0), corner, to);
+        float far = path.length(), facing = move.yaw.first().of(stand, 0).x;
         turn = facing + wrapped(turn - facing);
         // Turning around takes steps as well.
         int steps = Math.max(2, 1 + (int) Math.ceil(Math.max(far / STRIDE - .05f, Math.abs(turn - facing) / TURN))) + more;
         // On a longer way they look where they go.
-        float ahead = far > 1.1f ? turn + wrapped((float) Math.atan2(-way.x, -way.z) - turn) : (turn + facing) / 2;
+        float[] ahead = new float[steps + 1];
+        ahead[0] = turn;
+        for (int step = 1; step <= steps; step++) {
+            float part = Math.min(1, (step - .45f) / (steps - 1));
+            float there = path.heading(part - .5f / (steps - 1), part + .5f / (steps - 1));
+            ahead[step] = far > 1.1f ? ahead[step - 1] + wrapped(there - ahead[step - 1]) : (turn + facing) / 2;
+        }
         float begin = -(steps - 1) * BEAT - STEP;
         waist.to(begin, new Place(from.x, from.y, 12, from.z));
         yaw.to(begin, new Way(turn, 0, 0));
         for (int step = 1; step < steps; step++) {
             float time = -(steps - step) * BEAT, part = Math.min(1, (step - .45f) / (steps - 1));
-            waist.to(time, new Place(from.x + way.x * part, from.y * (1 - part), 11.7f, from.z + way.z * part));
-            if (step < steps - 1 || steps == 2) yaw.to(time, new Way(Mth.lerp(steps == 2 ? .4f : 1, turn, ahead), 0, 0));
+            Vector3f at = path.at(part);
+            waist.to(time, new Place(at.x, from.y * (1 - part), 11.7f, at.z));
+            if (step < steps - 1 || steps == 2) yaw.to(time, new Way(Mth.lerp(steps == 2 ? .4f : 1, turn, ahead[step]), 0, 0));
         }
         for (int i = 0; i < 2; i++) {
             Vector3f hip = new Vector3f(1.9f - 3.8f * i, 0, 0).mul(stand.unit).rotateY(turn);
@@ -498,9 +521,9 @@ final class SitDown {
         for (int step = 1; step <= steps; step++) {
             int i = (steps - step) % 2 == 0 == move.rightLast ? 0 : 1;
             float lands = -(steps - step) * BEAT, part = Math.min(1, step / (float) (steps - 1));
-            Vector3f hip = new Vector3f(1.9f - 3.8f * i, 0, 0).mul(stand.unit).rotateY(ahead), last = feet[i].at(9, stand, i);
-            Keys.At next = step >= steps - 1 ? move.feet[i].first() : new Place(from.x + way.x * part + hip.x, from.y * (1 - part),
-                    1, from.z + way.z * part + hip.z);
+            Vector3f hip = new Vector3f(1.9f - 3.8f * i, 0, 0).mul(stand.unit).rotateY(ahead[step]).add(path.at(part)),
+                    last = feet[i].at(9, stand, i);
+            Keys.At next = step >= steps - 1 ? move.feet[i].first() : new Place(hip.x, from.y * (1 - part), 1, hip.z);
             Vector3f there = next.of(stand, i);
             // It passes the other foot on its own side, not through it.
             Vector3f middle = new Vector3f(last).lerp(there, .5f), other = feet[1 - i].at(lands - STEP / 2, stand, 1 - i),
@@ -514,7 +537,7 @@ final class SitDown {
 
     /** How far the right foot is to the right of the left one at least while they walk. */
     private float apart(float begin) {
-        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor, wide);
+        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor);
         float least = Float.MAX_VALUE;
         for (float t = begin; t <= 0; t += .05f) {
             Vector3f right = new Vector3f(1, 0, 0).rotateY(yaw.at(t, stand, 0).x);
@@ -529,7 +552,7 @@ final class SitDown {
 
     // The stool comes out of the floor as soon as nobody stands there any more.
     private float room() {
-        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor, wide);
+        Body stand = new Body(Posture.upright(PlayerReach.SCALE / 16), floor);
         float free = start;
         for (float t = start; t < 0; t += .02f) {
             Vector3f at = waist.at(t, stand, 0);
@@ -548,6 +571,11 @@ final class SitDown {
         return Ease.smooth(t, start, start + .28f);
     }
 
+    /** How far they have the size of a player: some mods make their people taller or smaller, which goes as they walk. */
+    float sized(float t) {
+        return Ease.smooth(t, start, Math.max(0, start + .28f));
+    }
+
     /** How much of the shadow of somebody on their feet they still have, 0..1. */
     float shade(float t) {
         return 1 - Ease.smooth(t, .2f * sits, .8f * sits);
@@ -560,11 +588,11 @@ final class SitDown {
 
     /** How firmly the left hand holds the pouch, and how far that is on its way from the belt to its place, 0..1. */
     float holds(float t) {
-        return pouch ? Ease.smooth(t, sits - GRAB, sits) * (1 - Ease.smooth(t, hung - .3f, hung)) : 0;
+        return pouch ? Ease.smooth(t, slid - GRAB, slid) * (1 - Ease.smooth(t, hung - .3f, hung)) : 0;
     }
 
     float carried(float t) {
-        return pouch ? Ease.soft(t, sits, hung - .1f) : 1;
+        return pouch ? Ease.soft(t, slid, hung - .1f) : 1;
     }
 
     /** How near to the place of the pouch the left hand is while it does not hold it, 0..1. */
@@ -574,8 +602,8 @@ final class SitDown {
 
     /** @param seated the same person on their seat, as they are at this moment */
     Posture at(float t, Posture seated) {
-        if (t >= sits) return seated;
-        Body body = new Body(seated, floor, wide);
+        if (t >= sits) return aside == 0 ? seated : moved(seated, off(t));
+        Body body = new Body(seated, floor);
         float unit = body.unit, done = Ease.smooth(t, sits - 1, sits);
         body.waist.set(waist.heavy(t, .09f, body));
         float turn = yaw.heavy(t, .1f, body).x, hip = turn + hips.heavy(t, .1f, body).x;
@@ -606,16 +634,51 @@ final class SitDown {
         down = .62f * (float) Math.tanh(down / .62f);
         look += wrapped(seated.look() - look) * done;
         down = Mth.lerp(done, down, seated.pitch());
-        return new Posture(new Torso(sunk(body.waist), chest, unit), Mth.lerp(done, hip, seated.hips()), sunk(hand[0]),
-                sunk(hand[1]), elbow[0], elbow[1], new Limb[]{sunk(body.legs[0]), sunk(body.legs[1]) }, down, look);
+        // Back into the table space, whose floor is lower.
+        return moved(new Posture(new Torso(body.waist, chest, unit), Mth.lerp(done, hip, seated.hips()), hand[0], hand[1], elbow[0],
+                elbow[1], body.legs, down, look), off(t).add(0, floor, 0));
     }
 
-    // Back into the table space, whose floor is lower.
-    private Vector3f sunk(Vector3f p) {
-        return new Vector3f(p).add(0, floor, 0);
+    // On a bench they move up little by little, and one who stands on it comes down as they sit.
+    private Vector3f off(float t) {
+        float on = Math.clamp((t - sits) / TIME, 0, hops), hop = on - (float) Math.floor(on);
+        float left = hops == 0 ? 0 : 1 - ((float) Math.floor(on) + Ease.soft(hop, 0, 1)) / hops;
+        return new Vector3f(aside * left, LIFT * Mth.square(Mth.sin(hop * Mth.PI)) + up * (1 - Ease.smooth(t, 0, .7f * sits)), 0);
     }
 
-    private Limb sunk(Limb limb) {
-        return new Limb(sunk(limb.start()), sunk(limb.joint()), sunk(limb.end()), limb.out());
+    private static Posture moved(Posture p, Vector3f way) {
+        Limb[] legs = {moved(p.legs()[0], way), moved(p.legs()[1], way) };
+        return new Posture(new Torso(new Vector3f(p.torso().waist()).add(way), p.torso().turn(), p.torso().unit()), p.hips(),
+                new Vector3f(p.right()).add(way), new Vector3f(p.left()).add(way), p.rightElbow(), p.leftElbow(), legs, p.pitch(),
+                p.look());
+    }
+
+    private static Limb moved(Limb limb, Vector3f way) {
+        return new Limb(new Vector3f(limb.start()).add(way), new Vector3f(limb.joint()).add(way), new Vector3f(limb.end()).add(way),
+                limb.out());
+    }
+
+    /** The way to a seat, around the end of a bench when that has a corner. */
+    private record Path(Vector3f from, @Nullable Vector3f corner, Vector3f to) {
+        private float first() {
+            return corner == null ? 0 : from.distance(corner);
+        }
+
+        float length() {
+            return corner == null ? from.distance(to) : first() + corner.distance(to);
+        }
+
+        Vector3f at(float part) {
+            if (corner == null) return new Vector3f(from).lerp(to, part);
+            float gone = part * length(), first = first();
+            return gone < first ? new Vector3f(from).lerp(corner, gone / first)
+                    : new Vector3f(corner).lerp(to, (gone - first) / corner.distance(to));
+        }
+
+        /** How far one who walks between these parts of it is turned to the left. */
+        float heading(float a, float b) {
+            Vector3f way = at(Math.min(1, b)).sub(at(Math.max(0, a)));
+            return (float) Math.atan2(-way.x, -way.z);
+        }
     }
 }

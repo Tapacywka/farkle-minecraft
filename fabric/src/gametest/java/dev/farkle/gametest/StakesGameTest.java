@@ -1,5 +1,7 @@
 package dev.farkle.gametest;
 
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
@@ -21,6 +23,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
@@ -30,6 +34,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -172,6 +177,73 @@ public class StakesGameTest implements FabricGameTest {
         var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
         copy.loadWithComponents(table.getUpdateTag(access), access);
         return copy.pouch(player.getUUID());
+    }
+
+    /** Something that version 0.3.0 has left in a world. */
+    private static CompoundTag old(String name) {
+        try (var file = StakesGameTest.class.getResourceAsStream("/saves/0.3.0/" + name + ".snbt")) {
+            return TagParser.parseTag(new String(file.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException | CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** One of the players in there, at a table that has been saved by that version. */
+    private static ServerPlayer comesBack(GameTestHelper helper, int number, String table) {
+        var player = TestPlayers.join(helper, new GameProfile(new UUID(0xFA, number), "player" + number));
+        if (table == null) return player;
+        MatchGameTest.listen();
+        TableGameTest.floor(helper, Blocks.STONE);
+        TableGameTest.place(helper, player, FarkleMod.DICE_TABLE_ITEM);
+        player.getInventory().clearContent();
+        entity(helper).loadWithComponents(old(table), helper.getLevel().registryAccess());
+        return player;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void aDuelOfTheLastVersionGoesOn(GameTestHelper helper) {
+        var host = comesBack(helper, 1, "duel");
+        var guest = comesBack(helper, 2, null);
+        var match = match(helper, host);
+        helper.assertTrue(match.totals().equals(List.of(250, 100)) && match.current() == 1 && match.move() == 3
+                && match.cups().equals(PouchKind.BOTH_PLAIN), "as it was left: " + match);
+        helper.assertValueEqual(match.stakes(), List.of(Stake.of(16, DieKind.LUCKY), Stake.of(16, DieKind.PIE)), "stakes");
+        for (int turn = 0; match != null; turn++) {
+            helper.assertTrue(turn < 400, "the duel ends");
+            var player = match.current() == 0 ? host : guest;
+            bank(helper, player, player == host ? match : match(helper, guest));
+            match = match(helper, host);
+        }
+        helper.assertValueEqual(Math.max(Purse.emeralds(host), Purse.emeralds(guest)), 32, "the winner gets both stakes");
+        helper.assertValueEqual(Purse.emeralds(host) + Purse.emeralds(guest), 32, "and the loser nothing");
+        for (var one : List.of(host, guest)) TestPlayers.leave(one);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void whatTheLastVersionHasLeftIsKept(GameTestHelper helper) {
+        var player = comesBack(helper, 3, "solo");
+        var match = match(helper, player);
+        helper.assertTrue(match.totals().equals(List.of(250, 0)) && match.kit().getFirst() == DieKind.LUCKY && !match.duel()
+                && match.cups().equals(PouchKind.BOTH_PLAIN), "the match with the bot: " + match);
+        MatchGameTest.SENT.remove(player.getUUID());
+        bank(helper, player, match);
+        helper.assertTrue(MatchGameTest.SENT.getOrDefault(player.getUUID(), List.of()).stream()
+                .anyMatch(news -> news instanceof TableNet.Steps steps && steps.move() == match.move() + 1), "goes on");
+        var pouch = ItemStack.parse(helper.getLevel().registryAccess(), old("pouch")).orElseThrow();
+        helper.assertTrue(DicePouch.make(pouch) == PouchKind.PLAIN && DicePouch.contents(pouch).size() == DicePouch.CAPACITY,
+                "a full pouch: " + DicePouch.contents(pouch));
+        TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void theTableStillOwesWhatTheLastVersionOwed(GameTestHelper helper) {
+        var player = comesBack(helper, 4, "owed");
+        helper.startSequence().thenIdle(12).thenExecute(() -> {
+            helper.assertValueEqual(Purse.emeralds(player), 16, "paid out");
+            TestPlayers.leave(player);
+        }).thenSucceed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)

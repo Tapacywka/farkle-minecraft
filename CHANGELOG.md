@@ -29,9 +29,12 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 - **Nobody slides to the table any more.** People walk up to the side of their stool, lean on something, bring their weight
   over and put one foot after the other in its place. They leave to the same side. Each of the eight ways to sit has its
   own way to sit down and to get up, also at a board on the floor. When there is a wall on one side they take the other one.
-- People of other mods walk up to the side of their stool instead of standing where it will be.
+- With stairs or blocks in place of a stool people walk around them, sit down at the end and move up to their place.
+- People of other mods walk up to the side of their stool, or to the end of a bench, instead of standing where it will be.
+  In the end they get up before they go about their business.
 - **Other people take their time**: they open and pack their pouch, exchange dice, move stakes, pick dice and set the cup
-  aside at the pace of real people. A match begins when everybody is on their seat. Your own hands are as quick as before.
+  aside at the pace of real people. A match begins when everybody is on their seat, also when you look elsewhere. Your own
+  hands are as quick as before.
 - Your own view takes two steps to the table instead of flying there. The setting “The view follows a throw” turns
   that off, too.
 - The table takes the pouch in the hand, also when it is empty. Only without one it looks for a pouch with dice in the

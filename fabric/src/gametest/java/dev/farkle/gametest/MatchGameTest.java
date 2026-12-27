@@ -51,7 +51,7 @@ public class MatchGameTest implements FabricGameTest {
     private static final Map<UUID, TableNet.Terms> TERMS = new HashMap<>();
     private static boolean listening;
 
-    private static void listen() {
+    static void listen() {
         if (listening) return;
         listening = true;
         var send = TableNet.toPlayer;
@@ -470,6 +470,23 @@ public class MatchGameTest implements FabricGameTest {
         helper.assertValueEqual(copy.isAttended(player.getUUID()), table.isAttended(player.getUUID()), "known to clients");
         helper.assertTrue(!table.saveWithFullMetadata(access).contains("attended"), "not kept in the world");
         return copy.isAttended(player.getUUID());
+    }
+
+    /** Those a client finds at a table are on their seats already, whoever comes later still has to sit down. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void clientsKnowWhoHasJustCome(GameTestHelper helper) {
+        var player = atTable(helper);
+        var table = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
+        var access = helper.getLevel().registryAccess();
+        var near = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
+        var later = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
+        near.loadWithComponents(table.getUpdateTag(access), access);
+        use(helper, player);
+        for (var client : List.of(near, later)) client.loadWithComponents(table.getUpdateTag(access), access);
+        helper.assertTrue(near.isAttended(player.getUUID()) && near.stay(player.getUUID()) < 30_000, "has just come");
+        helper.assertTrue(later.stay(player.getUUID()) >= 60_000, "has been here all along");
+        TestPlayers.leave(player);
+        helper.succeed();
     }
 
     private static List<CustomPacketPayload> take(ServerPlayer player) {

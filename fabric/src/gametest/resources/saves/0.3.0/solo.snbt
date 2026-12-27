@@ -1,0 +1,1 @@
+{id:"farkle:dice_table",matches:[{match:{dice:[I;4,6,2,5,6,6],kept:0,kit:["LUCKY","ORDINARY","ORDINARY","ORDINARY","ORDINARY","ORDINARY"],move:2,seed:-3672959502220260504L,settings:{difficulty:"NORMAL",style:"BALANCED",target:1000},totals:[I;250,0],turn_score:0},player:[I;0,250,0,3]}]}

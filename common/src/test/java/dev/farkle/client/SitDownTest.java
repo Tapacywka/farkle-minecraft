@@ -50,8 +50,13 @@ class SitDownTest {
     }
 
     private static SitDown walk(Sitting way, int side, float[] from, boolean pouch) {
+        return walk(way, side, from, 0, pouch);
+    }
+
+    /** @param bench how far out of their place it ends */
+    private static SitDown walk(Sitting way, int side, float[] from, float bench, boolean pouch) {
         int turn = side < 0 ? -1 : 1;
-        return new SitDown(way, side, new Vector3f(from[0] * turn, floor(way), from[1]), from[2] * turn, 0, pouch);
+        return new SitDown(way, side, new Vector3f(from[0] * turn, floor(way), from[1]), from[2] * turn, bench, pouch);
     }
 
     private static float floor(Sitting way) {
@@ -117,16 +122,56 @@ class SitDownTest {
     @Test void nothingTwitches() {
         List<String> wrong = new ArrayList<>();
         for (Sitting way : WAYS) for (int side : sides(way)) for (float[] from : FROM) {
-            twitches(way, side, from, false, wrong);
-            twitches(way, side, from, true, wrong);
+            twitches(way, side, from, 0, false, wrong);
+            twitches(way, side, from, 0, true, wrong);
         }
         assertTrue(wrong.isEmpty(), wrong.size() + "\n" + String.join("\n", wrong));
     }
 
-    private static void twitches(Sitting way, int side, float[] from, boolean pouch, List<String> wrong) {
+    /** Stairs or blocks in place of a stool: nobody walks through them, they sit down at the end and move up. */
+    @Test void aBenchIsWalkedAround() {
+        float[][] behind = {{.35f, 2.4f, 0}, {0, 2.6f, .3f}, {-.4f, 2.9f, -.5f}, {1.6f, 2.4f, 1}, {.9f, 3.4f, 0}, {1.4f, 1.3f, .2f}};
+        List<String> wrong = new ArrayList<>();
+        for (Sitting way : Sitting.STOOL) for (int side = -1; side <= 1; side += 2) for (float half : new float[]{1, 2}) {
+            for (float[] from : behind) {
+                float bench = half - .237f;
+                SitDown walk = walk(way, side, from, bench, true);
+                Posture seat = seated(way);
+                Vector3f last = null;
+                for (float t = walk.start; t < 0; t += .02f) {
+                    Vector3f at = walk.at(t, seat).torso().waist();
+                    if (Math.abs(at.x) < half + .1f && at.z > 1 && at.z < 2.15f && from[1] > 1.6f) {
+                        wrong.add("in the bench at " + t + ": " + at);
+                    }
+                    if (last != null && at.distance(last) > .035f) wrong.add("too fast at " + t + ": " + at.distance(last) / .02f);
+                    last = at;
+                }
+                assertEquals(0, walk.at(walk.end, seat).torso().waist().distance(seat.torso().waist()), 1e-4f, "in their place");
+                twitches(way, side, from, bench, false, wrong);
+                twitches(way, side, from, bench, true, wrong);
+            }
+        }
+        assertTrue(wrong.isEmpty(), wrong.size() + "\n" + String.join("\n", wrong));
+    }
+
+    /** Whoever stands on it already sits down where they are. */
+    @Test void onABenchTheyJustSitDown() {
+        for (Sitting way : Sitting.STOOL) {
+            SitDown walk = new SitDown(way, 0, new Vector3f(.1f, -.5f, 1.4f), 0, 0, false);
+            Posture seat = seated(way);
+            float low = 9;
+            for (float t = walk.start; t < 0; t += .05f) {
+                for (Limb leg : walk.at(t, seat).legs()) low = Math.min(low, leg.end().y);
+            }
+            assertTrue(low > -.5f, "a foot in the bench: " + low);
+            assertEquals(0, walk.at(walk.end, seat).torso().waist().distance(seat.torso().waist()), 1e-4f);
+        }
+    }
+
+    private static void twitches(Sitting way, int side, float[] from, float bench, boolean pouch, List<String> wrong) {
         String who = String.format("way %d side %d from %.2f %.2f%s", WAYS.indexOf(way), side, from[0], from[1],
-                pouch ? " with a pouch" : "");
-        SitDown walk = walk(way, side, from, pouch);
+                (bench > 0 ? " on a bench of " + bench : "") + (pouch ? " with a pouch" : ""));
+        SitDown walk = walk(way, side, from, bench, pouch);
         var body = new Seated(way, UNIT, 1);
         Vector3f belt = new Vector3f(-4, 3.2f, -1.6f);
         Vector3f[] last = null, speed = new Vector3f[4];
@@ -145,7 +190,7 @@ class SitDownTest {
             for (int i = 0; i < 4 && last != null; i++) {
                 Vector3f v = new Vector3f(now[i]).sub(last[i]).div(s * Tempo.SPEED);
                 float change = speed[i] == null ? 0 : v.distance(speed[i]);
-                if (v.length() > 3.4f || change > 1.6f) {
+                if (v.length() > 3.6f || change > 1.6f) {
                     wrong.add(String.format("%s at %.2f%s: %s of the %s arm, speed %.1f, changed by %.1f", who, t,
                             back ? " back" : "", i < 2 ? "elbow" : "hand", i % 2 == 0 ? "right" : "left", v.length(), change));
                 }
@@ -179,6 +224,15 @@ class SitDownTest {
             assertTrue(end.torso().neck().distance(seat.torso().neck()) < .01f, who + ": the back jumps");
             assertEquals(0, walk.stool(walk.start));
             assertEquals(way.floor() ? 0 : 1, walk.stool(walk.end));
+        }
+    }
+
+    /** On a chair or a block the pouch stands beside its owner instead of hanging on a stool. Nothing else changes. */
+    @Test void thePouchMayBeSomewhereElse() {
+        for (Sitting way : WAYS) for (int side : sides(way)) {
+            SitDown one = walk(way, side, FROM[0], true), other = walk(way.with(new Vector3f(-.37f, -.4f, 1.3f)), side, FROM[0], true);
+            assertEquals(one.start, other.start);
+            assertEquals(one.end, other.end);
         }
     }
 

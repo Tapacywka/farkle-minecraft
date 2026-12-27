@@ -8,6 +8,7 @@
   "client": [
     "AbstractClientPlayerMixin",
     "CameraMixin",
+    "EntityShadowMixin",
     "GameRendererMixin",
     "HeldItemLayerMixin",
     "KeyboardHandlerMixin",

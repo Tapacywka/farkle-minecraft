@@ -3,6 +3,7 @@ package dev.farkle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleConfig;
+import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
@@ -490,23 +491,20 @@ public final class FarkleSession implements Handwork {
      *
      * @param present whether they still look at the table; one who has turned away only finishes the move under way
      */
-    @Nullable PlayerReach.Seat seat(LivingEntity player, boolean present, @Nullable PouchKind pouch) {
+    @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         int side = sideOf(player.getUUID());
         if (side < 0) return null;
         sample();
         boolean hands = side == actor && otherHands() && person(actor) == player;
-        if (!present && !(hands && (isThrowing() || !steps.isEmpty() || endsFor >= 0))) return null;
-        return seat(player, side, hands, pouch);
-    }
-
-    private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands, @Nullable PouchKind pouch) {
+        if (!at.isAttended(player.getUUID()) && !(hands && (isThrowing() || !steps.isEmpty() || endsFor >= 0))) return null;
         boolean active = hands && (stowing() || game.phase != FarkleGame.Phase.OVER);
         Handwork paying = stakes.work(side, Util.getMillis());
         Vec3 middle = Vec3.atLowerCornerOf(table).add(center);
-        Sitting way = PlayerReach.way(body, middle, place(side).turn());
+        Sitting way = PlayerReach.way(player, middle, place(side).turn());
         stakes.sit(side, way);
         others[side].sit(way);
-        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, middle, place(side).turn(), pouch);
+        return new PlayerReach.Seat(player, paying != null ? paying : active ? this : null, middle, place(side).turn(),
+                at.pouch(player.getUUID()), at.stay(player.getUUID()));
     }
 
     /** An onlooker has seen everything and those who played have left the table. */

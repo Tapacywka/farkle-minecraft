@@ -23,6 +23,7 @@ import dev.farkle.table.Purse;
 import dev.farkle.table.Sitter;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Rival;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -157,6 +158,9 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** Who sits here before a match and who is here at all, as the clients have been told. */
     private List<Sitter> sitters = List.of();
     private List<Attendee> told = List.of();
+    /** When each of them came, by the clock of the client. Those it has found here with the table came a minute before. */
+    private final Map<UUID, Long> came = new HashMap<>();
+    private boolean found;
     private final Onlookers onlookers = new Onlookers(this, this::takesPart, this::view);
 
     public DiceTableBlockEntity(BlockPos pos, BlockState state) {
@@ -197,6 +201,12 @@ public class DiceTableBlockEntity extends BlockEntity {
     /** Whether this player looks at the table right now, or this guest sits at it, on either side of the connection. */
     public boolean isAttended(UUID player) {
         return atTable.contains(player) || guest != null && guest.sits() && guest.id().equals(player);
+    }
+
+    /** For how many milliseconds this person has been here. Only for clients. */
+    public long stay(UUID player) {
+        long now = Util.getMillis();
+        return now - came.getOrDefault(player, now);
     }
 
     /** The pouch this person has with them at the table, or null. Only for clients. */
@@ -257,7 +267,6 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (guest != null && guest.sits()) all.add(new Attendee(guest.id(), Optional.empty()));
         return all;
     }
-
 
     /** Lets everybody around know who sits here and what they do before a match. */
     private void tellSeats() {
@@ -323,6 +332,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     private void seeToGuest() {
         Solo solo = soloOf(seated);
         Partner partner = solo == null ? null : solo.partner().orElse(null);
+        boolean sat = guest != null && guest.sits();
         if (guest != null) {
             boolean own = matches.get(guest.host()) != null
                     && matches.get(guest.host()).partner().filter(p -> p.id().equals(guest.id())).isPresent();
@@ -333,7 +343,6 @@ public class DiceTableBlockEntity extends BlockEntity {
                 dismiss();
                 tellSeats();
             } else {
-                boolean sat = guest.sits();
                 if (!guest.tick()) {
                     guest = null;
                     askAgain = level.getGameTime() + 200;
@@ -345,7 +354,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (partner == null || !atTable.contains(seated)) return;
         if (guest == null) {
             if (level.getGameTime() >= askAgain) ask(partner);
-        } else if (guest.sits() && solo.match().move() == 0) {
+        } else if (sat && solo.match().move() == 0) { // everybody has heard by now that they are here
             if (!solo.match().pot().isEmpty() && ((ServerLevel) level).getEntity(partner.id()) instanceof Mob mob) {
                 Neighbour.hasPlayedForStakes(mob);
             }
@@ -936,6 +945,10 @@ public class DiceTableBlockEntity extends BlockEntity {
             told = List.copyOf(here);
             atTable.clear();
             here.forEach(one -> atTable.add(one.id()));
+            came.keySet().retainAll(atTable);
+            long since = Util.getMillis() - (found ? 0 : 60_000);
+            atTable.forEach(id -> came.putIfAbsent(id, since));
+            found = true;
         });
         load(tag, "sitters", Sitter.CODEC.listOf()).ifPresent(seats -> sitters = List.copyOf(seats));
         matches.clear();

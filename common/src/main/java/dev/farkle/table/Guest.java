@@ -30,8 +30,13 @@ import java.util.WeakHashMap;
 public final class Guest {
     /** What each of them was asked for last. Only the server's thread comes here. The tables keep their guests. */
     private static final Map<Mob, WeakReference<Guest>> BUSY = new WeakHashMap<>();
-    /** How far from the middle of the table they stand, and how far beside a stool or a chair. */
-    private static final double STAND = 1.45, STOOL = .6, CHAIR = .85;
+    /** Until when those who have left a table are still getting up, in the time of the world, and how many ticks that takes. */
+    private static final Map<Mob, Long> RISING = new WeakHashMap<>();
+    private static final int RISE = 55;
+    /** How far from the middle of the table they stand. */
+    private static final double STAND = 1.45;
+    /** How far beside a stool, and beside a bench of two blocks or four. */
+    private static final double[] BESIDE = {.6, 1.35, 2.35};
     private static final int PATIENCE = 20 * 20;
     /** Blocks a tick, about the pace of somebody who is not in a hurry. */
     private static final double PACE = .27;
@@ -57,6 +62,7 @@ public final class Guest {
         Direction back = Direction.from2DDataValue(facing).getOpposite();
         place = beside(floor(middle.add(back.getStepX() * STAND, 0, back.getStepZ() * STAND)));
         BUSY.put(mob, new WeakReference<>(this));
+        RISING.remove(mob);
         mob.getNavigation().stop();
         NodeEvaluator legs = mob.getNavigation().getNodeEvaluator();
         opens = legs.canOpenDoors();
@@ -79,20 +85,13 @@ public final class Guest {
     private Vec3 beside(Vec3 seat) {
         if (!(mob.level().getBlockState(table).getBlock() instanceof DiceTableBlock block)
                 || table.getY() + block.surface() - seat.y < .5) return seat; // on the floor
-        Direction right = Direction.from2DDataValue(facing).getClockWise();
-        double out = free(seat) ? STOOL : CHAIR;
-        Vec3 aside = new Vec3(right.getStepX() * out, 0, right.getStepZ() * out), one = floor(seat.add(aside)),
-                other = floor(seat.subtract(aside));
-        if (mob.distanceToSqr(other) < mob.distanceToSqr(one)) {
-            Vec3 far = one;
-            one = other;
-            other = far;
+        Direction side = Direction.from2DDataValue(facing).getClockWise();
+        if (side.getStepX() * (mob.getX() - seat.x) + side.getStepZ() * (mob.getZ() - seat.z) < 0) side = side.getOpposite();
+        for (double out : BESIDE) for (int way = 1; way >= -1; way -= 2) {
+            Vec3 at = floor(seat.add(way * out * side.getStepX(), 0, way * out * side.getStepZ()));
+            if (at.y == seat.y && mob.level().noCollision(mob, mob.getDimensions(mob.getPose()).makeBoundingBox(at))) return at;
         }
-        return one.y == seat.y && free(one) ? one : other.y == seat.y && free(other) ? other : seat;
-    }
-
-    private boolean free(Vec3 at) {
-        return mob.level().noCollision(mob, mob.getDimensions(mob.getPose()).makeBoundingBox(at));
+        return seat;
     }
 
     /** The one who has asked this creature to a table, or null when it is free. */
@@ -101,6 +100,15 @@ public final class Guest {
         WeakReference<Guest> known = BUSY.get(mob);
         Guest guest = known == null ? null : known.get();
         return guest == null || guest.gone ? null : guest;
+    }
+
+    /** Whether they still get up from a table. Nobody walks away before they are on their feet, unless something is wrong. */
+    public static boolean rises(Mob mob) {
+        Long until = RISING.isEmpty() ? null : RISING.get(mob);
+        if (until == null) return false;
+        if (mob.level().getGameTime() < until && Neighbour.free(mob)) return true;
+        RISING.remove(mob);
+        return false;
     }
 
     static boolean elsewhere(Mob mob, BlockPos table) {
@@ -134,7 +142,9 @@ public final class Guest {
         mob.getNavigation().stop();
         mob.getNavigation().getNodeEvaluator().setCanOpenDoors(opens);
         mob.getNavigation().getNodeEvaluator().setCanPassDoors(passes);
-        if (of(mob) == null) BUSY.remove(mob); // nobody else has asked them since
+        if (of(mob) != null) return; // somebody else has asked them since
+        BUSY.remove(mob);
+        if (sits) RISING.put(mob, mob.level().getGameTime() + RISE);
     }
 
     private boolean near(double distance) {

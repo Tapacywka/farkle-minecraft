@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
@@ -87,10 +88,24 @@ public class NeighbourGameTest implements FabricGameTest {
     public void aNeighbourTakesTheFreeSide(GameTestHelper helper) {
         var player = atTable(helper);
         for (int y = 2; y < 4; y++) helper.setBlock(3, y, 5, Blocks.STONE);
+        standsAt(helper, player, new Vec3(4.6, 2, 5.45));
+    }
+
+    /** With stairs in place of a stool they go to the end of these. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    public void aNeighbourSitsOnABench(GameTestHelper helper) {
+        var player = atTable(helper);
+        for (int x = 3; x < 5; x++) {
+            helper.setBlock(x, 2, 5, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+        }
+        standsAt(helper, player, new Vec3(2.65, 2, 5.45));
+    }
+
+    private static void standsAt(GameTestHelper helper, ServerPlayer player, Vec3 place) {
         var villager = neighbour(helper, 1, 6);
         ask(helper, player, villager);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(table(helper).isAttended(villager.getUUID()), "not there yet"))
-                .thenExecute(() -> helper.assertTrue(villager.distanceToSqr(helper.absoluteVec(new Vec3(4.6, 2, 5.45))) < .1,
+                .thenExecute(() -> helper.assertTrue(villager.distanceToSqr(helper.absoluteVec(place)) < .1,
                         "stands at " + helper.relativeVec(villager.position())))
                 .thenSucceed();
     }
@@ -110,8 +125,10 @@ public class NeighbourGameTest implements FabricGameTest {
                 && !match.duel(), "plays as they are");
         helper.assertFalse(table(helper).isAttended(villager.getUUID()), "still on the way");
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(table(helper).isAttended(villager.getUUID()),
-                "not there yet")).thenIdle(2)
+                .thenWaitUntil(() -> helper.assertTrue(table(helper).isAttended(villager.getUUID()), "not there yet"))
+                .thenExecute(() -> helper.assertFalse(told(player).stream().anyMatch(TableNet.Steps.class::isInstance),
+                        "nobody throws before everybody knows that they are here"))
+                .thenIdle(2)
                 .thenExecute(() -> {
             helper.assertTrue(told(player).stream()
                     .anyMatch(p -> p instanceof TableNet.Steps s && s.steps().getFirst().isThrow()), "the match begins");
@@ -128,8 +145,9 @@ public class NeighbourGameTest implements FabricGameTest {
         }).thenIdle(50).thenExecute(() -> {
             helper.assertTrue(Guest.of(villager) == null && !table(helper).isAttended(villager.getUUID()),
                     "goes when the player has gone");
+            helper.assertTrue(Guest.rises(villager), "gets up first");
             TestPlayers.leave(player);
-        }).thenSucceed();
+        }).thenIdle(60).thenExecute(() -> helper.assertFalse(Guest.rises(villager), "and is free then")).thenSucceed();
     }
 
     // A small room behind the seat, with somebody in it whose own legs know nothing about doors.

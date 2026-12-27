@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
@@ -193,10 +194,10 @@ final class TableSetup {
     }
 
     /** How this person sits here with that pouch, or null. */
-    @Nullable PlayerReach.Seat seat(LivingEntity player, @Nullable PouchKind pouch) {
+    @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         Place place = places.get(player.getUUID());
         if (place == null || place.shown.end() == 0) return null;
         return new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread,
-                Vec3.atLowerCornerOf(table).add(middle), place.side.turn(), pouch);
+                Vec3.atLowerCornerOf(table).add(middle), place.side.turn(), at.pouch(player.getUUID()), at.stay(player.getUUID()));
     }
 }
