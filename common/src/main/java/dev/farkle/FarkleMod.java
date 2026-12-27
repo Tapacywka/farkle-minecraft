@@ -26,6 +26,8 @@ import java.util.function.BiConsumer;
 public final class FarkleMod {
     public static final String ID = "farkle";
     public static final Logger LOG = LoggerFactory.getLogger("Farkle");
+    /** Textures with finer and with larger pixels, for those who like them better than the ones of the game. */
+    public static final List<String> TEXTURE_PACKS = List.of("32x", "8x");
     public static Block DICE_TABLE;
     public static Item DICE_TABLE_ITEM;
     public static Block DICE_BOARD;

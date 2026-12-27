@@ -68,8 +68,10 @@ public final class FarkleNeoForge {
 
     /** Players turn them on among the resource packs of the game. */
     private static void addTextures(AddPackFindersEvent event) {
-        event.addPackFinders(FarkleMod.id("resourcepacks/32x"), PackType.CLIENT_RESOURCES,
-                Component.translatable("farkle.pack.name"), PackSource.BUILT_IN, false, Pack.Position.TOP);
+        for (String pack : FarkleMod.TEXTURE_PACKS) {
+            event.addPackFinders(FarkleMod.id("resourcepacks/" + pack), PackType.CLIENT_RESOURCES,
+                    Component.translatable("farkle.pack." + pack), PackSource.BUILT_IN, false, Pack.Position.TOP);
+        }
     }
 
     private static void addDice(LootTableLoadEvent event) {

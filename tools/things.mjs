@@ -2,8 +2,11 @@
 // pixels lie on each of them, so that a face as large as the cube shows 32 by 32. All sizes here are in these pixels, those of
 // the finer pack; the mod itself has half as many, see materials.mjs.
 // Run with node tools/things.mjs from the project root.
-import { model, sheet } from './assets.mjs';
-import { badge, bone, BRASS, brass, CUP_LEATHER, half, IRON, LEATHER, leather, LINING, noise, OAK, on, rivet, rope, shade, stitch, WALNUT, wood } from './materials.mjs';
+import { model, odd, sheet } from './assets.mjs';
+import {
+  badge, bone, BRASS, brass, CUP_LEATHER, half, IRON, LEATHER, leather, LINING, noise, OAK, on, place, quarter, rivet, rope, shade, stitch,
+  WALNUT, wood
+} from './materials.mjs';
 import { Bag, HELD, piece, Thing, turned } from './thing.mjs';
 
 // --- the dice: a cube with a texture for each of its faces ---
@@ -13,16 +16,31 @@ const sides = { up: 1, south: 2, east: 3, west: 4, north: 5, down: 6 };
 const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 
 // The rim is folded into eight equal parts: how far a pixel is from the edge, and from the nearer corner. With half as many
-// pixels the pattern is on the very edge.
+// pixels the pattern is on the very edge. For the large ones it is a picture: the two outer rings, from a corner to the middle.
 const dice = {
   ordinary_die: { base: [240, 219, 174], ink: [57, 33, 23] },
-  lucky_die: { base: [248, 222, 146], ink: [76, 43, 20], trim: [168, 101, 28], cut: (edge, n) => edge === 1 && n >= 12 || edge === 2 && n >= 15 },
-  weighted_die: { base: [176, 146, 112], ink: [38, 33, 30], trim: [72, 61, 51], cut: (edge, n) => edge === 1 || edge === 2 && n <= 3 },
-  favourable_die: { base: [213, 141, 96], ink: [82, 28, 21], trim: [121, 54, 30], cut: (edge, n) => edge === 1 && (n <= 6 || n >= 10) },
-  even_die: { base: [135, 177, 177], ink: [22, 47, 63], trim: [47, 91, 99], cut: (edge, n) => edge === 1 && [8, 9, 12, 13].includes(n) },
-  odd_die: { base: [180, 196, 134], ink: [42, 60, 30], trim: [69, 103, 49], cut: (edge, n) => edge === 1 && n <= 8 || edge === 2 && n <= 3 },
-  pie_die: { base: [242, 179, 93], ink: [99, 46, 16], trim: [156, 79, 22], cut: (edge, n) => edge === 1 && n % 4 < 2 }
+  lucky_die: { base: [248, 222, 146], ink: [76, 43, 20], trim: [168, 101, 28],
+    few: ['   ##'], cut: (edge, n) => edge === 1 && n >= 12 || edge === 2 && n >= 15 },
+  weighted_die: { base: [176, 146, 112], ink: [38, 33, 30], trim: [72, 61, 51],
+    few: ['#####', ' #'], cut: (edge, n) => edge === 1 || edge === 2 && n <= 3 },
+  favourable_die: { base: [213, 141, 96], ink: [82, 28, 21], trim: [121, 54, 30],
+    few: ['## ##'], cut: (edge, n) => edge === 1 && (n <= 6 || n >= 10) },
+  even_die: { base: [135, 177, 177], ink: [22, 47, 63], trim: [47, 91, 99],
+    few: [' # # '], cut: (edge, n) => edge === 1 && [8, 9, 12, 13].includes(n) },
+  odd_die: { base: [180, 196, 134], ink: [42, 60, 30], trim: [69, 103, 49],
+    few: ['##   ', ' #'], cut: (edge, n) => edge === 1 && n <= 8 || edge === 2 && n <= 3 },
+  pie_die: { base: [242, 179, 93], ink: [99, 46, 16], trim: [156, 79, 22],
+    few: ['# # #'], cut: (edge, n) => edge === 1 && n % 4 < 2 }
 };
+/** With large pixels a side has an odd number of them, so that a pip can be exactly in the middle. */
+const LARGE = 9;
+
+function largeDiePixel({ base, ink, trim, few }, face, x, y) {
+  const middle = (LARGE - 1) / 2, u = Math.abs(x - middle), v = Math.abs(y - middle), far = Math.max(u, v);
+  if (pips[face - 1].some(i => x - middle === (i % 3 - 1) * 2 && y - middle === (Math.floor(i / 3) - 1) * 2)) return face === 1 ? [171, 43, 25] : ink;
+  const patterned = few?.[middle - far]?.[middle - Math.min(u, v)] === '#';
+  return bone(patterned ? trim : base, x + 40 * face, y, far === middle && !patterned ? -20 : 0);
+}
 
 /** Hollows of two by two pixels, and as many between them. */
 function smallDiePixel({ base, ink, trim, cut }, face, x, y) {
@@ -62,6 +80,7 @@ for (const [name, look] of Object.entries(dice)) {
     const s = sheet(FACE, FACE);
     for (let y = 0; y < FACE; y++) for (let x = 0; x < FACE; x++) s.put(x, y, () => diePixel(look, face, x, y));
     s.save('item/' + name + '/' + face);
+    odd('item/' + name + '/' + face, LARGE, (x, y) => largeDiePixel(look, face, x, y));
   }
   model('item/' + name, {
     parent: 'farkle:item/die',
@@ -82,10 +101,17 @@ const medal = (dx, dy, rings) => {
   const W = 24, H = 32, cup = new Thing('cup', [2, 0, 2], [W, H, W], { side: [0, 0], lining: [24, 0], top: [0, 32], under: [24, 32] });
   cup.layer(0, 4, 0, { up: 'top', down: 'under' });
   cup.walls(4, 28, 0, { stand: -.5 });
-  cup.walls(28, 32, 0, { up: 'top', down: 'under' });
+  cup.walls(28, 32, 0, { up: 'rim', down: 'under' });
   const dark = shade(CUP_LEATHER, -34);
   cup.paint('side', W, H, (x, y) => {
     const m = Math.min(x, W - 1 - x);
+    if (quarter) {
+      const c = place(x), r = place(y), side = place(m);
+      if (r === 0 || r === 7) return brass(x, y, (r ? [2, 1, 2] : [1, 0, 1])[side]);
+      if (side === 0) return leather(dark, x, y);
+      const mark = badge(c - 1, r - 2, [' 01 ', '1##1', '1##1', ' 11 '], dark);
+      return mark ? shade(mark, 9 * noise(x, y)) : leather(CUP_LEATHER, x, y, r === 1 ? -22 : r === 6 ? 8 : 0);
+    }
     if (y < 4 || y > 27) {
       const pin = half ? y % 4 > 1 && (on(m, 2) || on(m, 8)) : (y === 1 || y === 2 || y === 29 || y === 30) && (m === 11 || m === 3 || m === 4);
       return pin ? rivet(x < 12 ? x + 1 : x, y + 1) : brass(x, y, y % 4);
@@ -96,10 +122,11 @@ const medal = (dx, dy, rings) => {
       : medal(x - 11.5, y - 15.5, [[1.5, BRASS[1]], [2.5, dark], [4, BRASS[2]], [5, BRASS[3]], [6, dark]]);
     return mark ? shade(mark, 9 * noise(x, y)) : leather(CUP_LEATHER, x, y, y === 4 || y === 5 ? -22 : y === 26 || y === 27 ? 8 : 0);
   });
-  cup.paint('lining', W, 28, (x, y) => y < 4 ? shade(BRASS[2], 8 * noise(x, y) - 17 * y) : leather(LINING, x, y, -2 * y));
+  cup.paint('lining', W, 28, (x, y) => quarter && y < 4 ? brass(x, y, 2) : y < 4 ? shade(BRASS[2], 8 * noise(x, y) - 17 * y) : leather(LINING, x, y, -2 * y));
   const ring = (x, y) => Math.min(x, y, W - 1 - x, W - 1 - y);
-  cup.paint('top', W, W, (x, y) => ring(x, y) < 2 ? brass(x, y, ring(x, y)) : leather(LINING, x, y, ring(x, y) < 4 ? -48 : -30));
-  cup.paint('under', W, W, (x, y) => ring(x, y) < 2 ? brass(x, y, 2 + ring(x, y)) : leather(CUP_LEATHER, x, y, -28));
+  cup.paint('top', W, W, (x, y) => leather(LINING, x, y, ring(x, y) < 4 ? -48 : -30));
+  cup.rim((x, y) => brass(x, y, quarter ? 0 : ring(x, y)));
+  cup.paint('under', W, W, (x, y) => ring(x, y) < (quarter ? 4 : 2) ? brass(x, y, quarter ? 2 : 2 + ring(x, y)) : leather(CUP_LEATHER, x, y, -28));
   cup.save();
 }
 
@@ -146,6 +173,15 @@ const medal = (dx, dy, rings) => {
   const dark = shade(LEATHER, -34);
   pouch.paint('side', W, H, (x, y) => {
     const m = Math.min(x, W - 1 - x), pleat = (m >> 1) % 2;
+    if (quarter) {
+      const c = place(x), r = place(y), side = place(m);
+      if (r === 0) return brass(x, y, side % 2 ? 0 : 1);
+      if (r === 1) return rope(m, y, x);
+      if (r === 2 || r === 7) return leather(LEATHER, x, y, r === 7 ? -40 : side % 2 ? 4 : -24);
+      if (side === 0) return leather(dark, x, y);
+      const mark = badge(c - 2, r - 4, [' 1 ', '1#1', ' 2 '], dark);
+      return mark ? shade(mark, 9 * noise(x, y)) : leather(LEATHER, x, y);
+    }
     if (y < (half ? 2 : 3)) return brass(x, y, y);
     if (y < 6) return leather(LEATHER, x, y, pleat ? -36 : -11);
     if (y < 10) return rope(m, y, x);
@@ -175,6 +211,7 @@ const medal = (dx, dy, rings) => {
   const W = 32, SEAT = 8, LEG = 30, stool = new Thing('stool', [0, 0, 0], [W, LEG + SEAT, W], {
     top: [0, 0], under: [32, 0], side: [0, 32], leg: [32, 32], rail: [0, 40], brace: [0, 52], cross: [12, 52]
   });
+  stool.large = false;
   const put = (from, to, faces) => stool.elements.push({
     from: from.map(v => v / 2), to: to.map(v => v / 2), faces: Object.fromEntries(Object.entries(faces).map(([side, [picture, u, v, w, h]]) => {
       const [s, t] = stool.pictures[picture];

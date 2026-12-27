@@ -27,6 +27,10 @@ class TableModelsTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets/farkle");
     /** The pack for those who want finer textures than the game's own, with pixels half as large. */
     private static final Path PACK = Path.of("src/main/resources/resourcepacks/32x/assets/farkle");
+    /** The one for those who want larger pixels on dice, cups and pouches. */
+    private static final Path LARGE = Path.of("src/main/resources/resourcepacks/8x/assets/farkle");
+    /** So many of them lie side by side on a die, and each takes so many pixels of the file. */
+    private static final int LARGE_FACE = 9, LARGE_PIXEL = 16;
     /** So many pixels of the pack lie on a unit of a model, and on a face as large as a block. The mod itself has half as many. */
     private static final int PIXELS = 2, FACE = 32;
     /** The top of the rail for the feet, in blocks of its model. */
@@ -44,7 +48,21 @@ class TableModelsTest {
 
     private static BufferedImage image(Path assets, JsonObject model, String key) throws IOException {
         String texture = model.getAsJsonObject("textures").get(key.substring(1)).getAsString();
-        return ImageIO.read(assets.resolve("textures/" + texture.split(":")[1] + ".png").toFile());
+        return read(assets, "textures/" + texture.split(":")[1] + ".png");
+    }
+
+    /** The pixels that players see: those of the large dice are drawn from many. */
+    private static BufferedImage read(Path assets, String name) throws IOException {
+        BufferedImage image = ImageIO.read(assets.resolve(name).toFile());
+        if (assets != LARGE || !name.contains("_die/")) return image;
+        assertEquals(List.of(LARGE_FACE * LARGE_PIXEL, LARGE_FACE * LARGE_PIXEL), List.of(image.getWidth(), image.getHeight()), name);
+        var seen = new BufferedImage(LARGE_FACE, LARGE_FACE, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
+            int column = x / LARGE_PIXEL, row = y / LARGE_PIXEL;
+            if (x % LARGE_PIXEL == 0 && y % LARGE_PIXEL == 0) seen.setRGB(column, row, image.getRGB(x, y));
+            assertEquals(seen.getRGB(column, row), image.getRGB(x, y), name + " at " + x + ", " + y);
+        }
+        return seen;
     }
 
     private static float[] numbers(JsonElement array) {
@@ -142,13 +160,31 @@ class TableModelsTest {
         }
     }
 
-    /** The pack has every texture of the things in the world, with pixels half as large, and nothing else. */
-    @Test void thePackHasAllTextures() throws IOException {
-        List<String> large = textures(PACK), small = textures(ASSETS);
-        assertEquals(large, small);
-        for (String name : large) {
-            BufferedImage a = ImageIO.read(PACK.resolve(name).toFile()), b = ImageIO.read(ASSETS.resolve(name).toFile());
-            assertEquals(List.of(a.getWidth(), a.getHeight()), List.of(2 * b.getWidth(), 2 * b.getHeight()), name);
+    /** One pack has every texture of the things in the world, the other one those of the dice, the cups and the pouches. */
+    @Test void thePacksHaveAllTextures() throws IOException {
+        List<String> names = textures(ASSETS);
+        assertEquals(names, textures(PACK));
+        assertEquals(names.stream().filter(name -> name.matches(".*(_die/.|cup|pouch)\\.png")).toList(), textures(LARGE));
+        for (String name : names) {
+            BufferedImage own = read(ASSETS, name), fine = read(PACK, name);
+            assertEquals(List.of(2 * own.getWidth(), 2 * own.getHeight()), List.of(fine.getWidth(), fine.getHeight()), name);
+        }
+        for (String name : textures(LARGE)) if (!name.contains("_die/")) {
+            BufferedImage own = read(ASSETS, name), few = read(LARGE, name);
+            assertEquals(List.of(own.getWidth(), own.getHeight()), List.of(2 * few.getWidth(), 2 * few.getHeight()), name);
+            // Whatever is painted there is painted here.
+            for (int y = 0; y < own.getHeight(); y++) for (int x = 0; x < own.getWidth(); x++) {
+                if (own.getRGB(x, y) >>> 24 != 0) assertEquals(255, few.getRGB(x / 2, y / 2) >>> 24, name + " at " + x + ", " + y);
+            }
+        }
+    }
+
+    /** The game halves the textures of all blocks and things four times for the distance, unless one of them does not allow it. */
+    @Test void everyTextureCanBeHalved() throws IOException {
+        for (Path assets : List.of(ASSETS, PACK, LARGE)) for (String name : textures(assets)) {
+            if (name.startsWith("textures/entity/")) continue;
+            BufferedImage image = ImageIO.read(assets.resolve(name).toFile());
+            assertEquals(List.of(0, 0), List.of(image.getWidth() % 16, image.getHeight() % 16), assets.resolve(name).toString());
         }
     }
 
@@ -160,7 +196,7 @@ class TableModelsTest {
         }
     }
 
-    /** Each face of a die has a texture of its own, 16 by 16 and 32 by 32 in the pack; opposite ones make seven. */
+    /** Each face of a die has a texture of its own, 16 by 16, and 32 by 32 or 9 by 9 in the packs; opposite ones make seven. */
     @Test void aDieHasSixTextures() throws IOException {
         List<String> order = List.of("up", "south", "east", "west", "north", "down");
         for (DieKind kind : DieKind.values()) {
@@ -176,6 +212,7 @@ class TableModelsTest {
                 assertEquals(List.of(FACE, FACE), List.of(image.getWidth(), image.getHeight()));
                 assertCentred(image, FACE, FACE, true, "fine " + kind + " " + n);
                 assertCentred(image(ASSETS, model, "#" + n), FACE / 2, FACE / 2, true, kind + " " + n);
+                assertCentred(image(LARGE, model, "#" + n), LARGE_FACE, LARGE_FACE, true, "large " + kind + " " + n);
             }
         }
     }
@@ -187,6 +224,8 @@ class TableModelsTest {
         assertCentred(image(PACK, model(plain.tied()), "#all"), 28, FACE, false, "fine pouch");
         assertCentred(image(ASSETS, model(plain.cup()), "#all"), 12, FACE / 2, false, "cup");
         assertCentred(image(ASSETS, model(plain.tied()), "#all"), 14, FACE / 2, false, "pouch");
+        assertCentred(image(LARGE, model(plain.cup()), "#all"), 6, FACE / 4, false, "large cup");
+        assertCentred(image(LARGE, model(plain.tied()), "#all"), 7, FACE / 4, false, "large pouch");
     }
 
     /** The cup and the pouch of a set show the same emblem, and it is the same picture on both. */
@@ -219,9 +258,9 @@ class TableModelsTest {
 
     /** Nowhere do four pixels of one colour look like a single large one. */
     @Test void everyPixelIsSeen() throws IOException {
-        for (Path assets : List.of(ASSETS, PACK)) for (String name : textures(assets)) {
+        for (Path assets : List.of(ASSETS, PACK, LARGE)) for (String name : textures(assets)) {
             if (name.startsWith("textures/entity/")) continue;
-            BufferedImage image = ImageIO.read(assets.resolve(name).toFile());
+            BufferedImage image = read(assets, name);
             for (int y = 1; y < image.getHeight(); y++) for (int x = 1; x < image.getWidth(); x++) {
                 int a = image.getRGB(x, y), b = image.getRGB(x - 1, y);
                 boolean flat = a >>> 24 != 0 && a == b && a == image.getRGB(x, y - 1) && a == image.getRGB(x - 1, y - 1);

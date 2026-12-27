@@ -17,6 +17,12 @@ export const HELD = {
 
 const SHEET = 64;
 
+/**
+ * The rim of a cup from above, in four strips: where each is on the sheet, where it is in the picture and its size. They lie
+ * apart from the bottom of the cup, because one of the large pixels would reach from the rim down to it.
+ */
+const RIM = [[0, 56, 0, 0, 24, 2], [24, 56, 0, 22, 24, 2], [48, 0, 0, 0, 2, 24], [52, 0, 22, 0, 2, 24]];
+
 /** The face that shows this piece of the texture. */
 export function piece(u, v, w, h) {
   assert(u >= 0 && v >= 0 && u + w <= SHEET && v + h <= SHEET, [u, v, w, h] + ' leaves the texture');
@@ -31,6 +37,8 @@ export function piece(u, v, w, h) {
  */
 export class Thing {
   elements = [];
+  /** Whether the pack with large pixels has it, too. */
+  large = true;
 
   constructor(name, at, [wide, high, deep], pictures) {
     Object.assign(this, { name, at, wide, high, deep, pictures, sheet: sheet(SHEET, SHEET) });
@@ -48,8 +56,13 @@ export class Thing {
     // What stands out beyond a picture shows the nearest piece of it.
     const inside = (v, size, all) => Math.max(0, Math.min(v, all - size));
     for (const [side, picture] of Object.entries(faces)) {
-      const [u, v, w, h] = pieces[side], [s, t] = this.pictures[picture], flat = side === 'up' || side === 'down';
-      const across = side === 'west' || side === 'east' ? deep : wide;
+      const [u, v, w, h] = pieces[side], flat = side === 'up' || side === 'down', across = side === 'west' || side === 'east' ? deep : wide;
+      if (picture === 'rim') {
+        const [s, t, x, y] = RIM.find(([, , x, y, a, b]) => u >= x && v >= y && u + w <= x + a && v + h <= y + b);
+        element.faces[side] = piece(s + u - x, t + v - y, w, h);
+        continue;
+      }
+      const [s, t] = this.pictures[picture];
       element.faces[side] = piece(s + inside(u, w, across), t + inside(v, h, flat ? deep : high), w, h);
     }
     this.elements.push(element);
@@ -97,6 +110,13 @@ export class Thing {
     this.box([p, y, q], [q, y, b], faces);
   }
 
+  /** @param corners whether something shows them twice: the walls to the west and the east have them */
+  rim(colour, corners = false) {
+    for (const [u, v, x0, y0, w, h] of RIM) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (corners || w < h || x > 1 && x < w - 2) this.sheet.put(u + x, v + y, () => colour(x0 + x, y0 + y));
+    }
+  }
+
   /** Fills a picture, or a part of it. */
   paint(picture, w, h, colour) {
     const [u, v] = this.pictures[picture];
@@ -107,7 +127,7 @@ export class Thing {
     const all = 'farkle:item/' + this.name;
     model(name, { ...display, textures: { particle: all, all }, elements: this.elements });
     this.elements = [];
-    this.sheet.save('item/' + this.name);
+    this.sheet.save('item/' + this.name, this.large);
   }
 }
 

@@ -3,7 +3,7 @@
 // the pack, and no pixel is left to chance: a colour is a place in a ramp, from the shade (cold) to the light (warm).
 // Run with node tools/sets.mjs from the project root.
 import assert from 'node:assert/strict';
-import { half } from './materials.mjs';
+import { half, quarter } from './materials.mjs';
 import { Bag, HELD, Thing } from './thing.mjs';
 
 const cell = p => p >> 1;
@@ -137,8 +137,11 @@ const purpurFine = slabFine((x, y) => [[3.5, 3, 3, 2], [3, 2.5, 2.5, 1.5], [3, 2
 
 // --- the sets ---
 
+// Each has its emblem three times: mark and picture for the coarse and the fine sheet, and for the large pixels of the other
+// pack one for the even width of a cup and one for the odd width of a pouch. A plus there is the frame or the metal.
 const SETS = {
   forest: {
+    few: [['++HI++', '+JHHI+', '+HHJH+', '++LM++'], ['+HIH+', 'HJHHI', 'HHHJH', '++L++']], bed: 3.5,
     metal: [[74, 32, 34], [118, 54, 44], [164, 82, 58], [204, 116, 78], [234, 156, 108], [252, 200, 152]],
     cloth: [[34, 50, 34], [50, 70, 36], [70, 94, 40], [96, 122, 48], [128, 152, 60], [166, 184, 84]], weave: moss,
     ground: [[84, 74, 70], [138, 126, 116], [184, 174, 160], [210, 202, 188], [232, 226, 212], [248, 244, 234]], panel: birch,
@@ -165,6 +168,7 @@ const SETS = {
     ink: { G: [144, 25, 37], H: [178, 34, 38], I: [218, 64, 50], J: [255, 248, 234], K: [226, 208, 194], L: [234, 206, 160], M: [198, 160, 114], N: [146, 106, 74] }
   },
   ocean: {
+    few: [['J JJ J', 'I II I', ' HIIH ', '  LM  '], ['J J J', 'I I I', ' HIH ', '+ L +']], bed: 1.5,
     hoops: [[6, 8], [24, 26]],
     metal: [[24, 54, 64], [42, 88, 92], [70, 128, 120], [108, 170, 152], [152, 206, 184], [190, 232, 208]],
     cloth: [[16, 48, 78], [24, 70, 102], [34, 96, 126], [52, 126, 148], [84, 160, 172], [132, 196, 196]], weave: scales,
@@ -191,6 +195,7 @@ const SETS = {
     ink: { G: [50, 128, 124], H: [92, 180, 164], I: [146, 218, 196], J: [204, 246, 226], K: [216, 202, 174], L: [176, 158, 134], M: [134, 116, 102] }
   },
   nether: {
+    few: [['+ GG +', '+GHHG+', '+HJJH+', '+ KK +'], ['  G  ', ' GHG ', 'GHJHG', ' JKJ ']], bed: 1,
     posts: true,
     metal: [[96, 46, 22], [146, 84, 26], [198, 132, 34], [238, 182, 48], [252, 214, 82], [255, 234, 122]],
     cloth: [[58, 12, 24], [84, 18, 28], [112, 27, 32], [142, 42, 38], [174, 64, 48], [204, 94, 62]], weave: hide,
@@ -217,6 +222,7 @@ const SETS = {
     ink: { G: [188, 48, 22], H: [234, 96, 26], I: [252, 152, 40], J: [255, 206, 84], K: [255, 246, 194] }
   },
   end: {
+    few: [['+HJJH+', '+KLLK+', '+KLLK+', '+HIIH+'], ['+HHH+', 'HKLKH', 'HKLKH', '+GGG+']], bed: 2.5,
     posts: true,
     metal: [[84, 74, 78], [126, 118, 92], [170, 164, 116], [208, 206, 152], [234, 238, 186], [250, 254, 220]],
     cloth: [[27, 17, 47], [40, 27, 67], [56, 39, 90], [76, 55, 116], [102, 78, 146], [134, 108, 178]], weave: quilt,
@@ -316,14 +322,26 @@ const insideFine = (look, x, y, deep) => darker(at(look.cloth, look.clothFine(x,
 
 const inside = (look, c, r, deep) => darker(at(look.cloth, look.weave(c, r)), Math.min(.62, .3 + .03 * deep));
 
+// --- and with large pixels, four of the fine ones wide ---
+
+const large = p => p >> 2;
+/** The metal around an opening, along one of its sides. */
+const tinyBrim = (look, p, wide) => at(look.metal, [5, 4, 5, 4][Math.min(p, wide - 1 - p)]);
+const tinyRope = (look, u, v) => at(look.cord, (u + v) % 2 ? 1 : 3);
+/** @param c counted from the left edge of the picture, @param frame the metal or the wood at this height */
+const tinyMark = (look, picture, c, r, frame) => {
+  const mark = picture[r][c];
+  return mark === '+' ? frame : look.ink[mark] ?? at(look.ground, look.bed + ((c + r) % 2 ? 0 : .5));
+};
+
 function cupOf(name, look) {
   const W = 24, H = 32, cup = new Thing(name + '_cup', [2, 0, 2], [W, H, W], { side: [0, 0], lining: [24, 0], top: [0, 32], under: [24, 32] });
   cup.layer(0, 4, 0, { up: 'top', down: 'under' });
   cup.walls(4, 28, 0, { stand: -.5 });
-  cup.walls(28, 32, 0, { up: 'top', down: 'under' });
+  cup.walls(28, 32, 0, { up: 'rim', down: 'under' });
   // Thin plates that lie on the leather, as far out as the rim: hoops around it or posts on its corners.
   const plate = (x, z, wide, deep, low, high, faces) => cup.box([x, low, z], [x + wide, high, z + deep],
-    Object.fromEntries(faces.map(side => [side, side === 'up' || side === 'down' ? 'top' : 'side'])));
+    Object.fromEntries(faces.map(side => [side, side === 'up' || side === 'down' ? 'rim' : 'side'])));
   for (const [low, high] of look.hoops ?? []) {
     plate(0, 0, W, .5, low, high, ['north', 'west', 'east', 'up', 'down']);
     plate(0, W - .5, W, .5, low, high, ['south', 'west', 'east', 'up', 'down']);
@@ -335,7 +353,8 @@ function cupOf(name, look) {
     plate(far * (W - .5), back ? W - 2 : .5, .5, 1.5, 4, 28, [far ? 'east' : 'west', back ? 'north' : 'south']);
   }
   const ground = panel(look, 10, 8), groundFine = panelFine(look, 20, 16);
-  const paint = (picture, w, h, colour, fine) => cup.paint(picture, w, h, (x, y) => half ? colour(cell(x), cell(y)) : fine(x, y));
+  const paint = (picture, w, h, colour, fine, tiny) =>
+    cup.paint(picture, w, h, (x, y) => quarter ? tiny(large(x), large(y)) : half ? colour(cell(x), cell(y)) : fine(x, y));
   paint('side', W, H, (c, r) => {
     const edge = c === 0 || c === 11, band = r === 3 || r === 12;
     if (r < 2 || r > 13) return rim(look, c, r & 1, 12);
@@ -352,17 +371,27 @@ function cupOf(name, look) {
     if (band) return lineFine(look, x - 2, y, y < 16 ? 1 : 1.5);
     if (y < 6 || y > 25) return at(look.cloth, FOLD[(x + 3) % 8] * .5 + (y < 6 ? y === 4 ? 0 : .5 : 1));
     return groundFine(x - 2, y - 8);
+  }, (c, r) => {
+    const m = Math.min(c, 5 - c), frame = at(look.frame ?? look.metal, [0, 3, 3, 2, 3, 2, 2][r]);
+    if (r === 0 || r === 7) return at(look.metal, (r ? [2, 1, 2] : [4, 5, 4])[m]);
+    if (r > 1 && r < 6) return tinyMark(look, look.few[0], c, r - 2, frame);
+    if (look.rope) return tinyRope(look, c, r);
+    return m === 0 ? frame : at(look.cloth, r === 1 ? 1 : 2);
   });
   paint('lining', W, 28, (c, r) => r < 2 ? at(look.metal, [2, 1][r] + (c % 4 === 1 ? 1 : 0)) : inside(look, c, r, r),
-    (x, y) => y < 4 ? at(look.metal, [2.5, 2, 1.5, .5][y] + (x % 8 === 2 || x % 8 === 3 ? .5 : 0)) : insideFine(look, x, y, y));
-  const ring = (c, r) => Math.min(c, r, 11 - c, 11 - r);
+    (x, y) => y < 4 ? at(look.metal, [2.5, 2, 1.5, .5][y] + (x % 8 === 2 || x % 8 === 3 ? .5 : 0)) : insideFine(look, x, y, y),
+    (c, r) => r ? inside(look, c, r, 2 * r) : at(look.metal, c % 2 ? 1 : 2));
+  const ring = (c, r) => Math.min(c, r, 11 - c, 11 - r), tinyRing = (c, r) => Math.min(c, r, 5 - c, 5 - r);
   const brim = (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.max(...[c, r].map(p => Math.min(p, 11 - p)))]);
   const ringFine = (x, y) => Math.min(x, y, W - 1 - x, W - 1 - y), along = (x, y) => Math.max(Math.min(x, W - 1 - x), Math.min(y, W - 1 - y));
   const brimFine = p => [5, 5, 5, 4.5, 4.5, 4, 4, 4, 4.5, 4.5, 5, 5, 5, 5][p];
-  paint('top', W, W, (c, r) => ring(c, r) ? inside(look, c, r, ring(c, r) < 2 ? 10 : 7) : brim(c, r),
-    (x, y) => ringFine(x, y) > 1 ? insideFine(look, x, y, ringFine(x, y) < 4 ? 20 : 14) : at(look.metal, brimFine(along(x, y)) - ringFine(x, y)));
+  paint('top', W, W, (c, r) => inside(look, c, r, ring(c, r) < 2 ? 10 : 7), (x, y) => insideFine(look, x, y, ringFine(x, y) < 4 ? 20 : 14),
+    (c, r) => inside(look, c, r, tinyRing(c, r) ? 7 : 10));
+  cup.rim((x, y) => quarter ? tinyBrim(look, Math.max(Math.min(large(x), 5 - large(x)), Math.min(large(y), 5 - large(y))), 6)
+    : half ? brim(cell(x), cell(y)) : at(look.metal, brimFine(along(x, y)) - ringFine(x, y)), !!look.hoops);
   paint('under', W, W, (c, r) => ring(c, r) ? at(look.cloth, look.weave(c, r) - 1) : at(look.metal, [1, 2][(c + r) % 4 >> 1]),
-    (x, y) => ringFine(x, y) > 1 ? at(look.cloth, look.clothFine(x, y) - 1) : at(look.metal, [1.5, 2.5, 2, 1][(x + y) % 4] - ringFine(x, y) * .5));
+    (x, y) => ringFine(x, y) > 1 ? at(look.cloth, look.clothFine(x, y) - 1) : at(look.metal, [1.5, 2.5, 2, 1][(x + y) % 4] - ringFine(x, y) * .5),
+    (c, r) => tinyRing(c, r) ? at(look.cloth, look.weave(c, r) - 1) : at(look.metal, (c + r) % 2 ? 1 : 2));
   cup.save();
 }
 
@@ -405,7 +434,8 @@ function pouchOf(name, look) {
   ends(31);
 
   const ground = panel(look, 8, 8), groundFine = panelFine(look, 16, 16);
-  const paint = (picture, w, h, colour, fine) => pouch.paint(picture, w, h, (x, y) => half ? colour(cell(x), cell(y)) : fine(x, y));
+  const paint = (picture, w, h, colour, fine, tiny) =>
+    pouch.paint(picture, w, h, (x, y) => quarter ? tiny(large(x), large(y)) : half ? colour(cell(x), cell(y)) : fine(x, y));
   paint('side', W, H, (c, r) => {
     const m = Math.min(c, 13 - c);
     if (r < 2) return rim(look, c, r, 14);
@@ -428,21 +458,36 @@ function pouchOf(name, look) {
     if (y < 14) return lineFine(look, x - 4, y, 1);
     if (m < 6) return postFine(look, x % 2, y - 10);
     return groundFine(x - 6, y - 14);
+  }, (c, r) => {
+    const m = Math.min(c, 6 - c);
+    if (r === 0 || r === 7) return at(look.metal, (r ? [2, 1, 2, 1] : [4, 5, 4, 5])[m]);
+    if (r === 1) return tinyRope(look, m, r);
+    if (r === 2) return at(look.cloth, m % 2 ? 3 : 1);
+    if (m === 0) return at(look.cloth, Math.max(1, Math.min(3, look.weave(c, r))));
+    return tinyMark(look, look.few[1], c - 1, r - 3, at(look.frame ?? look.metal, r === 3 ? 3 : 1));
   });
   paint('lining', W, H, (c, r) => r < 2 ? at(look.metal, [2, 1][r] + (c % 4 === 1 ? 1 : 0)) : inside(look, c, r, r),
-    (x, y) => y < 4 ? at(look.metal, [2.5, 2, 1.5, .5][y] + (x % 8 === 2 || x % 8 === 3 ? .5 : 0)) : insideFine(look, x, y, y));
+    (x, y) => y < 4 ? at(look.metal, [2.5, 2, 1.5, .5][y] + (x % 8 === 2 || x % 8 === 3 ? .5 : 0)) : insideFine(look, x, y, y),
+    (c, r) => r ? inside(look, c, r, 2 * r) : at(look.metal, c % 2 ? 1 : 2));
+  const tinyRing = (c, r) => Math.min(c, r, 6 - c, 6 - r), tinyCorner = (c, r) => Math.max(Math.min(c, 6 - c), Math.min(r, 6 - r)) === 0;
   const ringFine = (x, y) => Math.min(x, y, W - 1 - x, W - 1 - y), cornerFine = (x, y) => Math.max(Math.min(x, W - 1 - x), Math.min(y, W - 1 - y)) < 4;
   const brimFine = p => [5, 5, 5, 4.5, 4.5, 4, 4, 4, 4.5, 4.5, 5, 5][Math.min(p, 23 - p)];
   const ring = (c, r) => Math.min(c, r, 13 - c, 13 - r), corner = (c, r) => Math.max(Math.min(c, 13 - c), Math.min(r, 13 - r)) < 2;
   paint('shut', W, W, (c, r) => at(look.cloth, look.weave(c, r) + (ring(c, r) === 0 ? 1 : ring(c, r) > 3 ? -1 : 0)),
-    (x, y) => at(look.cloth, look.clothFine(x, y) + (ringFine(x, y) === 0 ? 1 : ringFine(x, y) === 1 ? .5 : ringFine(x, y) > 7 ? -1 : 0)));
+    (x, y) => at(look.cloth, look.clothFine(x, y) + (ringFine(x, y) === 0 ? 1 : ringFine(x, y) === 1 ? .5 : ringFine(x, y) > 7 ? -1 : 0)),
+    (c, r) => at(look.cloth, look.weave(c, r) + (tinyRing(c, r) ? 0 : .5)));
   paint('open', W, W, (c, r) => corner(c, r) ? at(look.metal, 4) : inside(look, c, r, ring(c, r) < 3 ? 10 : 7),
-    (x, y) => cornerFine(x, y) ? at(look.metal, (x + y) % 2 ? 4 : 4.5) : insideFine(look, x, y, ringFine(x, y) < 6 ? 20 : 14));
-  paint('cord', 8, 16, (c, r) => rope(look, c, r), (x, y) => ropeFine(look, x, y));
-  paint('bead', 4, 4, (c, r) => look.bead[c + r], (x, y) => at(look.bead, [[.5, 0, .5, 1], [0, 0, .5, 1.5], [.5, .5, 1, 2], [1, 1.5, 2, 2]][y][x]));
-  paint('knot', 10, 4, (c, r) => rope(look, c, r), (x, y) => ropeFine(look, x, y, y > 0 && y < 3));
-  paint('hem', 4, 24, (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.min(r, 11 - r)]), (x, y) => at(look.metal, brimFine(y) - (x % 3 ? 1 : 0)));
-  paint('brim', 24, 4, (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.min(c, 11 - c)]), (x, y) => at(look.metal, brimFine(x) - (y % 3 ? 1 : 0)));
+    (x, y) => cornerFine(x, y) ? at(look.metal, (x + y) % 2 ? 4 : 4.5) : insideFine(look, x, y, ringFine(x, y) < 6 ? 20 : 14),
+    (c, r) => tinyCorner(c, r) ? at(look.metal, 4) : inside(look, c, r, tinyRing(c, r) < 2 ? 10 : 7));
+  const twist = (c, r) => tinyRope(look, c, r);
+  paint('cord', 8, 16, (c, r) => rope(look, c, r), (x, y) => ropeFine(look, x, y), twist);
+  paint('bead', 4, 4, (c, r) => look.bead[c + r], (x, y) => at(look.bead, [[.5, 0, .5, 1], [0, 0, .5, 1.5], [.5, .5, 1, 2], [1, 1.5, 2, 2]][y][x]),
+    () => at(look.bead, .7));
+  paint('knot', 10, 4, (c, r) => rope(look, c, r), (x, y) => ropeFine(look, x, y, y > 0 && y < 3), twist);
+  paint('hem', 4, 24, (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.min(r, 11 - r)]), (x, y) => at(look.metal, brimFine(y) - (x % 3 ? 1 : 0)),
+    (c, r) => tinyBrim(look, r, 6));
+  paint('brim', 24, 4, (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.min(c, 11 - c)]), (x, y) => at(look.metal, brimFine(x) - (y % 3 ? 1 : 0)),
+    c => tinyBrim(look, c, 6));
   pouch.save({}, 'item/' + name + '_open_pouch');
 }
 

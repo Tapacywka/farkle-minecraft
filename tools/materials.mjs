@@ -11,11 +11,12 @@ export const BRASS = [[230, 174, 96], [206, 146, 73], [172, 113, 52], [126, 77, 
 export const ROPE = [[228, 178, 106], [204, 149, 82], [160, 106, 53], [184, 129, 68]];
 
 /**
- * Everything is drawn twice: finely for the pack that players can turn on, and with half as many pixels, as coarse as those
- * of the game, for the mod itself. There four pixels become one, so that they share their grain, and a line is as wide as
- * two of them.
+ * Everything is drawn twice: finely for a pack that players can turn on, and with half as many pixels, as coarse as those of
+ * the game, for the mod itself. The cups and the pouches are drawn once more with a quarter of them for the other pack. There
+ * four or sixteen pixels become one, so that they share their grain, and a line is as wide as two of them. Whatever is too
+ * small for so few pixels has a picture of its own. What counts as half counts for a quarter, too, unless it is asked for first.
  */
-export let half = false;
+export let half = false, quarter = false;
 
 export function halved(draw) {
   half = true;
@@ -24,12 +25,22 @@ export function halved(draw) {
   return colour;
 }
 
+export function quartered(draw) {
+  half = quarter = true;
+  const colour = draw();
+  half = quarter = false;
+  return colour;
+}
+
+/** Where a pixel is on the sheet that is drawn at the moment. */
+export const place = p => p >> (quarter ? 2 : half ? 1 : 0);
+
 /** Whether a pixel is on this line. */
-export const on = (p, line) => half ? p >> 1 === line >> 1 : p === line;
+export const on = (p, line) => place(p) === place(line);
 
 /** A number from -1 to 1 for every pixel, always the same one. */
 export function noise(x, y, seed = 0) {
-  if (half) [x, y] = [x >> 1, y >> 1];
+  [x, y] = [place(x), place(y)];
   let n = Math.imul(x + 374, 668265263) ^ Math.imul(y + 61, 374761393) ^ Math.imul(seed + 7, 1274126177);
   n = Math.imul(n ^ n >>> 13, 1103515245);
   n = Math.imul(n ^ n >>> 15, 668265263);
@@ -51,6 +62,7 @@ export function wood(colour, u, v, by = 0, seed = 0) {
 
 /** Pores in the shade, each with a lit edge. */
 export function leather(colour, x, y, by = 0) {
+  if (quarter) return shade(colour, by + step(8 * noise(x, y, 12)));
   const pore = noise(x, y, 11) > .8, edge = noise(x - 1, y - 1, 11) > .8;
   return shade(colour, by + step(8 * noise(x, y, 12)) + (pore ? -13 : edge ? 9 : 0));
 }
@@ -64,7 +76,7 @@ export const rivet = (x, y, colour = IRON) => shade(colour, [26, 6, 0, -34][(y &
 export const bone = (colour, x, y, by = 0) => shade(colour, by - 3 + 7 * noise(x, y, 31));
 
 /** @param x across the strands, @param y along the cord */
-export const rope = (x, y, u = x) => shade(ROPE[(half ? (x >> 1) + (y >> 1) : x + y) % 4], 5 * noise(u, y, 41));
+export const rope = (x, y, u = x) => shade(ROPE[quarter ? 2 + (place(x) + place(y)) % 2 : (place(x) + place(y)) % 4], 5 * noise(u, y, 41));
 
 /** Two pixels of thread and two of leather, the same from both ends of a seam that is this long. */
 export function stitch(x, y, length) {

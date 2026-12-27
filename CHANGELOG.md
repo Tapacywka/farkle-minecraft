@@ -18,6 +18,9 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
   worn before any other one, and it hangs on the belt where everybody can see it.
 - The pouch has a place at the table: it hangs on a peg of the stool, stands on the floor beside the board, or on a chair
   beside its owner. They bring it there as they sit down, take it from there to choose their dice and take it along again.
+- **Textures of 8×8**: a second built-in resource pack for those who like large pixels. Cups and pouches have them twice as
+  large, and a die has 9×9 of them on each side, so that its pips are exactly in the middle. The table, the board and the
+  stool stay as they are. The pack is off at first; turn on “Farkle: 8×8 textures” among the resource packs of the game.
 - Whoever was not there when a match with another player ended reads in the chat who has won and what has become of the
   stake. Players who have left the server read it when they are back.
 

@@ -29,10 +29,12 @@ public final class FarkleFabricClient implements ClientModInitializer {
         TableModels.loaded = id -> Minecraft.getInstance().getModelManager().getModel(id);
         TableNet.register(new Messages());
         TableNet.toServer = ClientPlayNetworking::send;
-        // Players turn it on among the resource packs of the game.
-        ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id("32x"),
-                FabricLoader.getInstance().getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack.name"),
-                ResourcePackActivationType.NORMAL);
+        // Players turn one of them on among the resource packs of the game.
+        for (String pack : FarkleMod.TEXTURE_PACKS) {
+            ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id(pack),
+                    FabricLoader.getInstance().getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack." + pack),
+                    ResourcePackActivationType.NORMAL);
+        }
     }
 
     private static final class Messages implements TableNet.Channel {
