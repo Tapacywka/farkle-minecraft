@@ -57,7 +57,7 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
                        float swingAmount, float partialTick, float age, float headYaw, float headPitch) {
         if (player.isInvisible() || PlayerReach.seated(player)) return;
         var worn = PouchSlot.of(player);
-        if (!worn.shown() || !DicePouch.is(worn.pouch())) return;
+        if (!worn.shown() || !DicePouch.is(worn.look())) return;
         pose.pushPose();
         var body = getParentModel().body;
         body.translateAndRotate(pose);
@@ -65,7 +65,7 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         pose.translate(-at.x / 16, (12 - at.y) / 16, at.z / 16);
         // The space of a model has x and y the other way round.
         pose.scale(-1, -1, 1);
-        hang(player, DicePouch.make(worn.pouch()), SIZE, BELOW / 16, 1, partialTick, pose, buffers, light);
+        hang(player, DicePouch.make(worn.look()), SIZE, BELOW / 16, 1, partialTick, pose, buffers, light);
         pose.popPose();
     }
 

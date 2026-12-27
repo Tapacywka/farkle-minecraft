@@ -21,9 +21,13 @@ import java.util.function.Predicate;
  * it can take their place.
  */
 public final class PouchSlot {
-    /** @param shown false when its owner does not want others to see it */
-    public record Worn(ItemStack pouch, boolean shown) {
-        public static final Worn NOTHING = new Worn(ItemStack.EMPTY, false);
+    /**
+     * @param pouch the one that is used
+     * @param look  the one that is to be seen: with Accessories another one may be there for its looks only
+     * @param shown false when its owner does not want others to see it
+     */
+    public record Worn(ItemStack pouch, ItemStack look, boolean shown) {
+        public static final Worn NOTHING = new Worn(ItemStack.EMPTY, ItemStack.EMPTY, false);
     }
 
     private interface Source {
@@ -72,15 +76,20 @@ public final class PouchSlot {
     private static Source accessories() throws ReflectiveOperationException {
         String api = "io.wispforest.accessories.api.";
         Method slots = type(api + "AccessoriesCapability").getMethod("get", LivingEntity.class);
-        Method first = slots.getReturnType().getMethod("getFirstEquipped", Predicate.class);
+        Class<?> which = type(api + "EquipmentChecking");
+        Object real = which.getField("ACCESSORIES_ONLY").get(null), visible = which.getField("COSMETICALLY_OVERRIDABLE").get(null);
+        Method first = slots.getReturnType().getMethod("getFirstEquipped", Predicate.class, which);
         Method stack = first.getReturnType().getMethod("stack"), place = first.getReturnType().getMethod("reference");
         Method container = place.getReturnType().getMethod("slotContainer"), index = place.getReturnType().getMethod("slot");
         Method shown = container.getReturnType().getMethod("shouldRender", int.class);
         return player -> {
-            Object all = slots.invoke(null, player), found = all == null ? null : first.invoke(all, POUCH);
-            if (found == null) return Worn.NOTHING;
-            Object at = place.invoke(found), box = container.invoke(at);
-            return new Worn((ItemStack) stack.invoke(found), box == null || (boolean) shown.invoke(box, index.invoke(at)));
+            Object all = slots.invoke(null, player);
+            if (all == null) return Worn.NOTHING;
+            Object found = first.invoke(all, POUCH, real), look = first.invoke(all, POUCH, visible);
+            var pouch = found == null ? ItemStack.EMPTY : (ItemStack) stack.invoke(found);
+            if (look == null) return new Worn(pouch, pouch, false);
+            Object at = place.invoke(look), box = container.invoke(at);
+            return new Worn(pouch, (ItemStack) stack.invoke(look), box == null || (boolean) shown.invoke(box, index.invoke(at)));
         };
     }
 
@@ -114,7 +123,9 @@ public final class PouchSlot {
             var all = (Optional<?>) slots.invoke(null, player);
             if (all.isEmpty()) return Worn.NOTHING;
             var found = (List<?>) equipped.invoke(all.get(), POUCH);
-            return found.isEmpty() ? Worn.NOTHING : new Worn((ItemStack) ((Tuple<?, ?>) found.getFirst()).getB(), true);
+            if (found.isEmpty()) return Worn.NOTHING;
+            var pouch = (ItemStack) ((Tuple<?, ?>) found.getFirst()).getB();
+            return new Worn(pouch, pouch, true);
         };
     }
 
@@ -128,8 +139,9 @@ public final class PouchSlot {
         return player -> {
             var all = (Optional<?>) slots.invoke(null, player);
             var found = all.isEmpty() ? all : (Optional<?>) first.invoke(all.get(), POUCH);
-            return found.isEmpty() ? Worn.NOTHING
-                    : new Worn((ItemStack) stack.invoke(found.get()), (boolean) shown.invoke(place.invoke(found.get())));
+            if (found.isEmpty()) return Worn.NOTHING;
+            var pouch = (ItemStack) stack.invoke(found.get());
+            return new Worn(pouch, pouch, (boolean) shown.invoke(place.invoke(found.get())));
         };
     }
 }

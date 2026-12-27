@@ -15,7 +15,8 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
   too.
 - Sneak and use a pouch with another one in the other hand to pour the dice over.
 - **A slot for the pouch** with Trinkets, Curios or Accessories; none of them is required. The table takes the pouch that is
-  worn before any other one, and it hangs on the belt where everybody can see it.
+  worn before any other one, and it hangs on the belt where everybody can see it. Curios and Accessories can hide it, and
+  with Accessories a pouch in the slot for looks is seen in its place, on the belt and at the table.
 - The pouch has a place at the table: it hangs on a peg of the stool, stands on the floor beside the board, or on a chair
   beside its owner. They bring it there as they sit down, take it from there to choose their dice and take it along again.
 - **Textures of 8×8**: a second built-in resource pack for those who like large pixels. Cups and pouches have them twice as

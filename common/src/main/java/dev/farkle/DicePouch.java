@@ -39,15 +39,21 @@ public final class DicePouch extends Item {
         return stack.getItem() instanceof DicePouch pouch ? pouch.make : PouchKind.PLAIN;
     }
 
-    /** The make of the pouch this player uses at tables, and of their cup. */
+    /** The make of the pouch this player uses at tables, as everybody sees it, and of their cup. */
     public static PouchKind make(Player player) {
-        return make(used(player));
+        return make(seen(player));
     }
 
     /** The same, or nothing when they have no pouch at all. */
     public static Optional<PouchKind> carried(Player player) {
-        ItemStack bag = used(player);
+        ItemStack bag = seen(player);
         return bag.isEmpty() ? Optional.empty() : Optional.of(make(bag));
+    }
+
+    /** One that is worn may have another one over it for its looks. */
+    private static ItemStack seen(Player player) {
+        var worn = PouchSlot.of(player);
+        return is(worn.pouch()) && is(worn.look()) ? worn.look() : used(player);
     }
 
     public static @Nullable DieKind kind(ItemStack stack) {
