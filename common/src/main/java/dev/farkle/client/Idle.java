@@ -19,11 +19,12 @@ final class Idle {
 
     /** Breathing, -1..1. */
     static float breath(float person, long now) {
-        return (float) Math.sin(now * .0018 + person);
+        return (float) Math.sin(Tempo.now(now) * .0018 + person);
     }
 
     /** The weight goes slowly from one side to the other, -1..1. */
     static float sway(float person, long now) {
+        now = Tempo.now(now);
         return (float) (.6 * Math.sin(now * .00047 + 2.1 * person) + .4 * Math.sin(now * .00081 + 5.3 * person));
     }
 
@@ -33,7 +34,7 @@ final class Idle {
      * @return how far they are away from the board to one side and up, each -1..1
      */
     static float[] glance(float person, long now) {
-        now += 1700 * (long) (person % 2);
+        now = Tempo.now(now) + 1700 * (long) (person % 2);
         long number = Math.floorDiv(now, GLANCE);
         float way = Ease.soft(now - number * GLANCE, 0, TURN);
         float[] at = target((long) person * 97 + number), before = target((long) person * 97 + number - 1);
@@ -58,6 +59,7 @@ final class Idle {
     }
 
     private static float fit(float person, long now, float rare, float beat, int kind) {
+        now = Tempo.now(now);
         long number = Math.floorDiv(now, FIT);
         float t = now - number * FIT, length = 1500 + 1800 * chance((long) person * kind + number, 4);
         if (chance((long) person * kind + number, 5) < rare || t > length) return 0;

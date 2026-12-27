@@ -12,7 +12,7 @@ import java.util.function.IntUnaryOperator;
 /** A hand sweeps dice up and pours them into the cup, for the next throw or to put them away. Times in milliseconds. */
 final class DiceGather {
     /** How much longer everything takes when another person does it, and with the viewer's own hands. */
-    static final float CALM = 1.4f, OWN = 1.18f;
+    static final float CALM = Tempo.time(1.55f), QUICK = Tempo.time(1.3f), OWN = 1.18f;
     private static final Vector3f LOAD = new Vector3f(.38f, .246f, .64f);
     private static final Vector3f PALM = new Vector3f(.13f, .65f, .65f);
     private static final int FEED = 108;
@@ -42,7 +42,9 @@ final class DiceGather {
         this.start = start;
         this.pace = pace;
         round = pace > 1 ? 88 : 42;
-        retreat = pace > 1 ? 470 : 285;
+        // Somebody else has to get from wherever their hands were.
+        boolean other = pace == CALM || pace == QUICK;
+        retreat = other ? 600 : pace > 1 ? 470 : 285;
         this.sources = sources;
         // Begin at the left edge, then take the nearest remaining die.
         int n = 0, time = 0;
@@ -59,7 +61,7 @@ final class DiceGather {
                 }
             }
             if (next < 0) break;
-            time += (n == 0 ? 190 : 72) + Math.round(158 * previous.distance(sources[next]));
+            time += (n > 0 ? 72 : other ? 330 : 190) + Math.round(158 * previous.distance(sources[next]));
             contact[next] = time;
             order[n++] = next;
             previous = sources[next];
@@ -145,7 +147,7 @@ final class DiceGather {
 
     /** How far another person's gathering hand has left its place on the table edge, 0..1. */
     float reaching(int ms) {
-        float out = Ease.smooth(ms, 0, Math.min(295, contact[order[0]]));
+        float out = Ease.smooth(ms, 0, Math.min(430, contact[order[0]]));
         return stowing ? out * (1 - Ease.smooth(ms, withdraw, down)) : out;
     }
 

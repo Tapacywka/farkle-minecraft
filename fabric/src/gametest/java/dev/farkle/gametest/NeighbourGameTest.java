@@ -82,6 +82,19 @@ public class NeighbourGameTest implements FabricGameTest {
         return !step.isThrow() || !FarkleRules.hasScoring(step.faces().stream().mapToInt(Integer::intValue).toArray());
     }
 
+    /** They sit down from the other side of the stool when something stands on the nearer one. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    public void aNeighbourTakesTheFreeSide(GameTestHelper helper) {
+        var player = atTable(helper);
+        for (int y = 2; y < 4; y++) helper.setBlock(3, y, 5, Blocks.STONE);
+        var villager = neighbour(helper, 1, 6);
+        ask(helper, player, villager);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(table(helper).isAttended(villager.getUUID()), "not there yet"))
+                .thenExecute(() -> helper.assertTrue(villager.distanceToSqr(helper.absoluteVec(new Vec3(4.6, 2, 5.45))) < .1,
+                        "stands at " + helper.relativeVec(villager.position())))
+                .thenSucceed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
     public void aNeighbourComesAndPlays(GameTestHelper helper) {
         var player = atTable(helper);
@@ -102,8 +115,8 @@ public class NeighbourGameTest implements FabricGameTest {
                 .thenExecute(() -> {
             helper.assertTrue(told(player).stream()
                     .anyMatch(p -> p instanceof TableNet.Steps s && s.steps().getFirst().isThrow()), "the match begins");
-            helper.assertTrue(villager.distanceToSqr(helper.absoluteVec(new Vec3(4, 2, 5.45))) < .1,
-                    "sits opposite, not at " + helper.relativeVec(villager.position()));
+            helper.assertTrue(villager.distanceToSqr(helper.absoluteVec(new Vec3(3.4, 2, 5.45))) < .1,
+                    "sits opposite, on the side they come from, not at " + helper.relativeVec(villager.position()));
             bank(helper, player);
             helper.assertTrue(told(player).stream()
                     .anyMatch(p -> p instanceof TableNet.Steps s && s.steps().stream().anyMatch(NeighbourGameTest::isAnswer)),

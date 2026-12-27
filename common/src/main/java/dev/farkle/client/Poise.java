@@ -10,10 +10,10 @@ import org.joml.Vector3f;
  */
 final class Poise {
     /** The back looks this far ahead. */
-    static final int LEAD = 230;
+    static final int LEAD = Tempo.ms(230);
     /** The movement of a source is measured over this time. */
     static final int GLANCE = 8;
-    private static final float BACK = 10.6f, HEAD = 6.5f;
+    private static final float BACK = 10.6f * Tempo.SPEED, HEAD = 6.5f * Tempo.SPEED;
     private static final float STEP = .004f;
     private final Free right = new Free(), left = new Free();
     private final Quaternionf turn = new Quaternionf(), wanted = new Quaternionf();
@@ -44,7 +44,7 @@ final class Poise {
 
         void follow(Vector3f now, Vector3f soon, float hold, float seconds) {
             // Leftovers fade like a well damped spring.
-            float firm = 7.5f + 12 * hold;
+            float firm = (7.5f + 12 * hold) * Tempo.SPEED;
             for (float t = seconds; t > 0; t -= STEP) {
                 float dt = Math.min(STEP, t);
                 drift.fma(-dt * firm * firm, rest).mul(1 / (1 + 2 * firm * dt));
@@ -56,7 +56,7 @@ final class Poise {
             Vector3f jump = new Vector3f(now).sub(source).fma(-.5f * seconds, pace).fma(-.5f * seconds, moving);
             if (jump.length() > .0025f + 6 * seconds * seconds) rest.sub(jump);
             Vector3f change = new Vector3f(moving).sub(pace);
-            float most = (20 + 50 * hold) * seconds;
+            float most = (20 + 50 * hold) * Tempo.SPEED * Tempo.SPEED * seconds;
             if (change.length() > most) drift.fma(-(1 - most / change.length()), change);
             source.set(now);
             pace.set(moving);
@@ -94,7 +94,7 @@ final class Poise {
         left.follow(now.left, soon.left, now.holdLeft, seconds);
         for (float t = seconds; t > 0; t -= STEP) {
             float dt = Math.min(STEP, t);
-            wanted.slerp(back, 1 - (float) Math.exp(-dt / .055f));
+            wanted.slerp(back, 1 - (float) Math.exp(-dt * Tempo.SPEED / .055f));
             Vector3f way = between(turn, wanted);
             spin.fma(dt * BACK * BACK, way).mul(1 / (1 + 2 * BACK * dt));
             float angle = spin.length() * dt;

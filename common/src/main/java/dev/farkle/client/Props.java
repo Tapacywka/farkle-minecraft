@@ -7,6 +7,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
@@ -21,7 +22,8 @@ import org.joml.Vector3f;
 
 /** Draws the things one plays with: dice, cups, pouches, the stool and the viewer's own arms. */
 public final class Props {
-    private static final ResourceLocation SHADOW = FarkleMod.id("textures/entity/contact.png");
+    private static final ResourceLocation SHADOW = FarkleMod.id("textures/entity/contact.png"),
+            FEET = ResourceLocation.withDefaultNamespace("textures/misc/shadow.png");
     /** The height of the seat of a stool, and how much of its cube that is. */
     static final float SEAT = 9 / 16f, STOOL = SEAT * 16 / 19;
     /** How far the peg on its side stands out. */
@@ -146,6 +148,16 @@ public final class Props {
             pose.mulPose(slim ? CupThrow.fitSlim(right, false) : right);
             renderer.renderRightHand(pose, buffers, light, player);
             pose.popPose();
+        }
+    }
+
+    /** The shadow the game gives to people, around the origin of the pose. */
+    static void footShadow(PoseStack pose, MultiBufferSource buffers, float radius, float alpha) {
+        VertexConsumer out = buffers.getBuffer(RenderType.entityShadow(FEET));
+        for (int i = 0; i < 4; i++) {
+            int u = i / 2, v = (i ^ u) & 1;
+            out.addVertex(pose.last(), (2 * u - 1) * radius, .012f, (2 * v - 1) * radius).setColor(1, 1, 1, alpha).setUv(u, v)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
         }
     }
 

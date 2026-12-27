@@ -9,10 +9,15 @@ import org.joml.Vector3f;
  */
 final class Elbow {
     private static final int ROUND = 24;
-    private static final float FIRM = 11, INCH = .035f;
+    private static final float FIRM = 11 * Tempo.SPEED, INCH = .035f;
+    /** Another place for it has to be this much better. */
+    private static final float STAY = .15f;
     /** No elbow turns faster than this, in radians a second. */
-    private static final float QUICK = 12;
+    private static final float QUICK = 12 * Tempo.SPEED;
     private final Vector3f way = new Vector3f(0, -1, 0), out = new Vector3f(0, 0, 1);
+    /** Where it is going, and the way the arm went when that was decided. */
+    private Vector3f goal;
+    private final Vector3f towards = new Vector3f();
     private float spin;
     private boolean started;
 
@@ -28,6 +33,10 @@ final class Elbow {
 
     /** The direction it has when nothing turns it while the arm gets this way. */
     private Vector3f carried(Vector3f to) {
+        return carried(out, way, to);
+    }
+
+    private static Vector3f carried(Vector3f out, Vector3f way, Vector3f to) {
         Vector3f now = new Vector3f(out).rotate(new Quaternionf().rotationTo(way, to));
         return now.fma(-now.dot(to), to).normalize();
     }
@@ -50,34 +59,54 @@ final class Elbow {
     float best(Vector3f to, Adds pain, Says beyond) {
         Vector3f now = carried(to);
         float[] wrong = new float[ROUND];
-        float step = 2 * (float) Math.PI / ROUND, best = 0, least = Float.POSITIVE_INFINITY;
+        float step = 2 * (float) Math.PI / ROUND, enough = Float.POSITIVE_INFINITY;
+        // It goes where it wanted to go before, and does not waver between two places that are almost the same.
+        Place there = null;
+        if (goal != null) {
+            float angle = now.angleSigned(carried(goal, towards, to), to);
+            Vector3f at = turned(now, to, angle);
+            there = settled(place(angle, at, beyond.of(at), pain, enough), step, now, to, pain, beyond);
+            enough = there.cost - STAY;
+        }
+        Place other = null;
         for (int i = 0; i < ROUND; i++) {
             float angle = i <= ROUND / 2 ? i * step : (i - ROUND) * step;
             Vector3f at = turned(now, to, angle);
             wrong[i] = beyond.of(at);
-            float cost = .1f * angle * angle + 300 * wrong[i] * wrong[i];
-            if (cost < least) cost += pain.of(at, least - cost);
-            if (cost < least) {
-                least = cost;
-                best = angle;
-            }
+            Place next = place(angle, at, wrong[i], pain, enough);
+            if (next.cost >= enough) continue;
+            other = next;
+            enough = next.cost;
         }
-        for (float fine = step / 2; fine > .04f; fine /= 2) {
-            float middle = best;
-            for (int side = -1; side <= 1; side += 2) {
-                float angle = middle + side * fine;
-                Vector3f at = turned(now, to, angle);
-                float far = beyond.of(at), cost = .1f * angle * angle + 300 * far * far;
-                if (cost < least) cost += pain.of(at, least - cost);
-                if (cost < least) {
-                    least = cost;
-                    best = angle;
-                }
-            }
-        }
+        if (other != null) there = settled(other, step, now, to, pain, beyond);
+        float best = there.angle;
+        goal = turned(now, to, best);
+        towards.set(to);
         // The other way around when this one leads through what the shoulder cannot do.
-        float other = best > 0 ? best - 2 * (float) Math.PI : best + 2 * (float) Math.PI;
-        return Math.abs(best) > .5f && worst(wrong, step, best) > worst(wrong, step, other) + .3f ? other : best;
+        float around = best > 0 ? best - 2 * (float) Math.PI : best + 2 * (float) Math.PI;
+        return Math.abs(best) > .5f && worst(wrong, step, best) > worst(wrong, step, around) + .3f ? around : best;
+    }
+
+    private record Place(float angle, float cost) {
+    }
+
+    private static Place place(float angle, Vector3f out, float far, Adds pain, float most) {
+        float cost = .1f * angle * angle + 300 * far * far;
+        return new Place(angle, cost < most ? cost + pain.of(out, most - cost) : cost);
+    }
+
+    /** The best place next to this one. */
+    private static Place settled(Place from, float step, Vector3f now, Vector3f to, Adds pain, Says beyond) {
+        Place best = from;
+        for (float fine = step / 2; fine > .006f; fine /= 2) {
+            float middle = best.angle;
+            for (int side = -1; side <= 1; side += 2) {
+                Vector3f at = turned(now, to, middle + side * fine);
+                Place next = place(middle + side * fine, at, beyond.of(at), pain, best.cost);
+                if (next.cost < best.cost) best = next;
+            }
+        }
+        return best;
     }
 
     private static float worst(float[] wrong, float step, float angle) {

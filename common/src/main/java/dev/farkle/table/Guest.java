@@ -1,5 +1,6 @@
 package dev.farkle.table;
 
+import dev.farkle.block.DiceTableBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -29,8 +30,8 @@ import java.util.WeakHashMap;
 public final class Guest {
     /** What each of them was asked for last. Only the server's thread comes here. The tables keep their guests. */
     private static final Map<Mob, WeakReference<Guest>> BUSY = new WeakHashMap<>();
-    /** How far from the middle of the table they stand. */
-    private static final double STAND = 1.45;
+    /** How far from the middle of the table they stand, and how far beside a stool or a chair. */
+    private static final double STAND = 1.45, STOOL = .6, CHAIR = .85;
     private static final int PATIENCE = 20 * 20;
     /** Blocks a tick, about the pace of somebody who is not in a hurry. */
     private static final double PACE = .27;
@@ -54,7 +55,7 @@ public final class Guest {
         this.facing = facing;
         middle = Vec3.atLowerCornerOf(table).add(1, 0, 1);
         Direction back = Direction.from2DDataValue(facing).getOpposite();
-        place = floor(middle.add(back.getStepX() * STAND, 0, back.getStepZ() * STAND));
+        place = beside(floor(middle.add(back.getStepX() * STAND, 0, back.getStepZ() * STAND)));
         BUSY.put(mob, new WeakReference<>(this));
         mob.getNavigation().stop();
         NodeEvaluator legs = mob.getNavigation().getNodeEvaluator();
@@ -72,6 +73,26 @@ public final class Guest {
             pos = pos.below();
         }
         return new Vec3(at.x, pos.getY(), at.z);
+    }
+
+    // Nobody stands where their stool will be: they sit down from its side, the nearer one if there is room.
+    private Vec3 beside(Vec3 seat) {
+        if (!(mob.level().getBlockState(table).getBlock() instanceof DiceTableBlock block)
+                || table.getY() + block.surface() - seat.y < .5) return seat; // on the floor
+        Direction right = Direction.from2DDataValue(facing).getClockWise();
+        double out = free(seat) ? STOOL : CHAIR;
+        Vec3 aside = new Vec3(right.getStepX() * out, 0, right.getStepZ() * out), one = floor(seat.add(aside)),
+                other = floor(seat.subtract(aside));
+        if (mob.distanceToSqr(other) < mob.distanceToSqr(one)) {
+            Vec3 far = one;
+            one = other;
+            other = far;
+        }
+        return one.y == seat.y && free(one) ? one : other.y == seat.y && free(other) ? other : seat;
+    }
+
+    private boolean free(Vec3 at) {
+        return mob.level().noCollision(mob, mob.getDimensions(mob.getPose()).makeBoundingBox(at));
     }
 
     /** The one who has asked this creature to a table, or null when it is free. */

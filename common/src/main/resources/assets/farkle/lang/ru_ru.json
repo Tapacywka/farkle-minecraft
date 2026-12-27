@@ -70,7 +70,7 @@
   "farkle.settings.keys": "Клавиши в партии",
   "farkle.settings.keys.more": "Список действий в правом нижнем углу.",
   "farkle.settings.sway": "Взгляд следует за броском",
-  "farkle.settings.sway.more": "Лёгкий наклон камеры, когда стакан опускается на доску.",
+  "farkle.settings.sway.more": "Лёгкий наклон камеры, когда стакан опускается на доску, и шаги по пути к столу.",
   "farkle.settings.help": "Правила перед первой партией",
   "farkle.settings.help.more": "Открываются сами один раз за запуск игры.",
   "farkle.settings.remember": "Помнить прошлую партию",

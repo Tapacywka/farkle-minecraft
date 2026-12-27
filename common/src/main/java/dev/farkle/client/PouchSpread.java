@@ -70,7 +70,7 @@ final class PouchSpread implements Handwork {
         this.opened = opened;
         motion = new PouchMotion(count());
         lifts = new float[count() + Pouch.ROW];
-        if (now >= opened + PouchMotion.OPENING) return;
+        if (!opening(now)) return;
         Vec3 place = side.at(PouchMotion.PLACE);
         audio.pouch(opened + ms(PouchMotion.GRAB), side.at(PouchMotion.bag(PouchMotion.GRAB).at()), .19f);
         audio.touch(opened + ms(PouchMotion.SET), place, true);
@@ -92,25 +92,35 @@ final class PouchSpread implements Handwork {
 
     // --- what happens ---
 
-    private static int ms(int moment) {
-        return Math.round(moment * PouchMotion.PACE);
+    private int ms(float moment) {
+        return PouchMotion.ms(moment, outside);
     }
 
     /** The moment of the opening that is shown now, unless the pouch is put away. */
     private float time(long now) {
-        if (closed < 0) return Math.clamp((now - opened) / PouchMotion.PACE, 0, PouchMotion.READY);
-        return Math.max(0, undone - Ease.back(now - closed, TURN) / PouchMotion.PACE);
+        if (closed < 0) return Math.clamp(PouchMotion.moment(now - opened, outside), 0, PouchMotion.READY);
+        return PouchMotion.moment(Math.max(0, ms(undone) - Ease.back(now - closed, TURN)), outside);
+    }
+
+    /** How far they are with putting everything back, in the time of that. */
+    private float since(long now) {
+        return (now - closed) / (outside ? PouchReturn.CALM : 1);
+    }
+
+    /** When this moment of that is shown. */
+    private long shown(int moment) {
+        return closed + Math.round(moment * (outside ? PouchReturn.CALM : 1));
     }
 
     PouchMotion.Bag bag(long now) {
-        var bag = back != null ? back.bag(now - closed, home) : PouchMotion.bag(time(now), home);
+        var bag = back != null ? back.bag(since(now), home) : PouchMotion.bag(time(now), home);
         return bag.moved(aside(now));
     }
 
     // On its way the pouch passes beside the knee of its owner.
     private Vector3f aside(long now) {
         if (!outside) return new Vector3f();
-        float t = back != null ? back.opening(now - closed, home) : time(now);
+        float t = back != null ? back.opening(since(now), home) : time(now);
         float near = 1 - Ease.soft(t, home.from(), home.set());
         return new Vector3f(-.05f * 4 * near * (1 - near), 0, 0);
     }
@@ -122,7 +132,7 @@ final class PouchSpread implements Handwork {
 
     /** How long it takes to put it away. */
     private int away() {
-        return back != null ? back.duration : Math.round(undone * PouchMotion.PACE) + TURN;
+        return back != null ? (int) (shown(back.duration) - closed) : ms(undone) + TURN;
     }
 
     /** Whether the last thing its owner did is still being shown. */
@@ -145,7 +155,7 @@ final class PouchSpread implements Handwork {
     }
 
     boolean opening(long now) {
-        return now < opened + PouchMotion.OPENING;
+        return now < opened + ms(PouchMotion.READY);
     }
 
     /** How many dice of the pouch lie in the row, not counting one still in the hand. */
@@ -200,7 +210,7 @@ final class PouchSpread implements Handwork {
         var row = new ArrayList<>(pouch.row());
         row.set(slot, taking ? die : -1);
         pouch = new Pouch(pouch.dice(), List.copyOf(row), -1, 0, 0, pouch.end(), pouch.opened());
-        exchange = new PouchMotion.Exchange(die, count() + slot, slot, now, taking);
+        exchange = new PouchMotion.Exchange(die, count() + slot, slot, now, taking, outside ? PouchMotion.Exchange.CALM : 1);
         moving = -1;
         for (boolean personal : new boolean[]{true, false}) {
             int pickup = exchange.pickup(personal), drop = exchange.drop(personal);
@@ -232,16 +242,17 @@ final class PouchSpread implements Handwork {
         audio.placed(now + landing, side.at(to), 1);
     }
 
-    // It takes the same time from every point of view.
+    // Another person is not in a hurry.
     private void carry(int die, Vector3f a, Vector3f b, Vector3f place, long now) {
         moving = die;
         moveStart = now;
         from = a;
         to = b;
         int reach = Math.round(210 * PickingHands.home(false).distance(place));
-        contact = returning ? 0 : 280 + reach;
-        landing = contact + 420 + Math.round(240 * OWN_VIEW.distance(place));
-        finish = landing + (returning ? 300 + reach : 0);
+        float calm = outside ? Tempo.time(1.35f) : 1;
+        contact = returning ? 0 : Math.round(calm * (280 + reach));
+        landing = contact + Math.round(calm * (420 + 240 * OWN_VIEW.distance(place)));
+        finish = landing + (returning ? Math.round(calm * (300 + reach)) : 0);
         hover = -1;
     }
 
@@ -258,10 +269,10 @@ final class PouchSpread implements Handwork {
             var rests = new Vector3f[count() + Pouch.ROW];
             for (int i = 0; i < rests.length; i++) if (packs(i)) rests[i] = rest(i);
             back = outside ? PouchReturn.toSeat(rests) : new PouchReturn(rests);
-            for (int i = 0; i < back.sweeps(); i++) audio.gather(closed + back.stroke(i) + 90, place, 2);
-            for (int i = 0; i < rests.length; i++) if (rests[i] != null) audio.placed(closed + back.falls(i), place,
+            for (int i = 0; i < back.sweeps(); i++) audio.gather(shown(back.stroke(i) + 90), place, 2);
+            for (int i = 0; i < rests.length; i++) if (rests[i] != null) audio.placed(shown(back.falls(i)), place,
                     count() + Pouch.ROW);
-            audio.pouch(closed + back.drawn(), place, .19f);
+            audio.pouch(shown(back.drawn()), place, .19f);
         }
         audio.pouch(closed + away() - 330, side.at(PouchMotion.bag(PouchMotion.GRAB).at()), .19f);
         if (end != Pouch.End.STOW) return;
@@ -293,7 +304,7 @@ final class PouchSpread implements Handwork {
 
     @Override
     public float rise(long now) {
-        return !outside ? 0 : back != null ? back.rise(now - closed) : PouchMotion.rise(time(now));
+        return !outside ? 0 : back != null ? back.rise(since(now)) : PouchMotion.rise(time(now));
     }
 
     @Override
@@ -309,9 +320,9 @@ final class PouchSpread implements Handwork {
         var arms = outside ? Grip.Arms.OTHERS : Grip.Arms.OWN;
         float t = time(now);
         if (left) {
-            return (back != null ? back.left(now - closed, rest, arms, home) : PouchMotion.left(t, rest, arms, home)).add(aside(now));
+            return (back != null ? back.left(since(now), rest, arms, home) : PouchMotion.left(t, rest, arms, home)).add(aside(now));
         }
-        Vector3f hand = back != null ? back.right(now - closed, rest, arms) : PouchMotion.right(t, rest, arms);
+        Vector3f hand = back != null ? back.right(since(now), rest, arms) : PouchMotion.right(t, rest, arms);
         // The whole arm of another person is to be seen, and it lies on the board.
         if (outside && back != null) hand.y = Math.max(hand.y, PALM);
         if (moving < 0) return hand;
@@ -410,8 +421,8 @@ final class PouchSpread implements Handwork {
             float size = Board.DIE * scale;
             var turn = new Quaternionf().rotateY(apart(i) && i < count() ? .3f * Mth.sin(i * 7) : 0);
             if (packs && back != null) {
-                var way = back.die(i, now - closed);
-                turn = back.turned(i, now - closed, turn);
+                var way = back.die(i, since(now));
+                turn = back.turned(i, since(now), turn);
                 p = new Vector3f(way.x, way.y, way.z);
                 size *= way.w;
             } else if (packs && t < PouchMotion.READY) {
@@ -431,7 +442,7 @@ final class PouchSpread implements Handwork {
             p.y += lifts[i];
             Vec3 at = side.at(p);
             // In the pouch it lies in the shadow of that.
-            boolean within = packs && (back != null ? back.inside(i, now - closed) > .5f : t < motion.left(place(i)));
+            boolean within = packs && (back != null ? back.inside(i, since(now)) > .5f : t < motion.left(place(i)));
             if (!within) Props.shadow(pose, buffers, at, size, light, side.surface());
             if (hits != null) hits[i].project(toClip, pose, at);
             Quaternionf lies = new Quaternionf(side.turn()).mul(turn).mul(Board.FACE_UP[i < count() ? i % 6 : i - count()]);

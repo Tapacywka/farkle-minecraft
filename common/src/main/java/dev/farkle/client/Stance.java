@@ -2,7 +2,9 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -12,54 +14,56 @@ import net.minecraft.world.phys.Vec3;
 /**
  * How somebody sits or stands in this frame.
  *
- * @param feet   where the seated model stands in the world
- * @param moved  0 = where the player really stands, 1 = at the table
- * @param body   the trunk, the limbs and the head, on their way into the seat already
- * @param eyes   how far they look at what they do instead of where the player looks, 0..1
- * @param taken  how far the limbs have left the pose the game gives them, 0..1
- * @param stool  the place of the stool on the floor, or null when they sit on something else
- * @param pouch  that of somebody at a table, or null
+ * @param feet  where the model stands in the world
+ * @param moved 0 = where the player really is, 1 = there
+ * @param body  the trunk, the limbs and the head, on their way to the seat already
+ * @param eyes  how far they look at what they do instead of where the player looks, 0..1
+ * @param taken how far the limbs have left the pose the game gives them, 0..1
+ * @param stool the place of the stool on the floor, or null when they sit on something else
+ * @param grown how much of the stool has come out of the floor, 0..1
+ * @param pouch that of somebody at a table, or null
+ * @param shade how much of a shadow they have there: as much as anybody on their feet, and none on their seat
  */
 public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Posture body, float eyes, float taken, Vec3 stool,
-                     Belt.Beside pouch) {
-    /** After this part of the way the limbs are entirely in the new pose. */
-    static float taken(float way) {
-        return Ease.smooth(2.5f * way);
-    }
-
-    Stance rising(float amount, boolean far) {
-        if (amount >= 1) return this;
-        Posture risen = body.rising(amount);
-        if (pouch != null) risen = pouch.carried(player, risen, amount);
-        return new Stance(player, feet, yaw, far ? amount > 0 ? 1 : 0 : amount, risen, amount, taken(amount), stool, pouch);
-    }
-
+                     float grown, Belt.Beside pouch, float shade) {
     /** Draws the stool and the pouch from the place the model is drawn from. */
     public void drawSeat(PoseStack pose, MultiBufferSource buffers, int light, Vec3 standing, float partialTick) {
-        drawStool(pose, buffers, player.getPosition(partialTick).add(offset(standing, partialTick)));
+        Vec3 from = player.getPosition(partialTick).add(offset(standing, partialTick));
+        drawStool(pose, buffers, from);
+        drawShadow(pose, buffers, from.y);
         if (pouch == null) return;
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180 - bodyYaw(Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot))));
         // From the feet of the model to its table space.
         Torso torso = body.torso();
-        pose.translate(0, 1.501 * 16 * torso.unit() - torso.waist().y - 12 * torso.unit(), -torso.waist().z);
-        pouch.render(player, torso, eyes, partialTick, pose, buffers, light);
+        pose.translate(-torso.waist().x, 1.501 * 16 * torso.unit() - torso.waist().y - 12 * torso.unit(), -torso.waist().z);
+        pouch.render(player, torso, partialTick, pose, buffers, light);
         pose.popPose();
     }
 
-    /**
-     * It is pushed up from the floor as its owner sits down.
-     *
-     * @param from where the pose is
-     */
+    // The game draws one where the player really is, which fades as this one goes along with them.
+    private void drawShadow(PoseStack pose, MultiBufferSource buffers, double height) {
+        var game = Minecraft.getInstance();
+        if (shade * moved <= 0 || player.isInvisible() || !game.options.entityShadows().get()) return;
+        double floor = player.getY();
+        float near = 1 - (float) game.getEntityRenderDispatcher().distanceToSqr(feet.x, floor, feet.z) / 256;
+        float bright = LightTexture.getBrightness(player.level().dimensionType(), player.level().getMaxLocalRawBrightness(
+                BlockPos.containing(feet.x, floor + .5, feet.z)));
+        if (near <= 0) return;
+        pose.pushPose();
+        pose.translate(0, floor - height, 0);
+        Props.footShadow(pose, buffers, .5f * player.getScale(), .5f * shade * moved * near * bright);
+        pose.popPose();
+    }
+
+    /** @param from where the pose is */
     void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 from) {
-        if (stool == null || eyes <= 0) return;
+        if (stool == null || grown <= 0) return;
         Vec3 at = stool.subtract(from);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(180 - yaw));
-        float size = Ease.smooth(eyes * 1.6f);
-        pose.scale(size, size, size);
+        pose.scale(grown, grown, grown);
         int light = LevelRenderer.getLightColor(player.level(), BlockPos.containing(stool.add(0, .6, 0)));
         Props.stool(pose, buffers, light);
         if (pouch != null) Props.peg(pouch.spot(), pose, buffers, light);

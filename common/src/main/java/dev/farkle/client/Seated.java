@@ -10,7 +10,7 @@ import java.util.List;
 /** Somebody at a table from one frame to the next: the way they sit, what their hands do, and everything that moves with that. */
 final class Seated {
     /** It takes this long until the hands are at the table when there is something to do, and to sit back afterwards. */
-    static final int START = 520, SETTLE = 1250;
+    static final int START = Tempo.ms(640), SETTLE = Tempo.ms(1250);
     /** What an arm has to go around: the top of the table or the floor, the board, and the frame of that. */
     private static final List<Box> TABLE = List.of(box(-1, -.25f, -1, 1, -.125f, 1), box(-.875f, -.125f, -.875f, .875f, 0, .875f),
             box(-.875f, 0, .78f, .875f, .0625f, .875f), box(.78f, 0, -.875f, .875f, .0625f, .78f),
@@ -37,7 +37,7 @@ final class Seated {
     /** How far the hands have gone aside to touch the cup, the right one first. */
     private final Vector3f[] grasp = {new Vector3f(), new Vector3f()};
     /** 1 = leans on this hand, the right one first. */
-    private final Spring[] free = {new Spring(10), new Spring(10)};
+    private final Spring[] free = {new Spring(10 * Tempo.SPEED), new Spring(10 * Tempo.SPEED)};
     private final Elbow[] elbows = {new Elbow(), new Elbow()};
 
     Seated(Sitting way, float unit, float person) {
@@ -72,7 +72,7 @@ final class Seated {
                     beyond(torso, side, hands[i]));
             Vector3f aside = cup == null ? new Vector3f() : grasp(torso, side, hands[i], outs[i], cup, playing.cycleTime(now),
                     i == 0 ? here.holdRight() : here.holdLeft());
-            hands[i].add(grasp[i].lerp(aside, 1 - (float) Math.exp(-seconds / .06f)));
+            hands[i].add(grasp[i].lerp(aside, 1 - (float) Math.exp(-seconds * Tempo.SPEED / .06f)));
             // No hand goes through the shoulder it hangs on: it passes before that.
             float close = Math.max(0, 1 - (float) Math.hypot(torso.shoulder(side, 6).distance(hands[i]) / unit, SOFT) / ROOM);
             hands[i].add(0, -5 * unit * close * close, -PASS * unit * close * close);

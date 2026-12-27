@@ -70,7 +70,7 @@
   "farkle.settings.keys": "Keys during a match",
   "farkle.settings.keys.more": "The list of actions in the lower right corner.",
   "farkle.settings.sway": "The view follows a throw",
-  "farkle.settings.sway.more": "The camera bends a little as the cup comes down.",
+  "farkle.settings.sway.more": "The camera bends a little as the cup comes down, and you see your steps to the table.",
   "farkle.settings.help": "Rules before the first match",
   "farkle.settings.help.more": "They open by themselves once each time the game runs.",
   "farkle.settings.remember": "Remember the last match",

@@ -38,8 +38,9 @@ final class Stakes {
     private static final float WIDE = .05f, LONG = .105f, GEM = .15f, THICK = GEM / 16;
     private static final int LAYER = 6;
     private static final int COME = 340, GO = 340;
-    /** The viewer is not in such a hurry as with dice. */
+    /** The viewer is not in such a hurry as with dice, and others take their time. */
     private static final float PACE = .85f;
+    static final float CALM = Tempo.time(1.65f);
     private static final long NEVER = Long.MAX_VALUE / 2;
 
     /** One emerald, relative to the middle of all. */
@@ -77,7 +78,7 @@ final class Stakes {
             gems = heap(stake.emeralds(), seed);
             hands = viewer ? null : new QuietHands();
             own = viewer ? new PickingHands() : null;
-            pace = viewer ? PACE : 1;
+            pace = viewer ? PACE : CALM;
             lap = new Vector3f(viewer ? OWN_LAP : LAP);
         }
 
@@ -224,7 +225,7 @@ final class Stakes {
         loser = 1 - winner;
         for (int side = 0; side < 2; side++) lie(side, now);
         Side won = sides[1 - winner], back = sides[winner];
-        Side pushing = pushes ? won : new Side(Stake.NONE, false, 0);
+        Side pushing = pushes ? won : new Side(Stake.NONE, true, 0); // nobody to wait for
         Way push = pushing.carry(PLACE, MIDDLE, false, true, now);
         won.ways.add(push);
         giftFrom = push.start;

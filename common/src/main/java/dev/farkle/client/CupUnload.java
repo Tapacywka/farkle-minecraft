@@ -18,7 +18,7 @@ final class CupUnload implements Handwork {
     static final int TAKE = 430, POUR = 900, DOWN = 1900, DURATION = 2400;
     private static final int NEXT = 62, FALL = 230, CAUGHT = POUR + 5 * NEXT + FALL;
     /** How long it takes with the viewer's own hands and with those of others. */
-    private static final float OWN = .82f, CALM = 1.4f;
+    private static final float OWN = .82f, CALM = Tempo.time(1.65f);
     private static final float TILT = 1.95f;
     private static final Vector3f OVER = new Vector3f(.2f, .43f, .8f), CATCH = new Vector3f(-.07f, .245f, .87f),
             BELT = PouchMotion.BELT;

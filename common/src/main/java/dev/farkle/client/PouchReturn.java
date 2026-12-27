@@ -15,7 +15,9 @@ import java.util.List;
  * everything in the table space of the owner.
  */
 final class PouchReturn {
-    private static final int TAKE = 360, FIRST = 700, SWEEP = 680, AGAIN = 460;
+    private static final int TAKE = 360, FIRST = 700, SWEEP = 680;
+    /** Another person takes this much longer for all of it. */
+    static final float CALM = Tempo.time(1.35f);
     /** From the middle of the fist to what it pushes, and from there to the middle of a die. */
     private static final float PALM = .075f, HALF = Board.DIE / 2;
 
@@ -39,26 +41,29 @@ final class PouchReturn {
     private final List<Sweep> sweeps = new ArrayList<>();
     private final Vector3f[] rests;
     private final Lane[] lanes;
+    /** The way back to the next stroke. */
+    private final int again;
     /** The last die is in; the pouch stands; it is tied; it is at the belt; all is done. */
     private final int in, up, tied, belt;
     final int duration;
 
     /** @param rests where the dice lie that go into the pouch, null for one that does not */
     PouchReturn(Vector3f[] rests) {
-        this(rests, 640, 320);
+        this(rests, 460, 640, 320);
     }
 
     /** By a seat the pouch is further away than on a belt. */
     static PouchReturn toSeat(Vector3f[] rests) {
-        return new PouchReturn(rests, 860, 470);
+        return new PouchReturn(rests, 580, 1080, 700);
     }
 
     /**
      * @param way  how long the pouch takes from the board to its place
      * @param free and the hand from there to its own
      */
-    private PouchReturn(Vector3f[] rests, int way, int free) {
+    private PouchReturn(Vector3f[] rests, int again, int way, int free) {
         this.rests = rests;
+        this.again = again;
         lanes = new Lane[rests.length];
         float middle = PouchMotion.PLACE.z;
         add(new Vector3f(.42f, .085f, .7f), new Vector3f(-.455f, .085f, .665f),
@@ -95,11 +100,11 @@ final class PouchReturn {
         sweeps.add(sweep);
     }
 
-    private static int start(int sweep) {
-        return FIRST + sweep * (SWEEP + AGAIN);
+    private int start(int sweep) {
+        return FIRST + sweep * (SWEEP + again);
     }
 
-    private static int end(int sweep) {
+    private int end(int sweep) {
         return start(sweep) + SWEEP;
     }
 
@@ -185,7 +190,7 @@ final class PouchReturn {
         return PouchMotion.go(PouchMotion.neck(bag(tied), false, arms), rest, s, tied, duration - 100, .05f);
     }
 
-    private static float stroke(int sweep, float s) {
+    private float stroke(int sweep, float s) {
         return Ease.soft(s, start(sweep) - 40, end(sweep));
     }
 

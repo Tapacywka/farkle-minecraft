@@ -11,7 +11,22 @@ final class CupCycle {
     /** Up to the first of these heights others see the cup where its owner does, and it never gets to the second one. */
     private static final float LOW = .27f, HIGH = .42f;
 
+    /** From when the cup is clear of the dice, another person takes this much longer to set it aside. */
+    private static final float CLEAR = 1.55f, CALM = 1.35f;
+
     private CupCycle() {
+    }
+
+    /** The moment of a throw at which another person is after so many seconds. */
+    static float outside(float seconds) {
+        if (seconds < 0) return seconds / DiceGather.CALM;
+        float made = seconds * Tempo.SPEED;
+        return made < CLEAR ? made : CLEAR + (made - CLEAR) / CALM;
+    }
+
+    /** The other way round: when a moment of the throw is shown. */
+    static float shown(float moment, boolean outside) {
+        return !outside ? moment : Tempo.time(moment > CLEAR ? CLEAR + (moment - CLEAR) * CALM : moment);
     }
 
     static Matrix4f parked() {

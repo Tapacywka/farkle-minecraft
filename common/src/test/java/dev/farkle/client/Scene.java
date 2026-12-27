@@ -146,8 +146,8 @@ abstract class Scene {
 
         Turn(int seed, boolean hurried) {
             super("turn " + seed + (hurried ? "h" : ""));
-            pace = hurried ? .62f : 1;
-            carrying = hurried ? .72f : 1;
+            pace = Tempo.time(hurried ? .72f : .95f);
+            carrying = Tempo.time(hurried ? .85f : 1.3f);
             var motion = new DiceMotion(new Random(seed), 63, true, List.of());
             for (int i = 0; i < 6; i++) dice[i] = motion.tracks[i].position(motion.duration).setComponent(1, Board.DIE / 2);
             var rng = new Random(seed * 31L + 7);
@@ -159,7 +159,7 @@ abstract class Scene {
             sweep = carry + Math.round((QuietHands.TAKE + QuietHands.CARRY + QuietHands.LEAVE) * carrying);
             Vector3f[] rest = dice.clone();
             for (int die : picked) rest[die] = null;
-            gather = new DiceGather(sweep, rest, false, hurried ? 1.2f : DiceGather.CALM);
+            gather = new DiceGather(sweep, rest, false, hurried ? DiceGather.QUICK : DiceGather.CALM);
             start = gather.at(gather.duration);
         }
 
@@ -169,7 +169,7 @@ abstract class Scene {
 
         @Override
         Handwork at(long now) {
-            if (now < QUIET || now >= start + 2900) return null;
+            if (now < QUIET || cycleTime(now) >= CupThrow.DURATION) return null;
             if (touched < contact.length && now >= touch(touched)) {
                 contact[touched] = now + hands.touch(dice[picked.get(touched)], .05f, pace, now);
                 touched++;
@@ -180,7 +180,7 @@ abstract class Scene {
             for (int i = 0; i < row.size(); i++) {
                 if (i != 0 && i != row.size() - 1) continue;
                 Vector3f from = row.get(i), to = new Vector3f((i - 2) * .17f - .25f, Board.DIE / 2, (float) Board.KEPT_ROW);
-                hands.carry(from, to, true, row.size() == 1 ? from.x < 0 : i == 0, carrying, now);
+                hands.carry(from, to, true, i == 0, carrying, now);
             }
             return this;
         }
@@ -199,7 +199,7 @@ abstract class Scene {
             }
             if (now >= carry) {
                 return now >= carry + QuietHands.TAKE * carrying && now <= sweep - QuietHands.LEAVE * carrying
-                        && (picked.size() > 1 || dice[picked.getFirst()].x < 0 == left);
+                        && (left || picked.size() > 1);
             }
             for (int i = 0; i < touched; i++) {
                 // It lies beside the die it draws towards its owner.
@@ -226,7 +226,7 @@ abstract class Scene {
 
         @Override
         public float cycleTime(long now) {
-            return (now - start) / 1000f;
+            return CupCycle.outside((now - start) / 1000f);
         }
 
         @Override

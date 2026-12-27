@@ -24,7 +24,7 @@ class StakesTest {
         var stakes = new Stakes(BOTH, false, 7);
         var seated = new Seated(way, UNIT, 1);
         stakes.sit(side, way);
-        long end = 9000;
+        long end = 10_000;
         Vector3f[] before = new Vector3f[2];
         String who = "side " + side + ", " + winner + " wins, " + way + ": ";
         for (long now = 0; now < end; now += 16) {
@@ -43,7 +43,7 @@ class StakesTest {
                 boolean moves = before[i] != null && at.distance(before[i]) > 1e-4f;
                 before[i] = at;
                 // The loser pushes theirs as far as the middle.
-                boolean pushed = i != winner && now <= 3200 + QuietHands.TAKE + QuietHands.CARRY;
+                boolean pushed = i != winner && now <= 3200 + Stakes.CALM * (QuietHands.TAKE + QuietHands.CARRY);
                 int mover = now < 3200 || pushed ? i : winner;
                 if (!moves || mover != side) continue;
                 // Seen from the seat of the one who moves it.

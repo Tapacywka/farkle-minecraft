@@ -41,31 +41,32 @@ final class TableAudio {
     }
 
     void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard, boolean outside, boolean reloaded) {
-        Function<Float, Vec3> at = time -> toBoard.apply(CupCycle.throwPose(time, reloaded, outside)
-                .getTranslation(new Vector3f()));
+        Moments cup = (t, sound, volume) -> add(start + Math.round(CupCycle.shown(t, outside) * 1000), sound,
+                toBoard.apply(CupCycle.throwPose(t, reloaded, outside).getTranslation(new Vector3f())), volume);
         String inside = count == 1 ? "single" : "rattle";
         float load = .45f + .09f * count;
-        cup(start, .045f, "leather", .065f, at);
-        cup(start, CupThrow.SHAKE_UP, inside, .31f * load, at);
-        cup(start, CupThrow.SHAKE_BACK, inside, .4f * load, at);
-        cup(start, CupThrow.SECOND_UP, inside, .34f * load, at);
-        cup(start, CupThrow.SECOND_BACK, inside, .26f * load, at);
-        cup(start, CupThrow.FLIP, inside, .24f * load, at);
-        cup(start, CupThrow.SLAM, "slam", .46f + .13f * load, at);
+        cup.add(.045f, "leather", .065f);
+        cup.add(CupThrow.SHAKE_UP, inside, .31f * load);
+        cup.add(CupThrow.SHAKE_BACK, inside, .4f * load);
+        cup.add(CupThrow.SECOND_UP, inside, .34f * load);
+        cup.add(CupThrow.SECOND_BACK, inside, .26f * load);
+        cup.add(CupThrow.FLIP, inside, .24f * load);
+        cup.add(CupThrow.SLAM, "slam", .46f + .13f * load);
         // The rim hits first. The load then settles under the inverted cup.
-        cup(start, CupThrow.SLAM + .032f, inside, .29f * load, at);
-        cup(start, CupThrow.SWEEP, "rim", .052f, at);
-        cup(start, CupThrow.TURN, "single", .11f * load, at);
+        cup.add(CupThrow.SLAM + .032f, inside, .29f * load);
+        cup.add(CupThrow.SWEEP, "rim", .052f);
+        cup.add(CupThrow.TURN, "single", .11f * load);
         if (count > 1) {
-            add(start + Math.round(CupThrow.SPILL_START * 1000), "spill",
+            add(start + Math.round(CupCycle.shown(CupThrow.SPILL_START, outside) * 1000), "spill",
                     toBoard.apply(new Vector3f(CupThrow.SPILL)), .24f * load);
         }
-        cup(start, CupThrow.SET_DOWN, "down", .235f, at);
-        cup(start, CupThrow.RELEASE, "leather", .068f, at);
+        cup.add(CupThrow.SET_DOWN, "down", .235f);
+        cup.add(CupThrow.RELEASE, "leather", .068f);
     }
 
-    private void cup(long start, float t, String sound, float volume, Function<Float, Vec3> at) {
-        add(start + Math.round(t * 1000), sound, at.apply(t), volume);
+    /** Sounds of the cup at some moments of a throw. */
+    private interface Moments {
+        void add(float t, String sound, float volume);
     }
 
     void impacts(long start, DiceMotion motion, int count, Function<Vector3f, Vec3> toBoard) {

@@ -64,8 +64,8 @@ public final class SeatedModel {
     // Table space has x and y the other way round.
     static BentLimb.Bend bend(Torso torso, Limb limb, Vector3f outer) {
         Vector3f at = limb.start();
-        var pivot = new Vector3f(-at.x, torso.waist().y + 12 * torso.unit() - at.y, at.z - torso.waist().z).div(16
-                * torso.unit());
+        var pivot = new Vector3f(torso.waist().x - at.x, torso.waist().y + 12 * torso.unit() - at.y, at.z - torso.waist().z)
+                .div(16 * torso.unit());
         return BentLimb.Bend.towards(pivot, limb.upper().mul(-1, -1, 1), new Vector3f(limb.out()).mul(-1, -1, 1), outer,
                 limb.bend());
     }

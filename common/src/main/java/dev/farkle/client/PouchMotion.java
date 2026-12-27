@@ -21,8 +21,9 @@ final class PouchMotion {
     static final int GRAB = 300, SET = 840, READY = 2980;
     /** A calm person takes this much longer for it than the figures here say. */
     static final float PACE = 1.25f;
-    /** Milliseconds until the dice can be chosen. */
-    static final int OPENING = Math.round(READY * PACE);
+    /** Another person reaches for it and brings it to the table in so many milliseconds, and then takes this much longer. */
+    private static final int REACH = Tempo.ms(820), BRING = Tempo.ms(1950);
+    private static final float CALM = Tempo.time(1.45f);
     /** Both hands are at the neck; it is open; the left one has the pouch from above; dice fall out of it; it lies aside. */
     static final int NECK = 1020, OPEN = 1360, GRIP = 1550, POUR = 1800, LAID = 2650;
     static final float HALF = Board.DIE / 2;
@@ -78,6 +79,22 @@ final class PouchMotion {
     /** The six dice for the match lie along the edge, between the others and the owner. */
     static Vector3f row(int i) {
         return new Vector3f((i - 2.5f) * .165f - .14f, HALF, (float) Board.KEPT_ROW);
+    }
+
+    /** The moment of the opening after so many milliseconds. @param outside whether another person does it */
+    static float moment(float ms, boolean outside) {
+        if (!outside) return ms / PACE;
+        Home seat = Home.seat(BELT);
+        return ms < REACH ? ms * seat.from / REACH : ms < BRING ? Mth.map(ms, REACH, BRING, seat.from, seat.set)
+                : seat.set + (ms - BRING) / CALM;
+    }
+
+    /** The other way round: the milliseconds until this moment. */
+    static int ms(float moment, boolean outside) {
+        if (!outside) return Math.round(moment * PACE);
+        Home seat = Home.seat(BELT);
+        return Math.round(moment < seat.from ? moment * REACH / seat.from : moment < seat.set ? Mth.map(moment, seat.from, seat.set,
+                REACH, BRING) : BRING + (moment - seat.set) * CALM);
     }
 
     // --- the pouch ---
@@ -328,14 +345,17 @@ final class PouchMotion {
     /**
      * A die of the pouch changes places with an ordinary one, which is held clear until the other wrist has withdrawn. Taken
      * back, both go the same ways.
+     *
+     * @param pace above 1 for somebody who takes more time
      */
-    record Exchange(int special, int ordinary, int place, long start, boolean taking) {
+    record Exchange(int special, int ordinary, int place, long start, boolean taking, float pace) {
         static final int END = 1700;
+        static final float CALM = Tempo.time(1.85f);
         private static final int HOUSE_UP = 290, PERSONAL_UP = 380, PERSONAL_DOWN = 930, HOUSE_DOWN = 1400;
 
         // A longer reach takes more time.
         int duration() {
-            return 1700 + Math.round(420 * spot(special).distance(row(place)));
+            return Math.round(pace * (1700 + 420 * spot(special).distance(row(place))));
         }
 
         boolean active(long now) {

@@ -25,6 +25,14 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
   stake. Players who have left the server read it when they are back.
 
 ### Changed
+- **Nobody slides to the table any more.** People walk up to the side of their stool, lean on something, bring their weight
+  over and put one foot after the other in its place. They leave to the same side. Each of the eight ways to sit has its
+  own way to sit down and to get up, also at a board on the floor. When there is a wall on one side they take the other one.
+- People of other mods walk up to the side of their stool instead of standing where it will be.
+- **Other people take their time**: they open and pack their pouch, exchange dice, move stakes, pick dice and set the cup
+  aside at the pace of real people. A match begins when everybody is on their seat. Your own hands are as quick as before.
+- Your own view takes two steps to the table instead of flying there. The setting “The view follows a throw” turns
+  that off, too.
 - The table takes the pouch in the hand, also when it is empty. Only without one it looks for a pouch with dice in the
   inventory.
 - The pouch is smaller in the inventory, so that it fits into its slot.
@@ -32,6 +40,7 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 
 ### Fixed
 - At a table the cuff of a sleeve or the edge of a boot no longer shows as a stripe on a sharply bent elbow or knee.
+- The elbows of people at a table no longer tremble when they touch its edge.
 
 ## [0.3.0] - 2026-12-26
 

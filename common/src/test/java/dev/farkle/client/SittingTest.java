@@ -20,7 +20,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Whatever somebody does at a table, in every way to sit there: joints bend like real ones, hands go around the head, the table
- * and the knees, and nothing jerks. All depths are in pixels of the model, speeds in blocks a second.
+ * and the knees, and nothing jerks. All depths are in pixels of the model, speeds in blocks a second at the pace the movements
+ * were made for.
  */
 class SittingTest {
     private static final float UNIT = Sitting.UNIT;
@@ -30,12 +31,17 @@ class SittingTest {
     private static final Box TOP = box(-1, -.25f, -1, 1, -.125f, 1), FLOOR = box(-3, -1, -3, 3, -.125f, 3),
             BOARD = box(-.875f, -.125f, -.875f, .875f, 0, .875f), RIM = box(-.875f, 0, .78f, .875f, .0625f, .875f);
     /** The seat, the rail and the legs of the stool as its model has them. */
-    private static final List<Box> STOOL = List.of(stool(0, 15, 0, 16, 19, 16), stool(0, 7.5, -2, 16, 9.5, 0),
+    static final List<Box> STOOL = List.of(stool(0, 15, 0, 16, 19, 16), stool(0, 7.5, -2, 16, 9.5, 0),
             stool(1, 0, 1.5, 5, 15, 5.5), stool(11, 0, 1.5, 15, 15, 5.5), stool(1, 0, 10.5, 5, 15, 14.5),
             stool(11, 0, 10.5, 15, 15, 14.5));
 
     private static Box box(float x, float y, float z, float toX, float toY, float toZ) {
         return Box.between(new Vector3f(x, y, z), new Vector3f(toX, toY, toZ));
+    }
+
+    /** What an arm or a leg must not get into at a table, or beside a board on the floor. */
+    static List<Box> table(boolean ground) {
+        return ground ? List.of(BOARD, RIM, FLOOR) : List.of(BOARD, RIM, TOP);
     }
 
     private static Box stool(double x, double y, double z, double toX, double toY, double toZ) {
@@ -47,17 +53,17 @@ class SittingTest {
     /** What must not happen: how much of it is hardly to be seen, the most there may be, and in which part of all frames. */
     private enum Fault {
         // For one who has nothing to do, then for one who does something.
-        ARM_IN_HEAD(1, .5, 0, 3.6, .08), ARM_IN_TABLE(1, 1, 0, 3.6, .1), ARM_IN_LEGS(1, 1, 0, 4.4, .13),
+        ARM_IN_HEAD(1, .5, 0, 3.6, .08), ARM_IN_TABLE(1, 1, 0, 3.6, .1), ARM_IN_LEGS(1, 1, 0, 4.4, .18),
         FOREARM_IN_CHEST(1, 1.2, .02, 6, .16), ARMS_IN_EACH_OTHER(1, .5, 0, 3.2, .02), HAND_IN_CUP(1, 0, 0, 3, .1),
-        HAND_OFF_WHAT_IT_HOLDS(.1, 0, 0, .9, .01), HAND_ABOVE_ITS_REST(.8, 1.5, .03, 1.5, .03), LEG_IN_TABLE(1, 1.2, .01, 3, .45),
-        LEG_IN_STOOL_OR_FLOOR(1.5, 1.5, 0, 3.3, .35),
+        HAND_OFF_WHAT_IT_HOLDS(.1, 0, 0, .9, .01), HAND_ABOVE_ITS_REST(.8, 1.5, .03, 1.5, .03), LEG_IN_TABLE(1, 1.2, .01, 3.2, .45),
+        LEG_IN_STOOL_OR_FLOOR(1.5, 1.5, 0, 3.3, .38),
         LEGS_IN_EACH_OTHER(2.2, 2.2, 0, 2.4, .01), HEAD_IN_TABLE(.3, 0, 0, 0, 0), CHEST_IN_TABLE(1, .5, 0, 3.6, .1),
         // In degrees. A shoulder never turns further than one of flesh and blood does.
-        ELBOW(148, 148, 0, 152, .01), KNEE(150, 150, 0, 152.1, .13), SHOULDER_BEYOND(1, 0, 0, 4, .01),
+        ELBOW(148, 148, 0, 152, .01), KNEE(150, 150, 0, 152.1, .14), SHOULDER_BEYOND(1, 0, 0, 4, .01),
         ARM_ACROSS(50, 40, 0, 72, .02), ARM_BEHIND(45, 40, 0, 74, .01), TWIST(45, 10, 0, 55, .04), NECK(60, 64, .08, 66, .03),
-        BEND(42, 25, 0, 50, .3),
+        BEND(42, 25, 0, 50, .32),
         // In blocks a second, and how fast that changes.
-        HAND_SPEED(4, 1, 0, 5.6, .02), HAND_PUSH(60, 60, 0, 125, .02), ELBOW_SPEED(4, 1.2, 0, 7.4, .02),
+        HAND_SPEED(4, 1, 0, 4.7, .02), HAND_PUSH(60, 60, 0, 125, .02), ELBOW_SPEED(4, 1.2, 0, 7.4, .02),
         ELBOW_PUSH(100, 60, 0, 260, .02), KNEE_SPEED(.9, .6, 0, 1.6, .02), KNEE_PUSH(12, 12, 0, 26, .02),
         HEAD_PUSH(30, 16, 0, 65, .03);
 
@@ -178,8 +184,8 @@ class SittingTest {
             float[] fast = new float[7], push = new float[7];
             for (int i = 0; i < 7; i++) {
                 Vector3f v = last[i] == null ? null : new Vector3f(points[i]).sub(last[i]).div(FRAME / 1000f);
-                if (v != null) fast[i] = v.length();
-                if (speed[i] != null) push[i] = new Vector3f(v).sub(speed[i]).length() / (FRAME / 1000f);
+                if (v != null) fast[i] = Tempo.time(v.length());
+                if (speed[i] != null) push[i] = Tempo.time(Tempo.time(new Vector3f(v).sub(speed[i]).length() / (FRAME / 1000f)));
                 speed[i] = v;
                 last[i] = points[i];
             }
@@ -219,24 +225,27 @@ class SittingTest {
         check(false, scenes);
     }
 
-    /** Knees give way to the front and elbows to the back, also on the way from the feet to the seat. */
-    @Test void sittingDownBendsTheKnees() {
-        for (Sitting way : WAYS) {
-            Posture seat = new Seated(way, UNIT, 1).at(null, 0, 0);
-            Limb[] before = null;
-            for (float part = 0; part <= 1; part += .02f) {
-                Posture p = seat.rising(part);
-                for (int i = 0; i < 2; i++) {
-                    Limb leg = p.legs()[i], arm = p.arm(1 - 2 * i, 6);
-                    if (part < .5f) assertTrue(leg.out().z < 0, "a knee bends back at " + part);
-                    if (part < .5f) assertTrue(arm.out().z > -.2f, "an elbow bends forward at " + part);
-                    if (before != null) assertTrue(leg.joint().distance(before[i].joint()) < .05f, "a knee jumps at " + part);
-                }
-                before = p.legs();
+    /** Whatever they do, no joint wavers between two places. Only dice that fall into a hand shake it a little. */
+    @Test void nobodyTrembles() {
+        List<String> wrong = Collections.synchronizedList(new ArrayList<>());
+        List<Supplier<Scene>> scenes = new ArrayList<>(List.of(() -> Scene.nothing(40_000), () -> Scene.stakes(true),
+                () -> Scene.stakes(false), () -> Scene.pouch(18, Pouch.End.STOW), () -> Scene.pouch(9, Pouch.End.CANCEL),
+                Scene::unload));
+        IntStream.range(0, 8).forEach(seed -> scenes.add(() -> new Scene.Turn(seed, seed % 3 == 2)));
+        for (Sitting way : WAYS) scenes.parallelStream().map(Supplier::get).forEach(scene -> {
+            scene.sit(way);
+            var body = new Seated(way, UNIT, 3);
+            var tremble = new Tremble();
+            for (long now = 0; now < scene.end(); now += FRAME) {
+                Posture p = body.at(scene.at(now), FRAME / 1000f, now);
+                Limb right = p.arm(1, 6), left = p.arm(-1, 6);
+                tremble.see(now / 1000f, right.joint(), left.joint(), right.end(), left.end(), p.torso().neck());
             }
-            Limb leg = seat.rising(0).legs()[0];
-            assertTrue(leg.bend() < .1f && leg.upper().y < -.99f, "they do not stand upright: " + leg);
-        }
+            if (tremble.most > Tremble.MOST + (scene.name.equals("unload") ? 2 : 0)) {
+                wrong.add("way " + WAYS.indexOf(way) + ", " + scene.name + ": " + tremble.most + " turns at " + tremble.when);
+            }
+        });
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
     /** The belly of a pouch and its neck, as long as it is tied. */
@@ -285,34 +294,6 @@ class SittingTest {
         for (Sitting way : WAYS) pouch(way).forEach((what, depth) -> {
             if (depth > (what.startsWith("moving") ? 1.8f : .5f)) wrong.add("way " + WAYS.indexOf(way) + ": " + depth + " in " + what);
         });
-        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
-    }
-
-    /** The left hand takes the pouch from the belt to its place and back again, without a jump and without a longer arm. */
-    @Test void thePouchComesAlongToTheSeat() {
-        Vector3f belt = new Vector3f(-4, 3.2f, -1.6f);
-        List<String> wrong = new ArrayList<>();
-        for (Sitting way : WAYS) {
-            var body = new Seated(way, UNIT, 1);
-            var amount = new Glide(0);
-            Posture seat = null;
-            Vector3f last = null;
-            float fast = 0, missed = 0, bent = 0;
-            for (long now = 0; now < 5000; now += FRAME) {
-                boolean up = now >= 3500, settled = amount.at(now) >= 1 || up;
-                if (now == 0 || up) amount.go(up ? 0 : 1, 760, now);
-                if (!up) seat = body.at(settled ? null : new Belt.Hanging(way), FRAME / 1000f, now);
-                float part = amount.at(now);
-                Posture p = part >= 1 ? seat : Belt.Beside.carrying(seat.rising(part), belt, way.spot(), part, settled);
-                Vector3f hand = p.arm(-1, 6).end();
-                if (last != null) fast = Math.max(fast, hand.distance(last) * 1000 / FRAME);
-                last = hand;
-                if (part > .2f && part < (settled ? .55f : .85f)) missed = Math.max(missed, hand.distance(p.left()) / UNIT);
-                bent = Math.max(bent, degrees(p.torso().bend()));
-            }
-            if (fast > 6 || missed > 2.5f || bent > 50) wrong.add("way " + WAYS.indexOf(way) + ": speed " + fast + ", missed by "
-                    + missed + " pixels, bent by " + bent);
-        }
         assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 

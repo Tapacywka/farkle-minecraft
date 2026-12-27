@@ -87,16 +87,20 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         Props.pouch(make, 0, pose, buffers, light);
     }
 
-    /** The left hand stays with the pouch until its owner has sat down. */
-    record Hanging(Vector3f spot, Vector3f rest) implements Handwork {
-        Hanging(Sitting way) {
-            this(way.spot(), way.ready(false));
-        }
-
+    /**
+     * The left hand is where the pouch hangs by a seat, or on its way there.
+     *
+     * @param near how near to that it is, 0..1
+     */
+    record Hanging(Sitting way, float near) implements Handwork {
         @Override
         public Vector3f hand(boolean left, long now) {
-            var home = PouchMotion.Home.seat(spot);
-            return left ? PouchMotion.neck(PouchMotion.bag(home.from(), home), true, Grip.Arms.OTHERS) : new Vector3f(rest);
+            Vector3f rest = way.ready(left);
+            if (!left) return rest;
+            var home = PouchMotion.Home.seat(way.spot());
+            // Around the edge of the table.
+            return rest.lerp(PouchMotion.neck(PouchMotion.bag(home.from(), home), true, Grip.Arms.OTHERS), near)
+                    .add(0, 0, .4f * near * (1 - near));
         }
     }
 
@@ -106,14 +110,9 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
      * @param make  of the pouch
      * @param spot  its place there, see Sitting
      * @param inUse whether it is on the board or in their hands
-     * @param up    whether they have sat there already, so that they are getting up
+     * @param way   how far it is on its way from the belt to that place, 0..1
      */
-    record Beside(PouchKind make, Vector3f spot, boolean inUse, boolean up) {
-        // How far it is on its way from the belt.
-        private static float way(float amount, boolean up) {
-            return up ? Ease.smooth(amount, .1f, .55f) : Ease.smooth(amount, .2f, .85f);
-        }
-
+    record Beside(PouchKind make, Vector3f spot, boolean inUse, float way) {
         /** @param belt where it hangs on the belt, see place */
         private static Vector3f cord(Vector3f belt, Vector3f spot, Torso torso, float way) {
             return torso.turn().transform(new Vector3f(belt).sub(0, BELOW, 0).mul(torso.unit())).add(torso.waist())
@@ -121,22 +120,19 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
                     .add(-.2f * 4 * way * (1 - way), 0, 0);
         }
 
-        /** How this body gets up or sits down with the pouch in its left hand. */
-        static Posture carrying(Posture body, Vector3f belt, Vector3f spot, float amount, boolean up) {
-            float hold = up ? Ease.smooth(amount, 0, .1f) * (1 - Ease.smooth(amount, .55f, 1))
-                    : Ease.smooth(amount, 0, .2f) * (1 - Ease.smooth(amount, .85f, 1));
-            return body.holding(cord(belt, spot, body.torso(), way(amount, up)).add(-.07f, -.02f, 0), hold);
+        /** How this body brings the pouch to its place with its left hand. */
+        static Posture carrying(Posture body, Vector3f belt, Vector3f spot, float way, float hold) {
+            return hold <= 0 ? body : body.holding(cord(belt, spot, body.torso(), way).add(-.07f, -.02f, 0), hold);
         }
 
-        Posture carried(LivingEntity player, Posture body, float amount) {
-            return inUse ? body : carrying(body, place(player), spot, amount, up);
+        /** @param hold how firmly the hand holds it, 0..1 */
+        Posture carried(LivingEntity player, Posture body, float hold) {
+            return inUse ? body : carrying(body, place(player), spot, way, hold);
         }
 
         /** @param pose table space */
-        void render(LivingEntity player, Torso torso, float amount, float partialTick, PoseStack pose, MultiBufferSource buffers,
-                    int light) {
+        void render(LivingEntity player, Torso torso, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
             if (inUse || !(player instanceof Player person)) return;
-            float way = way(amount, up);
             // One that comes out of a pocket grows on the way.
             float size = Mth.lerp(way, PouchSlot.of(person).shown() ? SIZE * 16 * torso.unit() : 0, PouchMotion.SMALL);
             if (size <= 0) return;

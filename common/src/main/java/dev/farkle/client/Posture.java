@@ -52,21 +52,11 @@ record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f 
                 turn.transform(new Vector3f(0, 0, 1)), new Vector3f(wide, (to - from) / 2, deep).mul(unit));
     }
 
-    /** The same body on its way from standing upright, 0..1. */
-    Posture rising(float way) {
-        float unit = torso.unit();
-        Torso t = new Torso(torso.waist(), new Quaternionf().slerp(torso.turn(), way), unit);
-        Limb[] now = new Limb[2];
-        for (int i = 0; i < 2; i++) {
-            Vector3f hip = new Vector3f(legs[i].start()).lerp(standing(t.waist(), i == 0 ? 1 : -1, unit), 1 - way);
-            Vector3f foot = new Vector3f(hip).sub(0, 2 * Limb.HALF * unit, 0).lerp(legs[i].end(), way), leg = foot.sub(hip);
-            // A straight knee would give way with a jerk.
-            float straight = 2 * Limb.HALF * unit * (float) Math.cos(Math.min(Math.PI, 10 * way) / 2);
-            if (leg.length() < straight) leg.normalize(straight);
-            now[i] = Limb.bent(hip, leg.add(hip), new Vector3f(0, 0, -1).lerp(legs[i].out(), way), unit);
-        }
-        return new Posture(t, hips * way, hanging(t, 1).lerp(right, way), hanging(t, -1).lerp(left, way),
-                new Vector3f(BACK).lerp(rightElbow, way), new Vector3f(BACK).lerp(leftElbow, way), now, pitch, look);
+    /** Somebody who stands on the floor of table space with their arms hanging down. */
+    static Posture upright(float unit) {
+        Torso torso = new Torso(new Vector3f(0, 12 * unit, 0), new Quaternionf(), unit);
+        return new Posture(torso, 0, hanging(torso, 1), hanging(torso, -1), new Vector3f(BACK), new Vector3f(BACK),
+                standing(torso.waist(), unit), 0, 0);
     }
 
     /** The same body with its left hand on something else. The back bends to that side as far as it takes. */
@@ -80,6 +70,8 @@ record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f 
             if (bent.shoulder(-1, 6).distance(hand) > Torso.ARM * torso.unit()) low = tilt;
             else high = tilt;
         }
+        // It bends as firmly as the hand holds, so that nothing jerks when that begins.
+        if (high < .45f) bent = new Torso(torso.waist(), new Quaternionf().rotationZ(high * hold).mul(torso.turn()), torso.unit());
         return new Posture(bent, hips, right, hand, rightElbow, leftElbow, legs, pitch, look);
     }
 

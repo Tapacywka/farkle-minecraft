@@ -34,6 +34,7 @@ final class TableSetup {
         @Nullable PouchSpread spread;
         @Nullable CupUnload unload;
         long handled = Long.MIN_VALUE; // the pouch that has been shown already
+        long awaited = Long.MIN_VALUE; // one whose owner has not sat down yet
         long finished = -1;
         /** How much of the cup is there: it comes and goes with its owner. */
         final Glide shown = new Glide(0);
@@ -126,10 +127,14 @@ final class TableSetup {
             place.ownDice |= place.cup.isEmpty();
             Pouch pouch = sitter.pouch().orElse(null);
             if (pouch != null && pouch.opened() != place.handled && place.spread == null && place.unload == null) {
+                if (PlayerReach.comes(FarkleClient.body(sitter.player()))) {
+                    place.awaited = pouch.opened();
+                    continue;
+                }
                 place.handled = pouch.opened();
                 // One who comes by later finds it open already.
                 long age = Math.max(0, gameTime - pouch.opened()) * 50;
-                boolean late = age > 1500;
+                boolean late = age > 1500 && place.awaited != pouch.opened();
                 if (late && pouch.end() != Pouch.End.OPEN) continue;
                 place.packed = null;
                 place.finished = -1;

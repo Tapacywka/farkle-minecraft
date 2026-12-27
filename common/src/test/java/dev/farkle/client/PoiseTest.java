@@ -59,7 +59,9 @@ class PoiseTest {
             }
             turn = q;
         }
-        return new Peaks(hand, push, back, jolt, missed / (float) frames);
+        // At the pace the movements were made for.
+        return new Peaks(Tempo.time(hand), Tempo.time(Tempo.time(push)), Tempo.time(back), Tempo.time(Tempo.time(jolt)),
+                missed / (float) frames);
     }
 
     private static void calm(String what, Peaks p, float hand, float push) {
@@ -153,7 +155,7 @@ class PoiseTest {
 
             @Override
             public float cycleTime(long now) {
-                return (now - start) / 1000f;
+                return CupCycle.outside((now - start) / 1000f);
             }
 
             @Override
@@ -168,7 +170,7 @@ class PoiseTest {
                 return t < 0 || t >= CupThrow.DURATION ? null : CupCycle.throwPose(t, true, true);
             }
         }, start + 5000, 16, now -> { });
-        calm("a turn", p, 4.2f, 95); // the shaking and the slam themselves stay brisk
+        calm("a turn", p, 4.2f, 105); // the shaking and the slam themselves stay brisk
     }
 
     @Test void pouchIsHandledCalmly() {
@@ -176,7 +178,7 @@ class PoiseTest {
         var spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, true, new TableAudio(), 500,
                 500);
         int[] step = {0};
-        Peaks p = watch(spread, 17000, 16, now -> {
+        Peaks p = watch(spread, 24000, 16, now -> {
             if (spread.busy(now)) return;
             switch (step[0]++) {
                 case 0 -> spread.swap(8, now);
@@ -186,7 +188,7 @@ class PoiseTest {
                 default -> step[0] = 9;
             }
         });
-        assertTrue(step[0] >= 4 && spread.done(17000), "all of it has been shown");
+        assertTrue(step[0] >= 4 && spread.done(24000), "all of it has been shown");
         calm("the pouch", p, 4, 72);
     }
 

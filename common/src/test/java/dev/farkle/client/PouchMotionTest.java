@@ -16,8 +16,8 @@ class PouchMotionTest {
 
     @Test void allPairsExchangeAndUndoWithoutLosingEitherDie() {
         for (int i = 0; i < 18; i++) for (int j = 0; j < 6; j++) {
-            var take = new PouchMotion.Exchange(i, 18 + j, j, 0, true);
-            var undo = new PouchMotion.Exchange(i, 18 + j, j, 0, false);
+            var take = new PouchMotion.Exchange(i, 18 + j, j, 0, true, 1);
+            var undo = new PouchMotion.Exchange(i, 18 + j, j, 0, false, 1);
             int end = take.duration();
             assertTrue(take.position(false, 0).distance(PouchMotion.row(j)) < .0001f);
             assertTrue(take.position(true, 0).distance(PouchMotion.spot(i)) < .0001f);
@@ -337,7 +337,7 @@ class PouchMotionTest {
         }
         assertTrue(worst < .02f, "putting away: " + worst);
         for (int i = 0; i < 18; i++) for (int j = 0; j < 6; j++) {
-            var swap = new PouchMotion.Exchange(i, 18 + j, j, 0, true);
+            var swap = new PouchMotion.Exchange(i, 18 + j, j, 0, true, 1);
             for (int t = 0; t < swap.duration(); t += 40) {
                 float gap = shortBy(1, swap.wrist(!swap.left(true), t, PlayerReach.support(false)),
                         swap.wrist(swap.left(true), t, PlayerReach.support(true)), unit);
