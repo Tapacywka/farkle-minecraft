@@ -30,6 +30,9 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 - The pouch is smaller in the inventory, so that it fits into its slot.
 - The icon in the list of mods shows a die with the new textures.
 
+### Fixed
+- At a table the cuff of a sleeve or the edge of a boot no longer shows as a stripe on a sharply bent elbow or knee.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

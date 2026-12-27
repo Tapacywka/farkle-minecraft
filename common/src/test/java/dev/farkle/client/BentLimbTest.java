@@ -105,9 +105,10 @@ class BentLimbTest {
             var sides = limb.faces(false, 0, 0, -1).stream().filter(face -> Math.abs(face.getFirst().normal().y) < .5f).toList();
             for (var face : sides) LimbHalves.bend(face, bend, limb.extra() == 0, (c, above) -> {
                 float row = c.v() * limb.height() - limb.v() - 4;
-                // Nor does a shoe begin at the knee: those of a skin begin with the ninth row.
-                assertTrue(above ? row > -1e-3f && row < (limb.extra() < .5f ? 9 : 10) : row >= 6 && row < 12 + 1e-3f, above
-                        + " at " + bend + ": " + row);
+                // Nor does a cuff or a boot get to an elbow or a knee: beyond the hinge one sees the row next to it and no other.
+                boolean beyond = above || new Vector3f(c.at()).sub(bend.joint()).rotate(bend.lower().conjugate()).y < -1e-4f;
+                assertTrue(row > (above ? -1e-3f : 6 - 1e-6f) && row < (beyond ? 7 : 12) + 1e-3f, above + " at " + bend + ": "
+                        + row);
             });
         }
     }

@@ -5,14 +5,15 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 /**
  * Cuts whatever is drawn on a straight limb in two stiff halves and turns each with its half of the bend: the skin, a sleeve
- * or armour. Both halves go on beyond the hinge until their outer edges meet. There both show what belongs to the lower one,
- * so that a sleeve that ends above the elbow does not begin once more below it. The half that hangs on the body is whole, and
- * the other one goes into it.
+ * or armour. Both halves go on beyond the hinge until their outer edges meet. There both show the first row of the lower one,
+ * so that a sleeve that ends above the elbow does not begin once more below it, and no cuff gets to the elbow. The half that
+ * hangs on the body is whole, and the other one goes into it.
  */
 final class LimbHalves {
     /** A corner of a face: down along the limb from the start of its bend, and bent in the space of the model. */
@@ -41,6 +42,8 @@ final class LimbHalves {
     private static final float HALF = BentLimb.Bend.HALF, NEAR = 1e-5f;
     /** Sharper bends than this end in a small flat, because their outer edges would only meet in a long spike. */
     private static final float SHARPEST = 1.2f;
+    /** So much of the lower half is shown beyond the hinge, again and again: the row of pixels next to that. */
+    private static final float ROW = 1 / 16f;
     /** So much thinner the lower half of something is than the upper one, whose sides are in one plane with its own. */
     private static final float THINNER = .01f / 16;
 
@@ -105,30 +108,76 @@ final class LimbHalves {
             return;
         }
         boolean side = Math.abs(face.getFirst().normal.dot(axis)) > .5f;
-        List<Corner> above = cut(cut(face, at -> HALF + lap(side(at)) - at.y), at -> HALF + end(side(at)) - at.y);
         float up = HALF - face.stream().map(c -> c.at.y).min(Float::compare).orElseThrow(),
                 down = own.stream().map(c -> c.at.y - HALF).max(Float::compare).orElse(0f);
         boolean end = Math.abs(face.getFirst().normal.y) > .5f;
-        // Faces that go into the other half end at its surface: their edges would show as hairs in its sides.
-        if (side || end || !below) turn(above, true);
-        else beside(above, true, down);
-        if (!solid) own.replaceAll(c -> c.at(new Vector3f(c.at).fma(-THINNER * Math.signum(c.at.dot(axis)), axis), c.normal));
         boolean outer = flat && face.getFirst().normal.dot(bend.outer()) > .5f;
-        if (outer) flat(face, true);
+        for (var part : below ? rows(face, 1, down) : List.of(face)) {
+            List<Corner> above = cut(cut(part, at -> HALF + lap(side(at)) - at.y), at -> HALF + end(side(at)) - at.y);
+            // Faces that go into the other half end at its surface: their edges would show as hairs in its sides.
+            if (side || end || !below) turn(above, true);
+            else beside(above, true, down);
+            if (outer) flat(part, true);
+        }
+        if (!solid) own.replaceAll(c -> c.at(new Vector3f(c.at).fma(-THINNER * Math.signum(c.at.dot(axis)), axis), c.normal));
         if (!below) return;
-        List<Corner> mirrored = new ArrayList<>(own);
-        mirrored.replaceAll(c -> c.at(new Vector3f(c.at.x, 2 * HALF - c.at.y, c.at.z), new Vector3f(c.normal).mul(1, -1, 1)));
-        Collections.reverse(mirrored);
+        List<List<Corner>> parts = new ArrayList<>(List.of(own));
+        for (var part : rows(turned(own, HALF), -1, down)) {
+            parts.add(cut(cut(part, at -> at.y - HALF + lap(side(at))), at -> at.y - HALF + end(side(at))));
+            if (outer) flat(part, false);
+        }
         // Never so close to the hinge that the row above it could show.
         Corner far = Collections.max(own, (a, b) -> Float.compare(a.at.y, b.at.y));
-        for (var part : List.of(own, mirrored)) part.replaceAll(c -> Math.abs(c.at.y - HALF) > NEAR ? c : c.coloured(far));
-        List<Corner> beyond = cut(cut(mirrored, at -> at.y - HALF + lap(side(at))), at -> at.y - HALF + end(side(at)));
+        own.replaceAll(c -> Math.abs(c.at.y - HALF) > NEAR ? c : c.coloured(far));
         // Where the sides of both halves are in one plane, only the upper one is seen.
-        for (var part : List.of(own, beyond)) {
+        for (var part : parts) {
             if (up <= NEAR || end || side && !solid) turn(part, false);
             else beside(part, false, up);
         }
-        if (outer) flat(mirrored, false);
+    }
+
+    /**
+     * A face that goes on beyond the hinge with nothing but the row next to that, again and again. Each time it is turned
+     * around, so that its pixels do not look longer than they are.
+     *
+     * @param way  1 for one that goes on downwards, -1 for one that goes on upwards
+     * @param down how far it goes on
+     */
+    private List<List<Corner>> rows(List<Corner> face, int way, float down) {
+        List<Corner> part = cut(face, at -> ROW - way * (at.y - HALF)), next = cut(part, at -> way * (at.y - HALF));
+        if (next.isEmpty()) return List.of(face);
+        List<Corner> ends = List.copyOf(next);
+        // Never so close to the row after it that this could show.
+        for (var some : List.of(part, next)) some.replaceAll(c -> {
+            float along = way * (c.at.y - HALF);
+            return Math.abs(along) < NEAR || down > ROW && along > ROW - NEAR ? c.coloured(opposite(c, ends)) : c;
+        });
+        List<List<Corner>> parts = new ArrayList<>(List.of(part));
+        // No more of them than the longest side takes.
+        float far = Math.min(down, Math.max(lap(-reach), lap(reach)));
+        for (int i = 1; i * ROW < far - NEAR; i++) {
+            next = turned(next, HALF + way * i * ROW);
+            parts.add(cut(next, at -> down - way * (at.y - HALF)));
+        }
+        return parts;
+    }
+
+    // The corner at the other end of the same side.
+    private static Corner opposite(Corner c, List<Corner> face) {
+        return Collections.max(face, Comparator.comparingDouble(o -> Math.abs(o.at.y - c.at.y) - Math.abs(o.at.x - c.at.x)
+                - Math.abs(o.at.z - c.at.z)));
+    }
+
+    // Half a turn in its own plane, around the middle of its width at this height.
+    private static List<Corner> turned(List<Corner> face, float at) {
+        Vector3f low = new Vector3f(face.getFirst().at), high = new Vector3f(low);
+        for (Corner c : face) {
+            low.min(c.at);
+            high.max(c.at);
+        }
+        List<Corner> turned = new ArrayList<>(face);
+        turned.replaceAll(c -> c.at(new Vector3f(low.x + high.x - c.at.x, 2 * at - c.at.y, low.z + high.z - c.at.z), c.normal));
+        return turned;
     }
 
     // What the other half, which is this long, leaves to be seen of a face of this one: beside it, and beyond both its ends.
