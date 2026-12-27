@@ -1,11 +1,14 @@
 package dev.farkle.client;
 
+import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -51,7 +54,7 @@ class SittingTest {
         LEGS_IN_EACH_OTHER(2.2, 2.2, 0, 2.4, .01), HEAD_IN_TABLE(.3, 0, 0, 0, 0), CHEST_IN_TABLE(1, .5, 0, 3.6, .1),
         // In degrees. A shoulder never turns further than one of flesh and blood does.
         ELBOW(148, 148, 0, 152, .01), KNEE(150, 150, 0, 152.1, .13), SHOULDER_BEYOND(1, 0, 0, 4, .01),
-        ARM_ACROSS(50, 40, 0, 72, .02), ARM_BEHIND(45, 40, 0, 62, .01), TWIST(45, 10, 0, 55, .04), NECK(60, 64, .08, 66, .03),
+        ARM_ACROSS(50, 40, 0, 72, .02), ARM_BEHIND(45, 40, 0, 74, .01), TWIST(45, 10, 0, 55, .04), NECK(60, 64, .08, 66, .03),
         BEND(42, 25, 0, 50, .3),
         // In blocks a second, and how fast that changes.
         HAND_SPEED(4, 1, 0, 5.6, .02), HAND_PUSH(60, 60, 0, 125, .02), ELBOW_SPEED(4, 1.2, 0, 7.4, .02),
@@ -234,6 +237,83 @@ class SittingTest {
             Limb leg = seat.rising(0).legs()[0];
             assertTrue(leg.bend() < .1f && leg.upper().y < -.99f, "they do not stand upright: " + leg);
         }
+    }
+
+    /** The belly of a pouch and its neck, as long as it is tied. */
+    private static Box[] leather(PouchMotion.Bag bag) {
+        Box[] parts = new Box[2];
+        for (int i = 0; i < 2; i++) {
+            float low = PouchMotion.HEM * i * 9.5f / 16, high = PouchMotion.HEM * (i == 0 ? 9.5f : 16) / 16;
+            float wide = bag.size() * PouchMotion.HEM * (i == 0 ? 7 : 4.5f) / 16;
+            parts[i] = new Box(bag.point(new Vector3f(0, (low + high) / 2, 0)), bag.turn().transform(new Vector3f(1, 0, 0)),
+                    bag.turn().transform(new Vector3f(0, 1, 0)), bag.turn().transform(new Vector3f(0, 0, 1)),
+                    new Vector3f(wide, bag.size() * (high - low) / 2, wide));
+        }
+        return parts;
+    }
+
+    /** How deep a pouch is in other things while it is by the seat, and on its way to the board and back. */
+    static Map<String, Float> pouch(Sitting way) {
+        Map<String, Float> most = new TreeMap<>();
+        Seated body = new Seated(way, UNIT, 3);
+        List<Box> table = way.floor() ? List.of(BOARD, RIM) : List.of(BOARD, RIM, TOP), seat = way.floor() ? List.of() : STOOL;
+        var spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1),
+                Scene.NEAR, true, new TableAudio(), 4000, 4000);
+        for (long now = 0; now < 16_000; now += FRAME) {
+            boolean idle = now < 4000 || spread.done(now);
+            if (now >= 8000 && !spread.closing()) spread.close(Pouch.End.CANCEL, now);
+            Posture p = body.at(idle ? null : spread, FRAME / 1000f, now);
+            boolean out = !idle && spread.out(now);
+            if (out && spread.bag(now).loose() > .02f) continue;
+            Box[] bag = leather(out ? spread.bag(now) : PouchMotion.bag(0, PouchMotion.Home.seat(way.spot())));
+            Limb[] legs = p.legs();
+            List<Box> flesh = Stream.of(legs).flatMap(leg -> Stream.of(leg.boxes(4, UNIT))).toList();
+            String when = out ? "moving, " : "";
+            most.merge(when + "legs", shared(bag, flesh), Math::max);
+            most.merge(when + "seat", shared(bag, seat), Math::max);
+            most.merge(when + "table", shared(bag, table), Math::max);
+            most.merge(when + "chest", shared(bag, List.of(p.chest())), Math::max);
+            if (idle && now > 14_000) most.merge("arms", Math.max(shared(bag, List.of(p.arm(1, 6).boxes(4, UNIT))),
+                    shared(bag, List.of(p.arm(-1, 6).boxes(4, UNIT)))), Math::max);
+        }
+        return most;
+    }
+
+    /** The pouch hangs or stands where nothing else is, and passes over the edge of the table. */
+    @Test void thePouchHasItsOwnPlace() {
+        List<String> wrong = new ArrayList<>();
+        for (Sitting way : WAYS) pouch(way).forEach((what, depth) -> {
+            if (depth > (what.startsWith("moving") ? 1.8f : .5f)) wrong.add("way " + WAYS.indexOf(way) + ": " + depth + " in " + what);
+        });
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+    }
+
+    /** The left hand takes the pouch from the belt to its place and back again, without a jump and without a longer arm. */
+    @Test void thePouchComesAlongToTheSeat() {
+        Vector3f belt = new Vector3f(-4, 3.2f, -1.6f);
+        List<String> wrong = new ArrayList<>();
+        for (Sitting way : WAYS) {
+            var body = new Seated(way, UNIT, 1);
+            var amount = new Glide(0);
+            Posture seat = null;
+            Vector3f last = null;
+            float fast = 0, missed = 0, bent = 0;
+            for (long now = 0; now < 5000; now += FRAME) {
+                boolean up = now >= 3500, settled = amount.at(now) >= 1 || up;
+                if (now == 0 || up) amount.go(up ? 0 : 1, 760, now);
+                if (!up) seat = body.at(settled ? null : new Belt.Hanging(way), FRAME / 1000f, now);
+                float part = amount.at(now);
+                Posture p = part >= 1 ? seat : Belt.Beside.carrying(seat.rising(part), belt, way.spot(), part, settled);
+                Vector3f hand = p.arm(-1, 6).end();
+                if (last != null) fast = Math.max(fast, hand.distance(last) * 1000 / FRAME);
+                last = hand;
+                if (part > .2f && part < (settled ? .55f : .85f)) missed = Math.max(missed, hand.distance(p.left()) / UNIT);
+                bent = Math.max(bent, degrees(p.torso().bend()));
+            }
+            if (fast > 6 || missed > 2.5f || bent > 50) wrong.add("way " + WAYS.indexOf(way) + ": speed " + fast + ", missed by "
+                    + missed + " pixels, bent by " + bent);
+        }
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
     /** The feet stay where they are while their owner gets up to reach further. */

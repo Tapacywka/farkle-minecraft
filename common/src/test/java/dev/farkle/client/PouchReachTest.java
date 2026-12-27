@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -20,7 +21,7 @@ class PouchReachTest {
         float worst = 0;
         for (int die = 0; die < 18; die++) {
             long now = 10_000;
-            var spread = new PouchSpread(Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0),
+            var spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(18, DieKind.LUCKY), 0),
                     new TableSide(Vec3.ZERO, new Quaternionf()), true, new TableAudio(), 0, now);
             assertFalse(spread.busy(now));
             spread.lift(die, now);

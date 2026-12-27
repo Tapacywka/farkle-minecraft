@@ -1,0 +1,4 @@
+{
+  "entities": ["player"],
+  "slots": ["legs/dice_pouch"]
+}

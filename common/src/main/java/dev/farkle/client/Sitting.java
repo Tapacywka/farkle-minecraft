@@ -20,11 +20,11 @@ import java.util.List;
  * @param rest    the same with nothing to do
  * @param ready   where the hands lie between two things to do during a move, the right one first
  * @param idle    where they lie with nothing to do
- * @param belt    where the pouch hangs, in table space
+ * @param spot    where the bottom of the pouch is, on the side of the stool or beside them on the floor
  * @param lap     where they lay down and take up what they play for
  */
 record Sitting(boolean floor, float height, float back, float turn, float lean, float bow, float up, float near, Leg[] work,
-               Leg[] rest, Hand[] ready, Hand[] idle, Vector3f belt, Vector3f lap) {
+               Leg[] rest, Hand[] ready, Hand[] idle, Vector3f spot, Vector3f lap) {
     /** The heights the feet stand on: the rail of the stool and the floor under a board that lies on it. */
     static final float RAIL = -.7187f, FLOOR = -.125f;
     static final float UNIT = PlayerReach.SCALE / 16;
@@ -79,14 +79,19 @@ record Sitting(boolean floor, float height, float back, float turn, float lean, 
 
     private static Sitting stool(double turn, double lean, double bow, Leg[] work, Leg[] rest, Hand... idle) {
         return new Sitting(false, 0, 0, (float) turn, (float) lean, (float) bow, PlayerReach.RISE, .22f, work, rest, EDGE, idle,
-                at(-.37, -.33, 1.19), at(-.38, -.13, 1.1));
+                at(-.41, -.65, 1.19), at(-.38, -.13, 1.1));
+    }
+
+    /** The same with the pouch somewhere else. */
+    Sitting with(Vector3f spot) {
+        return new Sitting(floor, height, back, turn, lean, bow, up, near, work, rest, ready, idle, spot, lap);
     }
 
     /** Half turned away, one arm on the table and one foot beside the rail. */
     static final Sitting ASIDE = stool(.5, .05, .12, new Leg[]{RIGHT, LEFT}, new Leg[]{
             leg(2.13, at(1.2, 1.15, -5), at(-.2, .5, -1)),
             leg(-2.13, at(-5.9, 1.4, -3.2), at(-.9, .5, -.7)).playing(-.3, .2, -.9) },
-            on(.03, .21, .87), thigh(-1, .9, -.4, 4.6, -.6));
+            on(.03, .21, .87), thigh(-1, .9, -.4, 4.6, -.6)).with(at(-.41, -.65, 1.3));
     /** Leaning back, one leg hanging. */
     static final Sitting BACK = stool(0, -.21, .1, new Leg[]{RIGHT, LEFT}, new Leg[]{
             RIGHT, leg(-2.13, at(-2.6, 1.8, -6.8), at(-.2, .9, -.5)).playing(0, .5, -1.3) },
@@ -104,29 +109,29 @@ record Sitting(boolean floor, float height, float back, float turn, float lean, 
                 on(-.152, .205, .88));
     }
 
-    private static Sitting floor(double height, double back, double lean, double bow, double up, double near, Vector3f belt,
+    private static Sitting floor(double height, double back, double lean, double bow, double up, double near, Vector3f spot,
                                  Vector3f lap, Leg right, Leg left, Hand... hands) {
         Leg[] legs = {right, left};
         return new Sitting(true, (float) height, (float) back, 0, (float) lean, (float) bow, (float) up, (float) near, legs, legs,
-                hands, hands, belt, lap);
+                hands, hands, spot, lap);
     }
 
     private static final Leg KNEEL_RIGHT = leg(2.13, at(2.3, 2.3, 1.2), at(.1, -.1, -1)),
             KNEEL_LEFT = leg(-2.13, at(-2.3, 2.3, 1.2), at(-.1, -.1, -1));
-    private static final Vector3f LOW_BELT = at(-.34, .17, 1.27), HIGH_BELT = at(-.37, .16, 1.19);
+    private static final Vector3f WIDE = at(-.56, FLOOR, 1.13), NARROW = at(-.44, FLOOR, 1.13);
     /** The legs crossed. */
-    static final Sitting CROSSED = floor(4, 1.2, .1, .25, .1, .17, LOW_BELT, at(-.36, .2, 1.14),
+    static final Sitting CROSSED = floor(4, 1.2, .1, .25, .1, .17, WIDE, at(-.36, .2, 1.14),
             leg(1.1, at(.2, 2, -3.85), at(1, .3, 0)).low(),
             leg(-1.1, at(-2.9, 2, -3.85), at(-1, .3, -.25)).low(), thigh(1, 1, .4, 4, -.6), thigh(-1, 1, -.4, 4.1, -.6));
     /** On both heels. */
-    static final Sitting HEELS = floor(6, 0, .03, .25, .07, .22, HIGH_BELT, at(-.36, .24, 1.1), KNEEL_RIGHT, KNEEL_LEFT,
+    static final Sitting HEELS = floor(6, 0, .03, .25, .07, .22, NARROW, at(-.36, .24, 1.1), KNEEL_RIGHT, KNEEL_LEFT,
             thigh(1, .6, 2.4, 5.1, -1.1), thigh(-1, .6, -2.4, 5.1, -1.1));
     /** One knee up and an arm over it, the other leg on the floor. */
-    static final Sitting KNEE_UP = floor(4, 1.2, .12, .22, .1, .17, LOW_BELT, at(-.36, .2, 1.14),
+    static final Sitting KNEE_UP = floor(4, 1.2, .12, .22, .1, .17, WIDE, at(-.36, .2, 1.14),
             leg(2.13, at(3.1, 1.2, -3.4), at(.1, 1, 0)).low(),
             leg(-1.1, at(-1.6, 2, -3.8), at(-1, .3, -.2)).low(), thigh(1, 1, 0, 2.7, -2.6), thigh(-1, 1, -.3, 3.9, -.6));
     /** On one knee, the other foot on the floor. */
-    static final Sitting ONE_KNEE = floor(6.2, 0, .06, .24, .07, .22, HIGH_BELT, at(-.36, .24, 1.1),
+    static final Sitting ONE_KNEE = floor(6.2, 0, .06, .24, .07, .22, NARROW, at(-.36, .24, 1.1),
             leg(2.13, at(4.2, 1.3, -3), at(.9, .9, -.6)),
             KNEEL_LEFT, thigh(1, .95, 0, 4.4, -.4), thigh(-1, .6, -2.4, 5.1, -1.1));
 

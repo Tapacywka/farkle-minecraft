@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -67,6 +68,7 @@ class ResourcesTest {
         for (DieKind kind : DieKind.values()) {
             assertTrue(english.has("item.farkle." + kind.id()) && english.has("farkle.die." + kind.id()), kind.id());
         }
+        for (PouchKind kind : PouchKind.values()) assertTrue(english.has("item.farkle." + kind.id()), kind.id());
     }
 
     private static JsonObject language(String name) throws IOException {

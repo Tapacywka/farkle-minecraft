@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -172,7 +173,7 @@ class PoiseTest {
 
     @Test void pouchIsHandledCalmly() {
         var side = new TableSide(new Vec3(0, 0, 0), new Quaternionf());
-        var spread = new PouchSpread(Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, true, new TableAudio(), 500,
+        var spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, true, new TableAudio(), 500,
                 500);
         int[] step = {0};
         Peaks p = watch(spread, 17000, 16, now -> {

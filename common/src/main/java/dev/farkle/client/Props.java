@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -23,6 +24,8 @@ public final class Props {
     private static final ResourceLocation SHADOW = FarkleMod.id("textures/entity/contact.png");
     /** The height of the seat of a stool, and how much of its cube that is. */
     static final float SEAT = 9 / 16f, STOOL = SEAT * 16 / 19;
+    /** How far the peg on its side stands out. */
+    private static final float PEG = 5 * STOOL / 16;
 
     private Props() {
     }
@@ -57,56 +60,64 @@ public final class Props {
      *
      * @param loose 0 = tied, 1 = its mouth is open
      */
-    static void pouch(float loose, PoseStack pose, MultiBufferSource buffers, int light) {
-        var model = loose < .25f ? TableModels.POUCH : loose < .75f ? TableModels.LOOSE_POUCH : TableModels.OPEN_POUCH;
-        draw(model, PouchMotion.HEM, 0, pose, buffers, light);
+    static void pouch(PouchKind make, float loose, PoseStack pose, MultiBufferSource buffers, int light) {
+        var set = TableModels.SETS.get(make);
+        draw(loose < .25f ? set.tied() : loose < .75f ? set.loose() : set.open(), PouchMotion.HEM, 0, pose, buffers, light);
     }
 
     /** The pouch as somebody holds it who looks into it, around the origin of the pose. */
-    static void heldPouch(float loose, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void heldPouch(PouchKind make, float loose, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         pose.translate(0, -PouchGrip.DEEP, 0);
         pose.scale(PouchGrip.LARGE, PouchGrip.LARGE, PouchGrip.LARGE);
-        pouch(loose, pose, buffers, light);
+        pouch(make, loose, pose, buffers, light);
         pose.popPose();
     }
 
     /** A cup at this side of the table with the first of these dice in it. */
-    static void cup(TableSide side, Matrix4f cup, @Nullable PackedDie[] dice, int count, PoseStack pose,
+    static void cup(PouchKind make, TableSide side, Matrix4f cup, @Nullable PackedDie[] dice, int count, PoseStack pose,
             MultiBufferSource buffers, int light) {
         shadow(pose, buffers, side.at(cup.getTranslation(new Vector3f())), CupThrow.CUP_W * cup.getScale(new Vector3f()).x, light,
                 side.surface());
         pose.pushPose();
         side.enter(pose);
         pose.mulPose(cup);
-        cup(dice, count, pose, buffers, light);
+        cup(make, dice, count, pose, buffers, light);
         pose.popPose();
     }
 
     /** A cup in its place on the board, with this part of its size. */
-    static void standingCup(TableSide side, @Nullable PackedDie[] dice, float size, PoseStack pose, MultiBufferSource buffers,
-            int light) {
+    static void standingCup(PouchKind make, TableSide side, @Nullable PackedDie[] dice, float size, PoseStack pose,
+            MultiBufferSource buffers, int light) {
         if (size <= 0) return;
         Matrix4f cup = CupCycle.parked().translate(0, (size - 1) * CupThrow.CUP_H / 2, 0).scale(size);
-        cup(side, cup, dice, dice == null ? 0 : dice.length, pose, buffers, light);
+        cup(make, side, cup, dice, dice == null ? 0 : dice.length, pose, buffers, light);
     }
 
     /** The same with the middle of the cup at the origin of the pose, and without a shadow. */
-    static void cup(@Nullable PackedDie[] dice, int count, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void cup(PouchKind make, @Nullable PackedDie[] dice, int count, PoseStack pose, MultiBufferSource buffers, int light) {
         for (int i = 0; i < count; i++) {
             Vec3 rest = new Vec3(CupLoad.rest(i, dice.length));
             die(dice[i].kind(), rest, dice[i].rotation(), Board.DIE, pose, buffers, light);
         }
-        cup(pose, buffers, light);
+        cup(make, pose, buffers, light);
     }
 
-    static void cup(PoseStack pose, MultiBufferSource buffers, int light) {
-        draw(TableModels.CUP, CupThrow.CUP_H, .5f, pose, buffers, light);
+    static void cup(PouchKind make, PoseStack pose, MultiBufferSource buffers, int light) {
+        draw(TableModels.SETS.get(make).cup(), CupThrow.CUP_H, .5f, pose, buffers, light);
     }
 
     /** The stool of a player at a table, whose place on the floor is the origin of the pose. The table is towards -z. */
     static void stool(PoseStack pose, MultiBufferSource buffers, int light) {
         draw(TableModels.STOOL, STOOL, 0, pose, buffers, light);
+    }
+
+    /** What a pouch with its cord at this place hangs on, from where the stool is drawn. */
+    static void peg(Vector3f pouch, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        pose.translate(-STOOL / 2 - PEG / 2, pouch.y + .72f * PouchMotion.SMALL * PouchMotion.HEM + 1, pouch.z - PlayerReach.STOOL);
+        draw(TableModels.PEG, STOOL, .5f, pose, buffers, light);
+        pose.popPose();
     }
 
     /** The same in the table space of the viewer. */

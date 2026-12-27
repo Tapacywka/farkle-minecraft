@@ -69,6 +69,20 @@ record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f 
                 new Vector3f(BACK).lerp(rightElbow, way), new Vector3f(BACK).lerp(leftElbow, way), now, pitch, look);
     }
 
+    /** The same body with its left hand on something else. The back bends to that side as far as it takes. */
+    Posture holding(Vector3f thing, float hold) {
+        Vector3f hand = new Vector3f(left).lerp(thing, hold);
+        Torso bent = torso;
+        float low = 0, high = .45f;
+        for (int i = 0; i < 9 && torso.shoulder(-1, 6).distance(hand) > Torso.ARM * torso.unit(); i++) {
+            float tilt = (low + high) / 2;
+            bent = new Torso(torso.waist(), new Quaternionf().rotationZ(tilt).mul(torso.turn()), torso.unit());
+            if (bent.shoulder(-1, 6).distance(hand) > Torso.ARM * torso.unit()) low = tilt;
+            else high = tilt;
+        }
+        return new Posture(bent, hips, right, hand, rightElbow, leftElbow, legs, pitch, look);
+    }
+
     private static Vector3f standing(Vector3f waist, int side, float unit) {
         return new Vector3f(side * 1.9f, -1, 0).mul(unit).add(waist);
     }

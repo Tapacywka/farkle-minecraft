@@ -10,9 +10,11 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.Stake;
 import dev.farkle.game.TableMatch;
 import dev.farkle.game.TurnStep;
+import dev.farkle.table.Attendee;
 import dev.farkle.table.Guest;
 import dev.farkle.table.Letters;
 import dev.farkle.table.Neighbour;
@@ -152,9 +154,9 @@ public class DiceTableBlockEntity extends BlockEntity {
     private final Set<UUID> atTable = new LinkedHashSet<>();
     /** Dice pouches that lie open here before a match. */
     private final Map<UUID, Pouch> pouches = new HashMap<>();
-    /** Who sits here before a match, as the clients have been told. */
+    /** Who sits here before a match and who is here at all, as the clients have been told. */
     private List<Sitter> sitters = List.of();
-    private Set<UUID> told = Set.of();
+    private List<Attendee> told = List.of();
     private final Onlookers onlookers = new Onlookers(this, this::takesPart, this::view);
 
     public DiceTableBlockEntity(BlockPos pos, BlockState state) {
@@ -197,6 +199,12 @@ public class DiceTableBlockEntity extends BlockEntity {
         return atTable.contains(player) || guest != null && guest.sits() && guest.id().equals(player);
     }
 
+    /** The pouch this person has with them at the table, or null. Only for clients. */
+    public @Nullable PouchKind pouch(UUID player) {
+        for (var one : told) if (one.id().equals(player)) return one.pouch().orElse(null);
+        return null;
+    }
+
     /** Those who sit here before a match, on either side of the connection. */
     public List<Sitter> sitters() {
         return sitters;
@@ -211,7 +219,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (choosing(first)) seats.add(sitter(first, facing, offer != null ? offer.kit() : null));
         // One who has played here stays in their seat while the player thinks about another match.
         if (guest != null && guest.sits() && soloOf(guest.host()) == null) {
-            seats.add(new Sitter(guest.id(), guest.facing(), FarkleGame.ORDINARY, Optional.empty()));
+            seats.add(new Sitter(guest.id(), guest.facing(), FarkleGame.ORDINARY, PouchKind.PLAIN, Optional.empty()));
         }
         if (offer == null) return seats;
         for (UUID id : atTable) {
@@ -227,30 +235,38 @@ public class DiceTableBlockEntity extends BlockEntity {
     }
 
     private Sitter sitter(UUID id, int facing, @Nullable List<DieKind> cup) {
+        ServerPlayer player = present(id);
         if (cup == null) {
             // Their own dice come out of the pouch; without one the ordinary dice are in the cup already.
-            ServerPlayer player = present(id);
             cup = player != null && DicePouch.atTable(player).isEmpty() ? FarkleGame.ORDINARY : List.of();
         }
-        return new Sitter(id, facing, cup, Optional.ofNullable(pouches.get(id)));
+        return new Sitter(id, facing, cup, player == null ? PouchKind.PLAIN : DicePouch.make(player),
+                Optional.ofNullable(pouches.get(id)));
     }
 
     /** Everybody who is at the table right now, whatever they are. */
-    private Set<UUID> attending() {
-        if (guest == null || !guest.sits()) return atTable;
-        Set<UUID> all = new LinkedHashSet<>(atTable);
-        all.add(guest.id());
+    private List<Attendee> attending() {
+        List<Attendee> all = new ArrayList<>();
+        for (UUID id : atTable) {
+            ServerPlayer player = present(id);
+            TableMatch match = playing(id);
+            // Whoever has played for the last die of a pouch may have another one by now, but not at this table.
+            all.add(new Attendee(id, player == null ? Optional.empty() : DicePouch.carried(player)
+                    .map(make -> match == null ? make : match.state(duel == null ? 0 : duel.seat(id)).cups().getFirst())));
+        }
+        if (guest != null && guest.sits()) all.add(new Attendee(guest.id(), Optional.empty()));
         return all;
     }
+
 
     /** Lets everybody around know who sits here and what they do before a match. */
     private void tellSeats() {
         pouches.keySet().removeIf(id -> !choosing(id));
         List<Sitter> now = seats();
-        Set<UUID> here = attending();
+        List<Attendee> here = attending();
         if (now.equals(sitters) && here.equals(told)) return;
         sitters = List.copyOf(now);
-        told = Set.copyOf(here);
+        told = List.copyOf(here);
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
@@ -281,7 +297,7 @@ public class DiceTableBlockEntity extends BlockEntity {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
-        save(tag, "attended", UUIDUtil.CODEC.listOf(), List.copyOf(attending()));
+        save(tag, "attended", Attendee.CODEC.listOf(), attending());
         save(tag, "sitters", Sitter.CODEC.listOf(), sitters);
         return tag;
     }
@@ -717,11 +733,13 @@ public class DiceTableBlockEntity extends BlockEntity {
                 send(host, false);
                 return false;
             }
+            // A pouch whose last die is played for may not be the one they use any more.
+            PouchKind first = DicePouch.make(host), other = DicePouch.make(player);
             Purse.take(host, offer.stake());
             Purse.take(player, stake);
             Seat second = new Seat(id, player.getScoreboardName(), opposite(offer.host().facing()));
-            duel = new Duel(List.of(offer.host(), second),
-                    TableMatch.duel(offer.settings(), offer.kit(), request.kit(), List.of(offer.stake(), stake), RANDOM));
+            duel = new Duel(List.of(offer.host(), second), TableMatch.duel(offer.settings(), offer.kit(), request.kit(),
+                    List.of(offer.stake(), stake), RANDOM).with(first, other));
             offer = null;
             seated = null;
             Arrays.fill(away, 0);
@@ -748,7 +766,8 @@ public class DiceTableBlockEntity extends BlockEntity {
         }
         if (matches.size() >= MAX_WAITING) drop(matches.keySet().iterator().next());
         if (request.neighbour().isPresent()) return startWith(player, request);
-        TableMatch match = new TableMatch(request.settings(), request.kit(), RANDOM);
+        TableMatch match = new TableMatch(request.settings(), request.kit(), RANDOM)
+                .with(DicePouch.make(player), PouchKind.PLAIN);
         matches.put(id, new Solo(match, Optional.empty()));
         menus.remove(id);
         showMatch();
@@ -767,8 +786,9 @@ public class DiceTableBlockEntity extends BlockEntity {
         }
         MatchSettings settings = new MatchSettings(request.settings().target(), other.difficulty(), other.style());
         Stake stake = against(other, request.stake());
+        TableMatch match = TableMatch.guest(settings, request.kit(), stake, RANDOM).with(DicePouch.make(player), PouchKind.PLAIN);
         Purse.take(player, stake);
-        matches.put(player.getUUID(), new Solo(TableMatch.guest(settings, request.kit(), stake, RANDOM), Optional.of(partner)));
+        matches.put(player.getUUID(), new Solo(match, Optional.of(partner)));
         setChanged();
         return false; // answered with the state of the match
     }
@@ -912,9 +932,10 @@ public class DiceTableBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        load(tag, "attended", UUIDUtil.CODEC.listOf()).ifPresent(here -> { // sent to the clients, never saved
+        load(tag, "attended", Attendee.CODEC.listOf()).ifPresent(here -> { // sent to the clients, never saved
+            told = List.copyOf(here);
             atTable.clear();
-            atTable.addAll(here);
+            here.forEach(one -> atTable.add(one.id()));
         });
         load(tag, "sitters", Sitter.CODEC.listOf()).ifPresent(seats -> sitters = List.copyOf(seats));
         matches.clear();

@@ -41,6 +41,6 @@ abstract class SeatedGuestMixin {
                             MultiBufferSource buffers, int light, Operation<Void> draw) {
         var stance = entity instanceof AbstractClientPlayer ? null : PlayerReach.of(entity);
         draw.call(renderer, entity, yaw, partialTick, pose, buffers, stance == null ? light : stance.light(light));
-        if (stance != null) stance.drawStool(pose, buffers, farkle$standing, partialTick);
+        if (stance != null) stance.drawSeat(pose, buffers, light, farkle$standing, partialTick);
     }
 }

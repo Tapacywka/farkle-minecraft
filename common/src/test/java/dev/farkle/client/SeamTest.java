@@ -4,6 +4,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Pouch;
@@ -129,7 +130,7 @@ class SeamTest {
 
     @Test void fromThePouchToTheNextTurn() {
         wait("sits down", 800);
-        session.selection = new PouchSelection(session, COLLECTION, null);
+        session.selection = new PouchSelection(session, PouchKind.PLAIN, COLLECTION, null);
         wait("opens the pouch", 4200);
         session.selection.spread.swap(1, session.frameTime());
         wait("takes a die", 2300);
@@ -165,7 +166,7 @@ class SeamTest {
     @Test void whateverIsBrokenOff() {
         for (int after : new int[]{200, 900, 1700, 2900, 4600}) {
             wait("sits", 600);
-            session.selection = new PouchSelection(session, COLLECTION, null);
+            session.selection = new PouchSelection(session, PouchKind.PLAIN, COLLECTION, null);
             wait("opens the pouch", after);
             session.selection.spread.close(Pouch.End.CANCEL, session.frameTime());
             run("drops it after " + after, 9000, this::chosen);
@@ -187,7 +188,7 @@ class SeamTest {
         var plain = Collections.nCopies(6, DieKind.ORDINARY);
         var stakes = List.of(Stake.of(16, DieKind.LUCKY), Stake.of(16, DieKind.PIE));
         var state = new MatchState(MatchSettings.DEFAULT, plain, List.of(3950, 0), List.of(1, 1, 1, 1, 1, 1), 0, 0, 0, 0, true, plain, 0,
-                stakes);
+                stakes, List.of(PouchKind.FOREST, PouchKind.END));
         session.restore(new TableNet.State(BlockPos.ZERO, false, Optional.of(state), Optional.of(new TableNet.Rival(
                 TableNet.Rival.Phase.PLAYING, "somebody", Optional.of(new UUID(1, 2)), 0, 0))));
         before.clear(); // the table turns towards the seat

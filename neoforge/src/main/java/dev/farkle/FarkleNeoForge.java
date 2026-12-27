@@ -2,6 +2,7 @@ package dev.farkle;
 
 import dev.farkle.client.FarkleClient;
 import dev.farkle.compat.EasyNpc;
+import dev.farkle.compat.PouchSlot;
 import dev.farkle.table.Letters;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -35,7 +37,7 @@ import java.util.function.BiConsumer;
 @Mod(FarkleMod.ID)
 public final class FarkleNeoForge {
     /** Only the same versions can talk to each other. */
-    private static final String NETWORK = "5";
+    private static final String NETWORK = "6";
 
     public FarkleNeoForge(IEventBus modBus, ModContainer container) {
         FarkleConfig.load(FMLPaths.CONFIGDIR.get());
@@ -49,6 +51,9 @@ public final class FarkleNeoForge {
         TableNet.toPlayer = PacketDistributor::sendToPlayer;
         TableNet.toServer = PacketDistributor::sendToServer;
         EasyNpc.register();
+        PouchSlot.find();
+        modBus.addListener((FMLCommonSetupEvent event) ->
+                event.enqueueWork(() -> PouchSlot.keepInHand(FarkleMod.POUCHES.values())));
     }
 
     private static void register(RegisterEvent event) {

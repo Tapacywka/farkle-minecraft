@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": ["MobMixin", "WalkNodeEvaluatorMixin"],
   "client": [
+    "AbstractClientPlayerMixin",
     "CameraMixin",
     "GameRendererMixin",
     "HeldItemLayerMixin",

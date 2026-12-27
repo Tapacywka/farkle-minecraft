@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "amount": 1,
+  "operation": "set",
+  "order": 1010,
+  "icon": "farkle:gui/slot/dice_pouch",
+  "validators": ["accessories:tag"]
+}

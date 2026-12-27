@@ -1,6 +1,7 @@
 package dev.farkle;
 
 import dev.farkle.compat.EasyNpc;
+import dev.farkle.compat.PouchSlot;
 import dev.farkle.table.Letters;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
@@ -10,9 +11,12 @@ import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,6 +35,15 @@ public final class FarkleFabric implements ModInitializer {
         TableNet.register(new Messages());
         TableNet.toPlayer = ServerPlayNetworking::send;
         EasyNpc.register();
+        PouchSlot.find();
+        PouchSlot.keepInHand(FarkleMod.POUCHES.values());
+        // Trinkets knows no conditions: with Accessories, which has the slot itself, there would be two of them.
+        var loader = FabricLoader.getInstance();
+        if (loader.isModLoaded("trinkets") && !loader.isModLoaded("accessories")) {
+            ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id("trinkets"),
+                    loader.getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack.trinkets"),
+                    ResourcePackActivationType.ALWAYS_ENABLED);
+        }
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> Letters.deliver(connection.player));
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);

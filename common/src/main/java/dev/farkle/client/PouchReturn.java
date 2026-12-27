@@ -45,6 +45,19 @@ final class PouchReturn {
 
     /** @param rests where the dice lie that go into the pouch, null for one that does not */
     PouchReturn(Vector3f[] rests) {
+        this(rests, 640, 320);
+    }
+
+    /** By a seat the pouch is further away than on a belt. */
+    static PouchReturn toSeat(Vector3f[] rests) {
+        return new PouchReturn(rests, 860, 470);
+    }
+
+    /**
+     * @param way  how long the pouch takes from the board to its place
+     * @param free and the hand from there to its own
+     */
+    private PouchReturn(Vector3f[] rests, int way, int free) {
         this.rests = rests;
         lanes = new Lane[rests.length];
         float middle = PouchMotion.PLACE.z;
@@ -57,8 +70,8 @@ final class PouchReturn {
         in = sweeps.isEmpty() ? FIRST : end(sweeps.size() - 1);
         up = in + 340;
         tied = up + 300;
-        belt = tied + 640;
-        duration = belt + 320;
+        belt = tied + way;
+        duration = belt + free;
     }
 
     private void add(Vector3f from, Vector3f to, PouchMotion.Bag bag, float closer, float near, float far) {
@@ -111,13 +124,17 @@ final class PouchReturn {
     // --- the pouch ---
 
     /** The moment of the opening that looks like this one, once the pouch is tied. */
-    float opening(float s) {
-        return s < belt ? Mth.lerp(Math.max(0, (s - tied) / (belt - tied)), PouchMotion.SET, PouchMotion.GRAB)
-                : PouchMotion.GRAB * (1 - (s - belt) / (duration - belt));
+    float opening(float s, PouchMotion.Home home) {
+        return s < belt ? Mth.lerp(Math.max(0, (s - tied) / (belt - tied)), home.set(), home.from())
+                : home.from() * (1 - (s - belt) / (duration - belt));
     }
 
     PouchMotion.Bag bag(float s) {
-        if (s >= tied) return PouchMotion.bag(Math.max(PouchMotion.GRAB, opening(s))).with(0, 0);
+        return bag(s, PouchMotion.HIP);
+    }
+
+    PouchMotion.Bag bag(float s, PouchMotion.Home home) {
+        if (s >= tied) return PouchMotion.bag(Math.max(home.from(), opening(s, home)), home).with(0, 0);
         float full = 0;
         for (int i = 0; i < sweeps.size(); i++) full += Ease.soft(s, start(i) + 200, end(i)) / sweeps.size();
         if (sweeps.isEmpty()) full = 1;
@@ -135,9 +152,14 @@ final class PouchReturn {
     // --- the hands ---
 
     Vector3f left(float s, Vector3f rest, Grip.Arms arms) {
+        return left(s, rest, arms, PouchMotion.HIP);
+    }
+
+    Vector3f left(float s, Vector3f rest, Grip.Arms arms, PouchMotion.Home home) {
         if (s < TAKE) return PouchMotion.go(rest, holding(bag(TAKE), arms), s, 0, TAKE, .1f);
-        if (s < belt) return holding(bag(s), arms).lerp(PouchMotion.neck(bag(s), true, arms), Ease.soft(s, in + 40, up));
-        return PouchMotion.go(PouchMotion.neck(bag(belt), true, arms), rest, s, belt, duration, .06f);
+        var bag = bag(Math.min(s, belt), home);
+        if (s < belt) return holding(bag, arms).lerp(PouchMotion.neck(bag, true, arms), Ease.soft(s, in + 40, up));
+        return PouchMotion.go(PouchMotion.neck(bag, true, arms), rest, s, belt, duration, .06f);
     }
 
     // From behind, where the other hand does not come to.

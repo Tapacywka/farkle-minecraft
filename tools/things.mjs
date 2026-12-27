@@ -2,11 +2,9 @@
 // pixels lie on each of them, so that a face as large as the cube shows 32 by 32. All sizes here are in these pixels, those of
 // the finer pack; the mod itself has half as many, see materials.mjs.
 // Run with node tools/things.mjs from the project root.
-import assert from 'node:assert/strict';
 import { model, sheet } from './assets.mjs';
 import { badge, bone, BRASS, brass, CUP_LEATHER, half, IRON, LEATHER, leather, LINING, noise, OAK, on, rivet, rope, shade, stitch, WALNUT, wood } from './materials.mjs';
-
-const turned = (rotation, scale, translation) => ({ rotation, translation, scale: [scale, scale, scale] });
+import { Bag, HELD, piece, Thing, turned } from './thing.mjs';
 
 // --- the dice: a cube with a texture for each of its faces ---
 
@@ -72,104 +70,6 @@ for (const [name, look] of Object.entries(dice)) {
   });
 }
 
-// --- the other things show pieces of one texture ---
-
-const SHEET = 64;
-
-/** The face that shows this piece of the texture. */
-function piece(u, v, w, h) {
-  assert(u >= 0 && v >= 0 && u + w <= SHEET && v + h <= SHEET, [u, v, w, h] + ' leaves the texture');
-  return { uv: [u, v, u + w, v + h].map(p => p * 16 / SHEET), texture: '#all' };
-}
-
-/**
- * Something that shows a picture of itself from every side: a box of it shows the piece where it is.
- *
- * @param at       its lower corner in the model
- * @param pictures where the pictures begin in the texture: side, lining, top and under, or whatever else its faces name
- */
-class Thing {
-  elements = [];
-
-  constructor(name, at, [wide, high, deep], pictures) {
-    Object.assign(this, { name, at, wide, high, deep, pictures, sheet: sheet(SHEET, SHEET) });
-  }
-
-  /** @param faces the picture for each side of the box, @param stand how far its outermost sides stand out from there */
-  box(from, to, faces, stand = [0, 0, 0, 0, 0, 0]) {
-    const [x0, y0, z0] = from.map((v, i) => v - stand[i]), [x1, y1, z1] = to.map((v, i) => v + stand[i + 3]), { wide, high, deep } = this;
-    const pieces = {
-      north: [wide - x1, high - y1, x1 - x0, y1 - y0], south: [x0, high - y1, x1 - x0, y1 - y0],
-      west: [z0, high - y1, z1 - z0, y1 - y0], east: [deep - z1, high - y1, z1 - z0, y1 - y0],
-      up: [x0, z0, x1 - x0, z1 - z0], down: [x0, deep - z1, x1 - x0, z1 - z0]
-    };
-    const element = { from: [x0, y0, z0].map((v, i) => v / 2 + this.at[i]), to: [x1, y1, z1].map((v, i) => v / 2 + this.at[i]), faces: {} };
-    // What stands out beyond a picture shows the nearest piece of it.
-    const inside = (v, size, all) => Math.max(0, Math.min(v, all - size));
-    for (const [side, picture] of Object.entries(faces)) {
-      const [u, v, w, h] = pieces[side], [s, t] = this.pictures[picture], flat = side === 'up' || side === 'down';
-      const across = side === 'west' || side === 'east' ? deep : wide;
-      element.faces[side] = piece(s + inside(u, w, across), t + inside(v, h, flat ? deep : high), w, h);
-    }
-    this.elements.push(element);
-  }
-
-  /**
-   * A layer that goes in by n on every side and by another cut at its corners. No side of it goes on behind another: the
-   * game draws a face a hair smaller than it is, and what is hidden would show at the corner.
-   */
-  layer(low, high, n, { cut = 0, ...flat } = {}) {
-    const a = n, b = this.wide - n, p = n + cut, q = b - cut, side = 'side';
-    if (!cut) {
-      this.box([a, low, a], [b, high, b], { north: side, south: side, west: side, east: side, ...flat });
-      return;
-    }
-    this.box([p, low, p], [q, high, q], flat);
-    this.box([p, low, a], [q, high, p], { north: side, west: side, east: side, ...flat });
-    this.box([p, low, q], [q, high, b], { south: side, west: side, east: side, ...flat });
-    this.box([a, low, p], [p, high, q], { west: side, north: side, south: side, ...flat });
-    this.box([q, low, p], [b, high, q], { east: side, north: side, south: side, ...flat });
-  }
-
-  /** Walls around a hollow, two pixels thick. With a cut they go around the corners in steps. */
-  walls(low, high, n, { cut = 0, stand = 0, ...flat } = {}) {
-    const a = n, b = this.wide - n, c = a + 2, d = b - 2, p = a + cut, q = b - cut, side = 'side', lining = 'lining';
-    const inner = cut ? [p, q] : [c, d];
-    this.box([inner[0], low, a], [inner[1], high, c], { north: side, south: lining, ...(cut && { west: side, east: side }), ...flat }, [0, 0, stand, 0, 0, 0]);
-    this.box([inner[0], low, d], [inner[1], high, b], { south: side, north: lining, ...(cut && { west: side, east: side }), ...flat }, [0, 0, 0, 0, 0, stand]);
-    const ends = cut ? 0 : stand;
-    this.box([a, low, p], [c, high, q], { west: side, east: lining, north: side, south: side, ...flat }, [stand, 0, ends, 0, 0, ends]);
-    this.box([d, low, p], [b, high, q], { east: side, west: lining, north: side, south: side, ...flat }, [0, 0, ends, stand, 0, ends]);
-    if (cut > 2) for (const x of [c, q]) for (const z of [c, q]) {
-      this.box([x, low, z], [x + cut - 2, high, z + cut - 2], {
-        west: x === c ? side : lining, east: x === c ? lining : side, north: z === c ? side : lining, south: z === c ? lining : side, ...flat
-      });
-    }
-  }
-
-  /** A flat bottom for such walls, so that nothing shows between them and what is below. */
-  floor(y, n, cut, faces) {
-    const a = n + 2, b = this.wide - a, p = n + Math.max(cut, 2), q = this.wide - p;
-    this.box([a, y, p], [b, y, q], faces);
-    if (p === a) return;
-    this.box([p, y, a], [q, y, p], faces);
-    this.box([p, y, q], [q, y, b], faces);
-  }
-
-  /** Fills a picture, or a part of it. */
-  paint(picture, w, h, colour) {
-    const [u, v] = this.pictures[picture];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.sheet.put(u + x, v + y, () => colour(x, y));
-  }
-
-  save(display = {}, name = 'item/' + this.name) {
-    const all = 'farkle:item/' + this.name;
-    model(name, { ...display, textures: { particle: all, all }, elements: this.elements });
-    this.elements = [];
-    this.sheet.save('item/' + this.name);
-  }
-}
-
 /** Rings around the middle of a side, from the inside outwards: how far each reaches, and its colour. */
 const medal = (dx, dy, rings) => {
   const x = Math.abs(dx), y = Math.abs(dy), far = Math.max(x, y, (x + y) * .74);
@@ -206,27 +106,10 @@ const medal = (dx, dy, rings) => {
 // --- the pouch, tied, loose and with its mouth open: a hem, the cord, a shoulder, the belly and the bottom ---
 
 {
-  const W = 28, H = 32, pouch = new Thing('dice_pouch', [1, 0, 1], [W, H, W], {
+  const W = 28, H = 32, pouch = new Bag('dice_pouch', [1, 0, 1], [W, H, W], {
     side: [0, 0], lining: [28, 0], shut: [0, 32], open: [28, 32], cord: [56, 0], knot: [0, 60], hem: [56, 32], brim: [12, 60]
   });
   const flat = { up: 'shut', down: 'shut' };
-  // A piece of the cord: the same strip of texture on all of its sides.
-  const strand = (from, to, picture = 'cord') => {
-    const [w, h, d] = to.map((v, i) => v - from[i]), rope = pouch.pictures[picture];
-    const element = { from: from.map((v, i) => v / 2 + pouch.at[i]), to: to.map((v, i) => v / 2 + pouch.at[i]), faces: {} };
-    for (const [side, [a, b]] of Object.entries({ north: [w, h], south: [w, h], west: [d, h], east: [d, h], up: [w, d], down: [w, d] })) {
-      element.faces[side] = piece(...rope, a, b);
-    }
-    pouch.elements.push(element);
-  };
-  // The top of the four walls of the hem: four pixels of brass, lit along the outer edge from both sides.
-  const brim = walls => {
-    for (const e of walls) {
-      const w = (e.to[0] - e.from[0]) * 2, d = (e.to[2] - e.from[2]) * 2, flat = w > d, far = (e.from[flat ? 2 : 0] + e.to[flat ? 2 : 0]) / 2 > 8;
-      const [u, v] = pouch.pictures[flat ? 'brim' : 'hem'], in4 = far ? 4 - Math.min(w, d) : 0;
-      e.faces.up = flat ? piece(u, v + in4, w, d) : piece(u + in4, v, w, d);
-    }
-  };
   // The cord draws the neck in: how far the shoulder, the neck and the hem are from the outermost leather, and what is cut
   // off the corners of the neck.
   const drawn = (shoulder, neck, hem, cut) => {
@@ -236,24 +119,17 @@ const medal = (dx, dy, rings) => {
     pouch.layer(22, 26, neck, { cut, down: 'shut' });
     pouch.floor(27, hem, 2, flat);
     pouch.walls(26, 32, hem, { cut: 2, down: 'shut' });
-    brim(pouch.elements.slice(-4));
+    pouch.brim(pouch.elements.slice(-4));
     const back = W - neck, front = Math.max(back + 4, W + 1);
-    strand([9, 22, back], [19, 26, back + 3], 'knot');
+    pouch.strand([9, 22, back], [19, 26, back + 3], 'knot');
     for (const x of [7, 19]) {
-      strand([x, 22, back + 2], [x + 2, 24, front]);
-      strand([x, 9, front - 2], [x + 2, 22, front]);
+      pouch.strand([x, 22, back + 2], [x + 2, 24, front]);
+      pouch.strand([x, 9, front - 2], [x + 2, 22, front]);
     }
   };
 
   drawn(3, 8, 5, 2);
-  pouch.save({
-    gui_light: 'side', display: {
-      gui: turned([30, 225, 0], .72), ground: turned([0, 0, 0], .3, [0, 1, 0]), fixed: turned([0, 180, 0], .56),
-      firstperson_righthand: turned([0, -32, 0], .32, [0, 3, 0]), firstperson_lefthand: turned([0, -32, 0], .32, [0, 3, 0]),
-      thirdperson_righthand: turned([75, -24, 0], .3, [0, 1.5, 1]), thirdperson_lefthand: turned([75, -24, 0], .3, [0, 1.5, 1]),
-      head: turned([0, 0, 0], .55, [0, 12, 0])
-    }
-  });
+  pouch.save(HELD);
 
   drawn(1, 4, 2, 0);
   pouch.save({}, 'item/loose_pouch');
@@ -263,9 +139,9 @@ const medal = (dx, dy, rings) => {
   pouch.walls(3, 22, 0, { cut: 4, up: 'open', down: 'shut' });
   pouch.walls(22, 26, 0, { cut: 4, stand: 1, up: 'open', down: 'shut' });
   pouch.walls(26, 32, 0, { cut: 4, stand: 1, up: 'open', down: 'shut' });
-  brim(pouch.elements.slice(-8, -4));
-  strand([9, 22, 29], [19, 26, 31], 'knot');
-  for (const x of [7, 19]) strand([x, 9, 29], [x + 2, 24, 31]);
+  pouch.brim(pouch.elements.slice(-8, -4));
+  pouch.strand([9, 22, 29], [19, 26, 31], 'knot');
+  for (const x of [7, 19]) pouch.strand([x, 9, 29], [x + 2, 24, 31]);
 
   const dark = shade(LEATHER, -34);
   pouch.paint('side', W, H, (x, y) => {
@@ -340,6 +216,10 @@ const medal = (dx, dy, rings) => {
   stool.paint('brace', 12, 4, (x, y) => wood(WALNUT, x, y, y === 3 ? -20 : 0));
   stool.paint('cross', 4, 10, (x, y) => wood(WALNUT, y, x));
   stool.save();
+
+  // A pouch can hang on its side. The peg lies in the middle of a model of its own and shows the wood of the stool.
+  beam([11, 14, 14], [21, 18, 18]);
+  model('item/stool_peg', { textures: { particle: 'farkle:item/stool', all: 'farkle:item/stool' }, elements: stool.elements });
 }
 
 // --- the soft shadow under everything on the board ---

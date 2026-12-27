@@ -8,13 +8,15 @@ import java.util.List;
  *
  * @param duel   two people play; otherwise the opponent is the bot
  * @param stakes what each side has put on the table
+ * @param cups   the make of the cup each side plays with
  */
 public record MatchState(MatchSettings settings, List<DieKind> kit, List<Integer> totals, List<Integer> dice,
                          int kept, int turnScore, long seed, int move,
-                         boolean duel, List<DieKind> rivalKit, int current, List<Stake> stakes) {
-    /** Without stakes. */
+                         boolean duel, List<DieKind> rivalKit, int current, List<Stake> stakes, List<PouchKind> cups) {
+    /** Without stakes, and with ordinary cups. */
     public MatchState(MatchSettings settings, List<DieKind> kit, List<Integer> totals, List<Integer> dice, int kept,
             int turnScore, long seed, int move, boolean duel, List<DieKind> rivalKit, int current) {
-        this(settings, kit, totals, dice, kept, turnScore, seed, move, duel, rivalKit, current, Stake.NOTHING);
+        this(settings, kit, totals, dice, kept, turnScore, seed, move, duel, rivalKit, current, Stake.NOTHING,
+                PouchKind.BOTH_PLAIN);
     }
 }

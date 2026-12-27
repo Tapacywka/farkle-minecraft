@@ -1,7 +1,6 @@
 package dev.farkle.client;
 
 import dev.farkle.DicePouch;
-import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
 import net.minecraft.client.gui.GuiGraphics;
@@ -86,7 +85,7 @@ public final class PouchScreen extends Screen {
     @Override
     public void tick() {
         if (minecraft.player == null || !minecraft.player.isAlive()
-                || !minecraft.player.getItemInHand(hand).is(FarkleMod.POUCH)
+                || !DicePouch.is(minecraft.player.getItemInHand(hand))
                 || clock.done(Util.getMillis())) {
             super.onClose();
             return;
@@ -127,7 +126,7 @@ public final class PouchScreen extends Screen {
         p.mulPose(PouchGrip.held(left).slerp(tilt, rise));
         float grown = Mth.lerp(rise, .92f * height / size, 1);
         p.scale(grown, grown, grown);
-        Props.heldPouch(PouchGrip.loose(rise), p, buffers, light);
+        Props.heldPouch(DicePouch.make(minecraft.player.getItemInHand(hand)), PouchGrip.loose(rise), p, buffers, light);
         p.popPose();
         // The arms come up from below and take hold of it on the way.
         p.translate(at.x - center.x, at.y - center.y - .5f * (1 - rise), 0);

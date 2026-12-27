@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.TableNet.Handle;
 import dev.farkle.table.TableNet;
@@ -26,13 +27,14 @@ final class PouchSelection {
     private boolean turned;
 
     /** @param staked a die that is kept back because it is played for, or null */
-    PouchSelection(FarkleSession session, List<DieKind> collection, @Nullable DieKind staked) {
+    PouchSelection(FarkleSession session, PouchKind make, List<DieKind> collection, @Nullable DieKind staked) {
         this.session = session;
         this.collection = List.copyOf(collection);
         hits = new ScreenSpot[collection.size() + Pouch.ROW];
         Arrays.setAll(hits, i -> new ScreenSpot());
         long now = session.frameTime();
-        spread = new PouchSpread(Pouch.open(collection, 0), session.ownSide(), false, session.audio, now, now);
+        spread = new PouchSpread(make, Pouch.open(collection, 0), session.ownSide(), false, session.audio,
+                now, now);
         tell(Handle.Act.OPEN, staked == null ? -1 : staked.ordinal());
     }
 

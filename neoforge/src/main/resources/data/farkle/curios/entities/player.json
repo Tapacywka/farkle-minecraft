@@ -1,0 +1,7 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:not", "value": { "type": "neoforge:mod_loaded", "modid": "accessories" } }
+  ],
+  "entities": ["minecraft:player"],
+  "slots": ["dice_pouch"]
+}

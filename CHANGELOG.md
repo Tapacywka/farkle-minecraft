@@ -9,10 +9,22 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 ## [Unreleased]
 
 ### Added
+- **Four sets of a pouch and a cup**: forest, ocean, nether and end. The cup at the table is of the same make as the pouch
+  that is used, and everybody around sees it. The pouches lie empty in chests: in 15% of those in woodland mansions, and in
+  10% of those in big ocean ruins, nether fortresses and end cities. The setting for special dice in chests counts for them
+  too.
+- Sneak and use a pouch with another one in the other hand to pour the dice over.
+- **A slot for the pouch** with Trinkets, Curios or Accessories; none of them is required. The table takes the pouch that is
+  worn before any other one, and it hangs on the belt where everybody can see it.
+- The pouch has a place at the table: it hangs on a peg of the stool, stands on the floor beside the board, or on a chair
+  beside its owner. They bring it there as they sit down, take it from there to choose their dice and take it along again.
 - Whoever was not there when a match with another player ended reads in the chat who has won and what has become of the
   stake. Players who have left the server read it when they are back.
 
 ### Changed
+- The table takes the pouch in the hand, also when it is empty. Only without one it looks for a pouch with dice in the
+  inventory.
+- The pouch is smaller in the inventory, so that it fits into its slot.
 - The icon in the list of mods shows a die with the new textures.
 
 ## [0.3.0] - 2026-12-26

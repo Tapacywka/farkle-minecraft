@@ -500,7 +500,7 @@ Everything is an ordinary JSON model made of boxes and can be opened in Blockben
 | `models/block/dice_table_0…3` | The four quarters of the table |
 | `models/block/dice_board_0…3` | Those of the board on the table |
 | `models/block/dice_board_ground_0…3` | Those of the board on its own |
-| `models/item/` | Seven dice, the cup, the stool and the pouch: tied, loose and open |
+| `models/item/` | Seven dice, five cups, the stool and five pouches, each of them tied, loose and open |
 
 A face as large as a block has 16 by 16 pixels, like those of the game. A die has a texture for each of its faces, the cup, the pouch and the stool have one of 32 by 32 each, and what no face shows is transparent. The same textures with pixels half as large are in `resourcepacks/32x`, the pack that players can turn on.
 
@@ -510,6 +510,8 @@ Small scripts in `tools` draw all of it. They run with Node.js 22 or newer from 
 |---|---|
 | `node tools/table.mjs` | Makes the table and the board |
 | `node tools/things.mjs` | Makes the dice, the cup, the pouch and the stool |
+| `node tools/sets.mjs` | Makes the forest, ocean, nether and end pouches with their cups |
+| `tools/thing.mjs` | How things are put together from boxes |
 | `tools/materials.mjs` | Wood, brass, leather, bone and rope for all of them |
 | `tools/assets.mjs` | Writes JSON in one format, and every texture in both sizes |
 
@@ -1056,7 +1058,7 @@ cd farkle-minecraft
 | `models/block/dice_table_0…3` | Четыре четверти стола |
 | `models/block/dice_board_0…3` | Четверти доски на столе |
 | `models/block/dice_board_ground_0…3` | Четверти доски самой по себе |
-| `models/item/` | Семь костей, стаканчик, табурет и мешочек: завязанный, распущенный и открытый |
+| `models/item/` | Семь костей, пять стаканчиков, табурет и пять мешочков, каждый завязанный, распущенный и открытый |
 
 На грани размером с блок 16 на 16 пикселей, как в самой игре. У кости своя текстура на каждую грань, у стаканчика, мешочка и табурета по одной 32 на 32, а то, что не видно ни на одной грани, прозрачно. Те же текстуры с пикселями вдвое мельче лежат в `resourcepacks/32x`: это набор, который игроки включают сами.
 
@@ -1066,6 +1068,8 @@ cd farkle-minecraft
 |---|---|
 | `node tools/table.mjs` | Стол и доску |
 | `node tools/things.mjs` | Кости, стаканчик, мешочек и табурет |
+| `node tools/sets.mjs` | Лесной, морской, незерский и эндерский мешочки со стаканчиками |
+| `tools/thing.mjs` | Собирает предметы из кубов |
 | `tools/materials.mjs` | Дерево, латунь, кожу, кость и шнурок для них всех |
 | `tools/assets.mjs` | Записывает JSON в одном виде, а каждую текстуру в двух размерах |
 

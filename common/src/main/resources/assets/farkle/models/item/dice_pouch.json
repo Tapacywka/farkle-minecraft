@@ -2,7 +2,7 @@
   "gui_light": "side",
   "textures": { "particle": "farkle:item/dice_pouch", "all": "farkle:item/dice_pouch" },
   "display": {
-    "gui": { "rotation": [30, 225, 0], "scale": [0.72, 0.72, 0.72] },
+    "gui": { "rotation": [30, 225, 0], "scale": [0.54, 0.54, 0.54] },
     "ground": { "rotation": [0, 0, 0], "translation": [0, 1, 0], "scale": [0.3, 0.3, 0.3] },
     "fixed": { "rotation": [0, 180, 0], "scale": [0.56, 0.56, 0.56] },
     "firstperson_righthand": { "rotation": [0, -32, 0], "translation": [0, 3, 0], "scale": [0.32, 0.32, 0.32] },

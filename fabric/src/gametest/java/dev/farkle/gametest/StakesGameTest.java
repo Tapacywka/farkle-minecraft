@@ -8,6 +8,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleRules;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.Stake;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.Purse;
@@ -54,10 +55,14 @@ public class StakesGameTest implements FabricGameTest {
         player.getInventory().clearContent();
         for (int left = emeralds; left > 0; left -= 64) player.getInventory().add(new ItemStack(Items.EMERALD, Math.min(64, left)));
         if (dice.length == 0) return;
-        var pouch = new ItemStack(FarkleMod.POUCH);
+        player.getInventory().add(pouch(PouchKind.PLAIN, dice));
+    }
+
+    private static ItemStack pouch(PouchKind make, DieKind... dice) {
+        var pouch = new ItemStack(FarkleMod.POUCHES.get(make));
         pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
                 Arrays.stream(dice).map(kind -> new ItemStack(FarkleMod.DICE.get(kind))).toList()));
-        player.getInventory().add(pouch);
+        return pouch;
     }
 
     private static void has(GameTestHelper helper, ServerPlayer player, int emeralds, DieKind... dice) {
@@ -132,6 +137,56 @@ public class StakesGameTest implements FabricGameTest {
             }
         }
         for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    /** The cup is of the make of the pouch that was used when the match began, whatever becomes of that pouch. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void everybodyPlaysWithTheCupOfTheirPouch(GameTestHelper helper) {
+        var host = MatchGameTest.atTable(helper);
+        var guest = TestPlayers.join(helper, "guest");
+        host.getInventory().setItem(3, pouch(PouchKind.END, DieKind.LUCKY));
+        host.getInventory().setItem(4, pouch(PouchKind.NETHER, DieKind.PIE));
+        guest.getInventory().setItem(9, pouch(PouchKind.FOREST, DieKind.ODD));
+        MatchGameTest.use(helper, host);
+        helper.assertValueEqual(entity(helper).sitters().getFirst().make(), PouchKind.END, "at the table before the match");
+        ask(helper, host, Request.Kind.LEAVE);
+        begin(helper, host, Stake.of(0, DieKind.LUCKY), guest, Stake.of(0, DieKind.ODD));
+        helper.assertValueEqual(DicePouch.make(host), PouchKind.NETHER, "the first pouch is empty now");
+        helper.assertValueEqual(beside(helper, host), PouchKind.END, "it still hangs by their seat");
+        helper.assertValueEqual(beside(helper, guest), PouchKind.FOREST, "and that of the other one by theirs");
+        for (int time = 0; time < 2; time++) {
+            helper.assertValueEqual(match(helper, host).cups(), List.of(PouchKind.END, PouchKind.FOREST), "cups");
+            helper.assertValueEqual(match(helper, guest).cups(), List.of(PouchKind.FOREST, PouchKind.END), "from the other side");
+            host.getInventory().clearContent();
+            MatchGameTest.reload(helper);
+        }
+        for (var player : List.of(host, guest)) TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    /** The pouch that this person has with them at the table, as the clients around know it. */
+    private static PouchKind beside(GameTestHelper helper, ServerPlayer player) {
+        var table = entity(helper);
+        var access = helper.getLevel().registryAccess();
+        var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
+        copy.loadWithComponents(table.getUpdateTag(access), access);
+        return copy.pouch(player.getUUID());
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void aloneOnePlaysWithTheCupOfTheirPouchToo(GameTestHelper helper) {
+        var player = MatchGameTest.atTable(helper);
+        MatchGameTest.use(helper, player);
+        helper.assertTrue(beside(helper, player) == null, "has no pouch");
+        ask(helper, player, Request.Kind.LEAVE);
+        player.getInventory().setItem(20, pouch(PouchKind.OCEAN));
+        MatchGameTest.use(helper, player);
+        helper.assertValueEqual(beside(helper, player), PouchKind.OCEAN, "their pouch");
+        MatchGameTest.SENT.remove(player.getUUID());
+        TableNet.receive(player, Request.start(table(helper), SHORT, List.of(), false));
+        helper.assertValueEqual(match(helper, player).cups(), List.of(PouchKind.OCEAN, PouchKind.PLAIN), "cups");
+        TestPlayers.leave(player);
         helper.succeed();
     }
 
@@ -374,7 +429,7 @@ public class StakesGameTest implements FabricGameTest {
         var stake = Stake.of(64, DieKind.WEIGHTED);
         var plain = Collections.nCopies(6, DieKind.ORDINARY);
         var state = new MatchState(SHORT, plain, List.of(1, 2), List.of(1, 2, 3, 4, 5, 6), 0, 0, 1, 1, true, plain, 0,
-                List.of(stake, Stake.of(64, DieKind.EVEN)));
+                List.of(stake, Stake.of(64, DieKind.EVEN)), List.of(PouchKind.END, PouchKind.OCEAN));
         MatchGameTest.travels(helper, Request.CODEC, Request.start(at, SHORT, plain, true).playingFor(stake));
         MatchGameTest.travels(helper, TableNet.State.CODEC, new TableNet.State(at, true, Optional.of(state),
                 Optional.of(new Rival(Rival.Phase.INVITED, "rival", Optional.of(new UUID(7, -9)), 4000, 3, stake))));

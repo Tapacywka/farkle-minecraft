@@ -7,6 +7,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Pouch;
@@ -76,6 +77,8 @@ public final class FarkleSession implements Handwork {
     private int endsFor = -1;
     /** What the two play for. */
     Stakes stakes = new Stakes(Stake.NOTHING, false, 0);
+    /** The make of the cups of this match. */
+    private List<PouchKind> cups = PouchKind.BOTH_PLAIN;
     /** Ticks to wait for somebody who is about to sit down and lay out theirs. */
     private int patience;
     /** A die that the loser adds to it, or null. */
@@ -482,23 +485,23 @@ public final class FarkleSession implements Handwork {
      *
      * @param present whether they still look at the table; one who has turned away only finishes the move under way
      */
-    @Nullable PlayerReach.Seat seat(LivingEntity player, boolean present) {
+    @Nullable PlayerReach.Seat seat(LivingEntity player, boolean present, @Nullable PouchKind pouch) {
         int side = sideOf(player.getUUID());
         if (side < 0) return null;
         sample();
         boolean hands = side == actor && otherHands() && person(actor) == player;
         if (!present && !(hands && (isThrowing() || !steps.isEmpty() || endsFor >= 0))) return null;
-        return seat(player, side, hands);
+        return seat(player, side, hands, pouch);
     }
 
-    private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands) {
+    private PlayerReach.Seat seat(LivingEntity body, int side, boolean hands, @Nullable PouchKind pouch) {
         boolean active = hands && (stowing() || game.phase != FarkleGame.Phase.OVER);
         Handwork paying = stakes.work(side, Util.getMillis());
         Vec3 middle = Vec3.atLowerCornerOf(table).add(center);
         Sitting way = PlayerReach.way(body, middle, place(side).turn());
         stakes.sit(side, way);
         others[side].sit(way);
-        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, middle, place(side).turn());
+        return new PlayerReach.Seat(body, paying != null ? paying : active ? this : null, middle, place(side).turn(), pouch);
     }
 
     /** An onlooker has seen everything and those who played have left the table. */
@@ -611,12 +614,13 @@ public final class FarkleSession implements Handwork {
         configuring = state == null;
         if (rival == null || rival.phase() != Rival.Phase.WAITING) { // they are in play or go back into the pouch
             if (stowed != null && state == null && rival == null && showing) {
-                unload = new CupUnload(stowed, ownSide(), false, audio, Util.getMillis());
+                unload = new CupUnload(ownMake(), stowed, ownSide(), false, audio, Util.getMillis());
             }
             stowed = null;
         }
         if (state == null) return;
         stakes = new Stakes(state.stakes(), watched == null, table.asLong());
+        cups = state.cups();
         move = state.move();
         if (move == 0) return; // the opening throw follows
         for (int side = 0; side < 2; side++) stakes.lie(side, Util.getMillis());
@@ -658,7 +662,7 @@ public final class FarkleSession implements Handwork {
         else if (inside == null && (ownDice().isEmpty() || rival != null && rival.phase() == Rival.Phase.WAITING)) {
             inside = PackedDie.fresh(FarkleGame.ORDINARY);
         }
-        Props.standingCup(ownSide(), inside, there, pose, buffers, light);
+        Props.standingCup(ownMake(), ownSide(), inside, there, pose, buffers, light);
     }
 
     /** The viewer does not choose any more. */
@@ -675,6 +679,16 @@ public final class FarkleSession implements Handwork {
     /** What the viewer has in their pouch. */
     private static List<DieKind> ownDice() {
         return DicePouch.atTable(Minecraft.getInstance().player);
+    }
+
+    /** The make of the viewer's pouch, and of the cup that stands beside it. */
+    static PouchKind ownMake() {
+        return DicePouch.make(Minecraft.getInstance().player);
+    }
+
+    /** The make of the cup of the one whose throw is on the table, or of the one opposite. */
+    PouchKind cupMake(boolean opposite) {
+        return cups.get(opposite ? 1 - actor : actor);
     }
 
     /** The dice are on their way from the cup to the pouch. The menu waits for that. */

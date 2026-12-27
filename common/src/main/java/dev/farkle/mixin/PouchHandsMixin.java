@@ -5,7 +5,7 @@ import dev.farkle.client.FarkleClient;
 import dev.farkle.client.PlayerReach;
 import dev.farkle.client.PouchLook;
 import dev.farkle.client.PouchScreen;
-import dev.farkle.FarkleMod;
+import dev.farkle.DicePouch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -39,7 +39,7 @@ abstract class PouchHandsMixin {
         var stance = inHand ? PlayerReach.of(entity) : null;
         if (stance == null) return;
         float size = 1 - stance.taken();
-        if (size <= 0 || item.is(FarkleMod.POUCH) && entity instanceof AbstractClientPlayer player && PouchLook.shows(player)) {
+        if (size <= 0 || DicePouch.is(item) && entity instanceof AbstractClientPlayer player && PouchLook.shows(player)) {
             ci.cancel();
         } else {
             pose.scale(size, size, size);

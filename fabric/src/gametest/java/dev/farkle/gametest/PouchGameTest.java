@@ -3,19 +3,30 @@ package dev.farkle.gametest;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static dev.farkle.game.DieKind.*;
 
@@ -25,20 +36,24 @@ public class PouchGameTest implements FabricGameTest {
     private static final List<DieKind> SECOND = List.of(ODD, EVEN);
 
     private static ItemStack pouch(List<DieKind> dice) {
-        var stack = new ItemStack(FarkleMod.POUCH);
+        return pouch(PouchKind.PLAIN, dice);
+    }
+
+    private static ItemStack pouch(PouchKind make, List<DieKind> dice) {
+        var stack = new ItemStack(FarkleMod.POUCHES.get(make));
         stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
                 dice.stream().map(kind -> new ItemStack(FarkleMod.DICE.get(kind))).toList()));
         return stack;
     }
 
     private static void holds(GameTestHelper helper, ItemStack stack, List<DieKind> dice, String when) {
-        helper.assertTrue(stack.is(FarkleMod.POUCH), when + ": pouch missing, found " + stack);
+        helper.assertTrue(DicePouch.is(stack), when + ": pouch missing, found " + stack);
         helper.assertValueEqual(DicePouch.contents(stack), dice, "contents " + when);
     }
 
     private static void shiftUse(ServerPlayer player) {
         player.setShiftKeyDown(true);
-        FarkleMod.POUCH.use(player.level(), player, InteractionHand.MAIN_HAND);
+        player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
         player.setShiftKeyDown(false);
     }
 
@@ -55,7 +70,11 @@ public class PouchGameTest implements FabricGameTest {
         holds(helper, back.getInventory().getItem(3), FIRST, "after rejoining");
         holds(helper, back.getInventory().getItem(20), SECOND, "after rejoining, second pouch");
         holds(helper, back.getOffhandItem(), List.of(), "after rejoining, empty pouch");
-        helper.assertValueEqual(DicePouch.atTable(back), FIRST, "the empty pouch in hand is skipped at the table");
+        helper.assertValueEqual(DicePouch.atTable(back), List.of(), "the pouch in a hand comes first, also an empty one");
+        back.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        helper.assertValueEqual(DicePouch.atTable(back), FIRST, "then the first one with dice in it");
+        back.getInventory().setItem(1, pouch(PouchKind.END, List.of()));
+        helper.assertValueEqual(DicePouch.make(back), PouchKind.PLAIN, "an empty one before that is skipped");
         TestPlayers.leave(back);
         helper.succeed();
     }
@@ -121,6 +140,62 @@ public class PouchGameTest implements FabricGameTest {
         inventory.selected = 1;
         helper.assertValueEqual(DicePouch.atTable(player), SECOND, "the pouch in hand comes first");
         TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void dicePourFromOnePouchIntoTheOther(GameTestHelper helper) {
+        var player = TestPlayers.join(helper, "mover");
+        player.getInventory().selected = 0;
+        player.setItemInHand(InteractionHand.MAIN_HAND, pouch(PouchKind.FOREST, List.of()));
+        player.setItemInHand(InteractionHand.OFF_HAND, pouch(FIRST));
+        shiftUse(player);
+        holds(helper, player.getMainHandItem(), FIRST, "with all dice of the other one");
+        holds(helper, player.getOffhandItem(), List.of(), "poured out");
+        helper.assertValueEqual(DicePouch.make(player), PouchKind.FOREST, "the pouch at the table");
+
+        // There is room for two more.
+        var most = new ArrayList<>(Collections.nCopies(DicePouch.CAPACITY - 2, EVEN));
+        player.setItemInHand(InteractionHand.MAIN_HAND, pouch(PouchKind.END, most));
+        player.setItemInHand(InteractionHand.OFF_HAND, pouch(FIRST));
+        for (int time = 0; time < 2; time++) {
+            shiftUse(player);
+            if (time == 0) most.addAll(FIRST.subList(0, 2));
+            holds(helper, player.getMainHandItem(), most, "filled up");
+            holds(helper, player.getOffhandItem(), FIRST.subList(2, 4), "with what does not fit");
+        }
+
+        // An empty pouch in the other hand is a hand that is taken: nothing comes out.
+        player.setItemInHand(InteractionHand.OFF_HAND, pouch(List.of()));
+        shiftUse(player);
+        holds(helper, player.getOffhandItem(), List.of(), "still empty");
+        helper.assertValueEqual(DicePouch.contents(player.getMainHandItem()).size()
+                + player.getInventory().countItem(FarkleMod.DICE.get(LUCKY)) + player.getInventory().countItem(FarkleMod.DICE.get(WEIGHTED)),
+                DicePouch.CAPACITY, "dice in all");
+        TestPlayers.leave(player);
+        helper.succeed();
+    }
+
+    /** Every set lies where it comes from, about as often as it should, and always empty. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void chestsHoldPouches(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
+                .create(LootContextParamSets.CHEST);
+        Map.of("woodland_mansion", PouchKind.FOREST, "underwater_ruin_big", PouchKind.OCEAN, "nether_bridge", PouchKind.NETHER,
+                "end_city_treasure", PouchKind.END).forEach((chest, make) -> {
+            var table = level.getServer().reloadableRegistries().getLootTable(
+                    ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("chests/" + chest)));
+            int found = 0, chests = 2000;
+            for (int i = 0; i < chests; i++) for (var stack : table.getRandomItems(params, i)) {
+                if (!FarkleMod.items().contains(stack.getItem())) continue;
+                helper.assertTrue(DicePouch.is(stack) && DicePouch.make(stack) == make, chest + " holds " + stack);
+                holds(helper, stack, List.of(), "in " + chest);
+                found++;
+            }
+            float usual = make == PouchKind.FOREST ? .15f : .1f;
+            helper.assertTrue(Math.abs(found / (float) chests - usual) < .03f, found + " in " + chests + " times " + chest);
+        });
         helper.succeed();
     }
 

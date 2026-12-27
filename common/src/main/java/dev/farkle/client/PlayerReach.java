@@ -2,6 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.farkle.game.PouchKind;
 import net.minecraft.Util;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -9,10 +10,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -33,7 +37,7 @@ public final class PlayerReach {
     static final float ARM_HALF = 2 * SCALE / 16;
     /** How much higher a person gets on the foot rail. */
     static final float RISE = .2f;
-    private static final float STOOL = 1.25f;
+    static final float STOOL = 1.25f;
     /** Sitting down and getting up take this long. */
     private static final int MOVE_MS = 760;
     private static @Nullable Stance current;
@@ -47,15 +51,22 @@ public final class PlayerReach {
         long posed;
         Seated body;
         Vec3 place;
+        PouchKind pouch;
+        boolean settled; // they have sat there
 
         /** Goes on from the pose of the last frame, unless they sit somewhere else now. */
         void sit(Seat next, long now) {
             if (!next.place().equals(place)) {
                 LivingEntity person = next.player;
                 body = new Seated(way(person, next.middle, next.turn), SCALE * person.getScale() / 16, person.getId());
+                pouch = null;
+                settled = false;
             }
             place = next.place();
-            seat = stance(next, body, (now - posed) / 1000f, now);
+            if (next.pouch != null) pouch = next.pouch; // whoever is about to leave takes it along
+            settled |= amount.at(now) >= 1;
+            Handwork playing = next.playing == null && pouch != null && !settled ? new Belt.Hanging(body.way) : next.playing;
+            seat = stance(next, body, playing, pouch, settled, (now - posed) / 1000f, now);
             posed = now;
         }
 
@@ -88,7 +99,18 @@ public final class PlayerReach {
         if (chair != null && place.equals(chair.place)) return chair.body.way;
         List<Sitting> ways = onFloor(person.level(), place.add(0, .05, 0)) ? Sitting.GROUND : Sitting.STOOL;
         long habit = person.getUUID().getLeastSignificantBits() * 31 + BlockPos.containing(middle).asLong();
-        return ways.get(2 * (Idle.chance(habit, 0) < .5f ? 0 : 1) + (back.x + back.z > 0 ? 0 : 1));
+        Sitting way = ways.get(2 * (Idle.chance(habit, 0) < .5f ? 0 : 1) + (back.x + back.z > 0 ? 0 : 1));
+        return way.floor() || stool(person.level(), middle, back) != null ? way
+                : way.with(onSeat(person.level(), middle, turn, way.spot()));
+    }
+
+    // A pouch cannot hang on a chair or a block, but it can stand on it beside its owner.
+    private static Vector3f onSeat(Level level, Vec3 middle, Quaternionf turn, Vector3f otherwise) {
+        Vector3f spot = new Vector3f(-.37f, 0, 1.3f);
+        Vec3 above = middle.add(new Vec3(turn.transform(new Vector3f(spot))));
+        var hit = level.clip(new ClipContext(above.subtract(0, .1, 0), above.subtract(0, .9, 0), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS ? otherwise : spot.setComponent(1, (float) (hit.getLocation().y - middle.y));
     }
 
     // The place of the stool, or null when there is something else to sit on.
@@ -108,8 +130,8 @@ public final class PlayerReach {
         return left ? new Vector3f(-.41f, .125f, .9f) : new Vector3f(.37f, .125f, .9f);
     }
 
-    /** Somebody at a table, and what they do there. */
-    record Seat(LivingEntity player, Handwork playing, Vec3 middle, Quaternionf turn) {
+    /** Somebody at a table, what they do there, and the pouch they have with them, or null. */
+    record Seat(LivingEntity player, Handwork playing, Vec3 middle, Quaternionf turn, PouchKind pouch) {
         Vec3 place() {
             Vector3f back = turn.transform(new Vector3f(0, 0, 1));
             return middle.add(back.x * SEAT, 0, back.z * SEAT);
@@ -193,15 +215,18 @@ public final class PlayerReach {
         return at.fma(-arms.past(), way);
     }
 
-    private static Stance stance(Seat seat, Seated body, float seconds, long now) {
+    private static Stance stance(Seat seat, Seated body, Handwork playing, PouchKind pouch, boolean settled, float seconds,
+                                 long now) {
         LivingEntity player = seat.player;
-        Posture posture = body.at(seat.playing, seconds, now);
+        Posture posture = body.at(playing, seconds, now);
+        boolean inUse = playing instanceof PouchSpread spread && spread.out(now);
         Vector3f back = seat.turn.transform(new Vector3f(0, 0, 1)), waist = posture.torso().waist();
         float forward = SEAT - waist.z, neck = waist.y + 12 * posture.torso().unit();
         return new Stance(player,
                 seat.place().add(-back.x * forward, neck - 1.501 * SCALE * player.getScale(), -back.z * forward),
                 (float) Mth.atan2(back.x, -back.z) * Mth.RAD_TO_DEG, 1, posture, 1, 1,
-                body.way.floor() ? null : stool(player.level(), seat.middle, back));
+                body.way.floor() ? null : stool(player.level(), seat.middle, back),
+                pouch == null ? null : new Belt.Beside(pouch, body.way.spot(), inUse, settled));
     }
 
     /**
@@ -221,7 +246,7 @@ public final class PlayerReach {
                 Posture.hanging(torso, -1).lerp(left, up).add(0, 0, -out), new Vector3f(.8f, -.55f, .35f),
                 new Vector3f(-.8f, -.55f, .35f),
                 Posture.standing(torso.waist(), unit), (float) Math.atan2(way.y, way.z), (float) Math.atan2(-way.x, way.z));
-        return new Stance(player, Vec3.ZERO, 0, 0, body, .6f * up, Stance.taken(up), null);
+        return new Stance(player, Vec3.ZERO, 0, 0, body, .6f * up, Stance.taken(up), null, null);
     }
 
     private static Torso upright(float unit) {
@@ -272,6 +297,11 @@ public final class PlayerReach {
             return null;
         }
         return current = chair.seat.rising(amount, chair.far);
+    }
+
+    /** Whether this person sits at a table, sits down there or gets up. */
+    static boolean seated(LivingEntity player) {
+        return CHAIRS.containsKey(player);
     }
 
     public static @Nullable Stance of(Object player) {

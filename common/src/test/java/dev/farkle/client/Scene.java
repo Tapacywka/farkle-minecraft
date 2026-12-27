@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.Stake;
 import dev.farkle.table.Pouch;
@@ -84,7 +85,7 @@ abstract class Scene {
     /** Opens a pouch, takes some of the dice, looks at one and puts it away again. */
     static Scene pouch(int dice, Pouch.End end) {
         return new Scene("pouch " + end) {
-            final PouchSpread spread = new PouchSpread(Pouch.open(Collections.nCopies(dice, DieKind.LUCKY), 1), NEAR, true,
+            final PouchSpread spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(dice, DieKind.LUCKY), 1), NEAR, true,
                     new TableAudio(), QUIET, QUIET);
             int step;
             long over = -1;
@@ -116,7 +117,7 @@ abstract class Scene {
     /** Tips the dice out of the cup into the hand and puts them away. */
     static Scene unload() {
         return new Scene("unload") {
-            final CupUnload unload = new CupUnload(PackedDie.fresh(FarkleGame.ORDINARY), NEAR, true, new TableAudio(), QUIET);
+            final CupUnload unload = new CupUnload(PouchKind.PLAIN, PackedDie.fresh(FarkleGame.ORDINARY), NEAR, true, new TableAudio(), QUIET);
 
             @Override
             Handwork at(long now) {

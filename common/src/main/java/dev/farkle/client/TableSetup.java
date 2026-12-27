@@ -2,6 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Sitter;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,6 +28,7 @@ final class TableSetup {
         final int facing;
         final TableSide side;
         List<DieKind> cup = List.of();
+        PouchKind make = PouchKind.PLAIN;
         boolean ownDice; // they play with what comes out of their pouch
         @Nullable PackedDie[] packed;
         @Nullable PouchSpread spread;
@@ -100,7 +102,7 @@ final class TableSetup {
     private void unload(Place place, long now) {
         var dice = place.dice();
         if (dice != null && place.spread == null && place.unload == null) {
-            place.unload = new CupUnload(dice, place.side, true, audio, now);
+            place.unload = new CupUnload(place.make, dice, place.side, true, audio, now);
         }
     }
 
@@ -120,6 +122,7 @@ final class TableSetup {
             place.shown.go(1, FadingDice.FADE_MS, now);
             if (sitter.cup().isEmpty() && !place.cup.isEmpty()) unload(place, now);
             place.cup = sitter.cup();
+            place.make = sitter.make();
             place.ownDice |= place.cup.isEmpty();
             Pouch pouch = sitter.pouch().orElse(null);
             if (pouch != null && pouch.opened() != place.handled && place.spread == null && place.unload == null) {
@@ -130,9 +133,8 @@ final class TableSetup {
                 if (late && pouch.end() != Pouch.End.OPEN) continue;
                 place.packed = null;
                 place.finished = -1;
-                place.spread = new PouchSpread(late ? pouch.putBack() : Pouch.open(pouch.dice(), pouch.opened()), place.side,
-                        true, audio,
-                        late ? now - age : now, now);
+                place.spread = new PouchSpread(place.make, late ? pouch.putBack() : Pouch.open(pouch.dice(), pouch.opened()),
+                        place.side, true, audio, late ? now - age : now, now);
             }
             if (place.spread == null) continue;
             if (pouch != null && pouch.opened() == place.handled) place.spread.follow(pouch, now);
@@ -181,15 +183,15 @@ final class TableSetup {
             if (place.spread != null) place.spread.render(now, 1, null, null, pose, buffers, light);
             if (place.spread != null && place.spread.gathering(now) != null) continue;
             var dice = place.spread != null ? place.spread.done(now) ? place.spread.packed() : null : place.dice();
-            Props.standingCup(place.side, dice, place.shown.at(now), pose, buffers, light);
+            Props.standingCup(place.make, place.side, dice, place.shown.at(now), pose, buffers, light);
         }
     }
 
-    /** How this person sits here, or null. */
-    @Nullable PlayerReach.Seat seat(LivingEntity player) {
+    /** How this person sits here with that pouch, or null. */
+    @Nullable PlayerReach.Seat seat(LivingEntity player, @Nullable PouchKind pouch) {
         Place place = places.get(player.getUUID());
         if (place == null || place.shown.end() == 0) return null;
         return new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread,
-                Vec3.atLowerCornerOf(table).add(middle), place.side.turn());
+                Vec3.atLowerCornerOf(table).add(middle), place.side.turn(), pouch);
     }
 }

@@ -5,6 +5,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -105,26 +106,32 @@ class PouchMotionTest {
     }
 
     private static final Grip.Arms ARMS = Grip.Arms.OTHERS;
-    private static final float[] TIED = TableModelsTest.widths(TableModels.POUCH),
-            OPEN = TableModelsTest.widths(TableModels.OPEN_POUCH);
+    private static final List<float[]> TIED = TableModels.SETS.values().stream().map(set -> TableModelsTest.widths(set.tied())).toList(),
+            OPEN = TableModels.SETS.values().stream().map(set -> TableModelsTest.widths(set.open())).toList();
 
-    /** How far out the leather is at this height, or less than nothing above the hem and under the bottom. */
-    private static float wide(PouchMotion.Bag bag, float y) {
-        float[] widths = bag.loose() > .5f ? OPEN : TIED;
-        int layer = Mth.floor(y / PouchMotion.HEM * widths.length);
-        return layer < 0 || layer >= widths.length ? -1 : widths[layer] * PouchMotion.HEM;
+    /**
+     * How far out the leather is at this height, or less than nothing above the hem and under the bottom.
+     *
+     * @param most that of the widest pouch, or of the narrowest one
+     */
+    private static float wide(PouchMotion.Bag bag, float y, boolean most) {
+        float[] layers = new float[TIED.getFirst().length];
+        int layer = Mth.floor(y / PouchMotion.HEM * layers.length);
+        if (layer < 0 || layer >= layers.length) return -1;
+        var all = (bag.loose() > .5f ? OPEN : TIED).stream().mapToDouble(widths -> widths[layer]);
+        return (float) (most ? all.max() : all.min()).orElseThrow() * PouchMotion.HEM;
     }
 
     /** How far a corner of this die sticks out of the leather, at most; 0 while it is outside or all inside. */
     private static float pokes(PouchMotion.Bag bag, Vector3f at, float size, Quaternionf turn) {
         float hem = PouchMotion.HEM, worst = 0;
         Vector3f middle = inside(bag, new Vector3f(at));
-        if (middle.y < 0 || middle.y > hem || Math.hypot(middle.x, middle.z) > wide(bag, middle.y)) return 0;
+        if (middle.y < 0 || middle.y > hem || Math.hypot(middle.x, middle.z) > wide(bag, middle.y, false)) return 0;
         for (int c = 0; c < 8; c++) {
             var corner = new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f);
             Vector3f p = inside(bag, corner.mul(size * DIE).rotate(turn).add(at));
             if (p.y >= hem) continue;
-            worst = Math.max(worst, Math.max(-p.y, Math.max(Math.abs(p.x), Math.abs(p.z)) - wide(bag, Math.max(0, p.y))));
+            worst = Math.max(worst, Math.max(-p.y, Math.max(Math.abs(p.x), Math.abs(p.z)) - wide(bag, Math.max(0, p.y), false)));
         }
         return worst;
     }
@@ -135,7 +142,7 @@ class PouchMotionTest {
         for (int c = 0; c < 9; c++) {
             var corner = c == 8 ? new Vector3f() : new Vector3f((c & 1) - .5f, (c >> 1 & 1) - .5f, (c >> 2 & 1) - .5f).mul(.96f);
             Vector3f p = inside(bag, corner.mul(size * DIE).rotate(turn).add(at));
-            float r = wide(bag, p.y);
+            float r = wide(bag, p.y, true);
             if (r > 0 && p.y < .25f) worst = Math.max(worst, Math.min(r - (float) Math.hypot(p.x, p.z), p.y));
         }
         return worst;

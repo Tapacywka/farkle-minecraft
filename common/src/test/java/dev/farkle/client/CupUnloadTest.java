@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.FarkleGame;
+import dev.farkle.game.PouchKind;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -39,7 +40,7 @@ class CupUnloadTest {
 
     /** The arms are long enough for one who is seen from outside. */
     @Test void bothHandsGetThere() {
-        var unload = new CupUnload(PackedDie.fresh(FarkleGame.ORDINARY), new TableSide(Vec3.ZERO, new Quaternionf()),
+        var unload = new CupUnload(PouchKind.PLAIN, PackedDie.fresh(FarkleGame.ORDINARY), new TableSide(Vec3.ZERO, new Quaternionf()),
                 true, new TableAudio(), 0);
         float worst = 0;
         for (int t = 0; !unload.done(t); t += 20) {

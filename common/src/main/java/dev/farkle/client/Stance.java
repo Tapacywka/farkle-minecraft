@@ -18,8 +18,10 @@ import net.minecraft.world.phys.Vec3;
  * @param eyes   how far they look at what they do instead of where the player looks, 0..1
  * @param taken  how far the limbs have left the pose the game gives them, 0..1
  * @param stool  the place of the stool on the floor, or null when they sit on something else
+ * @param pouch  that of somebody at a table, or null
  */
-public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Posture body, float eyes, float taken, Vec3 stool) {
+public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Posture body, float eyes, float taken, Vec3 stool,
+                     Belt.Beside pouch) {
     /** After this part of the way the limbs are entirely in the new pose. */
     static float taken(float way) {
         return Ease.smooth(2.5f * way);
@@ -27,13 +29,22 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Pos
 
     Stance rising(float amount, boolean far) {
         if (amount >= 1) return this;
-        return new Stance(player, feet, yaw, far ? amount > 0 ? 1 : 0 : amount, body.rising(amount), amount, taken(amount),
-                stool);
+        Posture risen = body.rising(amount);
+        if (pouch != null) risen = pouch.carried(player, risen, amount);
+        return new Stance(player, feet, yaw, far ? amount > 0 ? 1 : 0 : amount, risen, amount, taken(amount), stool, pouch);
     }
 
-    /** Draws the stool from the place the model is drawn from. */
-    public void drawStool(PoseStack pose, MultiBufferSource buffers, Vec3 standing, float partialTick) {
+    /** Draws the stool and the pouch from the place the model is drawn from. */
+    public void drawSeat(PoseStack pose, MultiBufferSource buffers, int light, Vec3 standing, float partialTick) {
         drawStool(pose, buffers, player.getPosition(partialTick).add(offset(standing, partialTick)));
+        if (pouch == null) return;
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(180 - bodyYaw(Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot))));
+        // From the feet of the model to its table space.
+        Torso torso = body.torso();
+        pose.translate(0, 1.501 * 16 * torso.unit() - torso.waist().y - 12 * torso.unit(), -torso.waist().z);
+        pouch.render(player, torso, eyes, partialTick, pose, buffers, light);
+        pose.popPose();
     }
 
     /**
@@ -49,8 +60,9 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Pos
         pose.mulPose(Axis.YP.rotationDegrees(180 - yaw));
         float size = Ease.smooth(eyes * 1.6f);
         pose.scale(size, size, size);
-        Props.stool(pose, buffers,
-                LevelRenderer.getLightColor(player.level(), BlockPos.containing(stool.add(0, .6, 0))));
+        int light = LevelRenderer.getLightColor(player.level(), BlockPos.containing(stool.add(0, .6, 0)));
+        Props.stool(pose, buffers, light);
+        if (pouch != null) Props.peg(pouch.spot(), pose, buffers, light);
         pose.popPose();
     }
 

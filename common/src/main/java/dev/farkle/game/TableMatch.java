@@ -21,6 +21,8 @@ public final class TableMatch {
     private final boolean duel;
     /** What each seat has put on the table. */
     private final List<Stake> stakes;
+    /** The make of the cup of each seat. */
+    private List<PouchKind> cups = PouchKind.BOTH_PLAIN;
     private long seed;
     private int move;
 
@@ -37,6 +39,7 @@ public final class TableMatch {
         kits = List.of(state.kit(), state.rivalKit());
         duel = state.duel();
         stakes = List.copyOf(state.stakes());
+        cups = List.copyOf(state.cups());
         game = FarkleGame.resume(random, state);
         seed = state.seed();
         move = state.move();
@@ -61,6 +64,12 @@ public final class TableMatch {
         return new TableMatch(settings, first, second, true, random.nextInt(2), stakes, random);
     }
 
+    /** Each seat plays with a cup of this make from now on. */
+    public TableMatch with(PouchKind first, PouchKind second) {
+        cups = List.of(first, second);
+        return this;
+    }
+
     public MatchState state() {
         return state(0);
     }
@@ -70,7 +79,7 @@ public final class TableMatch {
         return new MatchState(game.settings, kits.get(seat), List.of(game.totals[seat], game.totals[1 - seat]),
                 Arrays.stream(game.dice).map(face -> Math.max(1, face)).boxed().toList(),
                 ~game.freeMask() & 63, game.turnScore, seed, move, duel, kits.get(1 - seat), game.current ^ seat,
-                List.of(stakes.get(seat), stakes.get(1 - seat)));
+                List.of(stakes.get(seat), stakes.get(1 - seat)), List.of(cups.get(seat), cups.get(1 - seat)));
     }
 
     public boolean over() {

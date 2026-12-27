@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.farkle.game.PouchKind;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -22,6 +23,7 @@ final class CupUnload implements Handwork {
     private static final Vector3f OVER = new Vector3f(.2f, .43f, .8f), CATCH = new Vector3f(-.07f, .245f, .87f),
             BELT = PouchMotion.BELT;
 
+    private final PouchKind make;
     private final PackedDie[] dice;
     private final TableSide side;
     private final boolean outside;
@@ -30,7 +32,8 @@ final class CupUnload implements Handwork {
     private final Vector3f[] ready = {PlayerReach.rest(true), PlayerReach.rest(false)};
     private final Vector3f lower = new Vector3f();
 
-    CupUnload(PackedDie[] dice, TableSide side, boolean outside, TableAudio audio, long now) {
+    CupUnload(PouchKind make, PackedDie[] dice, TableSide side, boolean outside, TableAudio audio, long now) {
+        this.make = make;
         this.dice = dice;
         this.side = side;
         this.outside = outside;
@@ -106,8 +109,8 @@ final class CupUnload implements Handwork {
     public void sit(Sitting way) {
         ready[0] = way.ready(true);
         ready[1] = way.ready(false);
-        // The hand of somebody whose whole arm is to be seen goes to the pouch, not below it.
-        lower.set(way.belt()).sub(BELT).add(0, .17f, 0);
+        // The hand goes to the mouth of the pouch.
+        lower.set(way.spot()).sub(BELT).add(0, PouchMotion.SMALL * PouchMotion.HEM, 0);
     }
 
     // How far the hand with the dice is from the place where it is with somebody on a stool.
@@ -166,6 +169,6 @@ final class CupUnload implements Handwork {
             Quaternionf turn = new Quaternionf(side.turn()).mul(held).mul(dice[i].rotation());
             Props.die(dice[i].kind(), at, turn, size, pose, buffers, light);
         }
-        Props.cup(side, cupAt(t).scale(scale), null, 0, pose, buffers, light);
+        Props.cup(make, side, cupAt(t).scale(scale), null, 0, pose, buffers, light);
     }
 }

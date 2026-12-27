@@ -108,6 +108,15 @@ class TableMatchTest {
         assertTrue(wins[0] > 5 && wins[1] > 5 && starts[0] > 5 && starts[1] > 5, "neither side is favoured");
     }
 
+    @Test void eachSideSeesItsOwnCupFirstAlsoAfterSaving() {
+        var match = TableMatch.duel(MatchSettings.DEFAULT, KIT, FarkleGame.ORDINARY, Stake.NOTHING, new Random(3));
+        assertEquals(PouchKind.BOTH_PLAIN, match.state().cups());
+        match.with(PouchKind.NETHER, PouchKind.OCEAN);
+        assertEquals(List.of(PouchKind.NETHER, PouchKind.OCEAN), match.state(0).cups());
+        assertEquals(List.of(PouchKind.OCEAN, PouchKind.NETHER), match.state(1).cups());
+        assertEquals(match.state(), new TableMatch(match.state(), new Random()).state());
+    }
+
     @Test void refusesWhatTheRulesForbidAndChangesNothing() {
         // 1 is set aside; 5 scores, 2 does not
         var state = new MatchState(MatchSettings.DEFAULT, KIT, List.of(500, 0), List.of(1, 5, 2, 3, 4, 6), 1, 100, 7, 9,

@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.TableNet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -40,7 +41,7 @@ class RepeatedClickTest {
         var session = new FarkleSession(BlockPos.ZERO, 1);
         assertTrue(session.open(answer(TableNet.Rival.Phase.INVITED)), "the first answer opens the screen");
         session.show();
-        var choice = session.selection = new PouchSelection(session, COLLECTION, null);
+        var choice = session.selection = new PouchSelection(session, PouchKind.PLAIN, COLLECTION, null);
         sent.clear();
 
         assertFalse(session.open(answer(TableNet.Rival.Phase.INVITED)), "it is open already");

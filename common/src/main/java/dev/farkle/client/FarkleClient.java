@@ -270,7 +270,7 @@ public final class FarkleClient {
         for (var setup : SETUPS.entrySet()) {
             if (seat != null) return seat;
             if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
-            seat = setup.getValue().seat(player);
+            seat = setup.getValue().seat(player, setup.getKey().pouch(player.getUUID()));
         }
         if (seat == null && own != null) seat = seat(own, session, player);
         for (var watched : WATCHED.entrySet()) {
@@ -283,7 +283,7 @@ public final class FarkleClient {
     // A table that was broken or left behind keeps its last match for a while, but nobody sits at it.
     private static PlayerReach.@Nullable Seat seat(DiceTableBlockEntity table, FarkleSession at, LivingEntity player) {
         return table.isRemoved() || table.getLevel() != player.level() ? null
-                : at.seat(player, table.isAttended(player.getUUID()));
+                : at.seat(player, table.isAttended(player.getUUID()), table.pouch(player.getUUID()));
     }
 
     /** Called by every loaded table 20 times a second. */

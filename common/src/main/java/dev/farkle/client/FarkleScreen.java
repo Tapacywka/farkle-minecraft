@@ -99,7 +99,7 @@ public class FarkleScreen extends Screen {
             if (!rulesSeen && FarkleConfig.get().help) {
                 pendingPouch = true;
                 showRules();
-            } else session.selection = new PouchSelection(session, collection, stakedDie());
+            } else session.selection = new PouchSelection(session, FarkleSession.ownMake(), collection, stakedDie());
             return;
         }
         begin(List.of());

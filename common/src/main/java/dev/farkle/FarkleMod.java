@@ -4,6 +4,7 @@ import dev.farkle.block.DiceBoardBlock;
 import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -29,7 +30,9 @@ public final class FarkleMod {
     public static Item DICE_TABLE_ITEM;
     public static Block DICE_BOARD;
     public static Item DICE_BOARD_ITEM;
+    /** The ordinary one of all the pouches. */
     public static Item POUCH;
+    public static final Map<PouchKind, Item> POUCHES = new EnumMap<>(PouchKind.class);
     public static final Map<DieKind, Item> DICE = new EnumMap<>(DieKind.class);
     public static BlockEntityType<DiceTableBlockEntity> DICE_TABLE_ENTITY;
 
@@ -42,7 +45,8 @@ public final class FarkleMod {
 
     /** Everything one can hold, in the order of the creative menu. */
     public static List<Item> items() {
-        List<Item> items = new ArrayList<>(List.of(DICE_TABLE_ITEM, DICE_BOARD_ITEM, POUCH));
+        List<Item> items = new ArrayList<>(List.of(DICE_TABLE_ITEM, DICE_BOARD_ITEM));
+        items.addAll(POUCHES.values());
         items.addAll(DICE.values());
         return items;
     }
@@ -61,8 +65,12 @@ public final class FarkleMod {
         registry.accept(id("dice_table"), DICE_TABLE_ITEM);
         DICE_BOARD_ITEM = new BlockItem(DICE_BOARD, new Item.Properties());
         registry.accept(id("dice_board"), DICE_BOARD_ITEM);
-        POUCH = new DicePouch();
-        registry.accept(id("dice_pouch"), POUCH);
+        for (var kind : PouchKind.values()) {
+            Item pouch = new DicePouch(kind);
+            POUCHES.put(kind, pouch);
+            registry.accept(id(kind.id()), pouch);
+        }
+        POUCH = POUCHES.get(PouchKind.PLAIN);
         for (var kind : DieKind.values()) {
             if (kind == DieKind.ORDINARY) continue;
             Item die = new Item(new Item.Properties());

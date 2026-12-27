@@ -2,6 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -32,8 +33,8 @@ final class PouchSpread implements Handwork {
     private final long opened;
     /** Where the hands of another person come from, the left one first. */
     private final Vector3f[] ready = {PlayerReach.rest(true), PlayerReach.rest(false)};
-    /** Their belt, from that of somebody on a stool. */
-    private final Vector3f belt = new Vector3f();
+    /** Where the pouch is while they do not need it. */
+    private PouchMotion.Home home = PouchMotion.HIP;
     private Pouch pouch;
     private long closed = -1;
     /** How it is put away. One that is still being opened then goes back the way it came, which is null here. */
@@ -53,12 +54,15 @@ final class PouchSpread implements Handwork {
     /** The row on its way into the cup, and how it lies there. */
     private @Nullable DiceGather gather;
     private @Nullable PackedDie[] packed;
+    private final PouchKind make;
 
     /**
+     * @param make    that of the pouch and of the cup beside it
      * @param outside another person does it, not the viewer
      * @param opened  when they began
      */
-    PouchSpread(Pouch pouch, TableSide side, boolean outside, TableAudio audio, long opened, long now) {
+    PouchSpread(PouchKind make, Pouch pouch, TableSide side, boolean outside, TableAudio audio, long opened, long now) {
+        this.make = make;
         this.pouch = pouch;
         this.side = side;
         this.outside = outside;
@@ -99,21 +103,21 @@ final class PouchSpread implements Handwork {
     }
 
     PouchMotion.Bag bag(long now) {
-        var bag = back != null ? back.bag(now - closed) : PouchMotion.bag(time(now));
-        return bag.moved(aside(now, 1));
+        var bag = back != null ? back.bag(now - closed, home) : PouchMotion.bag(time(now), home);
+        return bag.moved(aside(now));
     }
 
-    /**
-     * Not everybody has their belt at the same place, and on the way from there the pouch passes beside the knee of its owner.
-     *
-     * @param held whether the hand has it already, 0..1
-     */
-    private Vector3f aside(long now, float held) {
+    // On its way the pouch passes beside the knee of its owner.
+    private Vector3f aside(long now) {
         if (!outside) return new Vector3f();
-        float t = back != null ? back.opening(now - closed) : time(now);
-        float near = 1 - Ease.soft(t, PouchMotion.GRAB, PouchMotion.SET), way = 4 * near * (1 - near);
-        return new Vector3f(belt).mul(near).add(-.1f * way, -(.08f + .34f * belt.y) * way, -(.05f + .2f * belt.y)
-                * way).mul(Math.max(held, Ease.soft(t, 0, PouchMotion.GRAB)));
+        float t = back != null ? back.opening(now - closed, home) : time(now);
+        float near = 1 - Ease.soft(t, home.from(), home.set());
+        return new Vector3f(-.05f * 4 * near * (1 - near), 0, 0);
+    }
+
+    /** Whether the pouch is in their hands or on the board, and not where it is otherwise. */
+    boolean out(long now) {
+        return (closed < 0 || now < closed + away()) && (back != null || time(now) > home.from());
     }
 
     /** How long it takes to put it away. */
@@ -253,7 +257,7 @@ final class PouchSpread implements Handwork {
         if (undone >= PouchMotion.READY) {
             var rests = new Vector3f[count() + Pouch.ROW];
             for (int i = 0; i < rests.length; i++) if (packs(i)) rests[i] = rest(i);
-            back = new PouchReturn(rests);
+            back = outside ? PouchReturn.toSeat(rests) : new PouchReturn(rests);
             for (int i = 0; i < back.sweeps(); i++) audio.gather(closed + back.stroke(i) + 90, place, 2);
             for (int i = 0; i < rests.length; i++) if (rests[i] != null) audio.placed(closed + back.falls(i), place,
                     count() + Pouch.ROW);
@@ -284,7 +288,7 @@ final class PouchSpread implements Handwork {
     public void sit(Sitting way) {
         ready[0] = way.ready(true);
         ready[1] = way.ready(false);
-        belt.set(way.belt()).sub(PouchMotion.BELT);
+        if (outside) home = PouchMotion.Home.seat(way.spot());
     }
 
     @Override
@@ -305,7 +309,7 @@ final class PouchSpread implements Handwork {
         var arms = outside ? Grip.Arms.OTHERS : Grip.Arms.OWN;
         float t = time(now);
         if (left) {
-            return (back != null ? back.left(now - closed, rest, arms) : PouchMotion.left(t, rest, arms)).add(aside(now, 0));
+            return (back != null ? back.left(now - closed, rest, arms, home) : PouchMotion.left(t, rest, arms, home)).add(aside(now));
         }
         Vector3f hand = back != null ? back.right(now - closed, rest, arms) : PouchMotion.right(t, rest, arms);
         // The whole arm of another person is to be seen, and it lies on the board.
@@ -396,7 +400,7 @@ final class PouchSpread implements Handwork {
         float t = time(now);
         var bag = bag(now);
         boolean gone = closed >= 0 && now >= closed + away();
-        if (!gone && (back != null || t > PouchMotion.GRAB - 40)) leather(bag, scale, pose, buffers, light);
+        if (outside ? out(now) : !gone && (back != null || t > PouchMotion.GRAB - 40)) leather(bag, scale, pose, buffers, light);
         for (int i = 0; i < count() + Pouch.ROW; i++) {
             if (hits != null) hits[i].hide();
             boolean packs = packs(i);
@@ -449,7 +453,7 @@ final class PouchSpread implements Handwork {
         pose.mulPose(bag.turn());
         Vector3f shape = bag.shape().mul(scale);
         pose.scale(shape.x, shape.y, shape.z);
-        Props.pouch(bag.loose(), pose, buffers, light);
+        Props.pouch(make, bag.loose(), pose, buffers, light);
         pose.popPose();
     }
 
@@ -467,6 +471,6 @@ final class PouchSpread implements Handwork {
         }
         int inside = 0;
         while (inside < packed.length && ms >= gather.landing(inside)) inside++;
-        Props.cup(side, gather.cup(ms, outside).scale(scale), packed, inside, pose, buffers, light);
+        Props.cup(make, side, gather.cup(ms, outside).scale(scale), packed, inside, pose, buffers, light);
     }
 }

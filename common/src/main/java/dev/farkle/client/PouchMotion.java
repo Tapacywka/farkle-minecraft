@@ -28,6 +28,8 @@ final class PouchMotion {
     static final float HALF = Board.DIE / 2;
     /** How high the pouch is up to its hem. */
     static final float HEM = .3125f;
+    /** How large it is by a seat, compared to that. On the board all the dice have to fit into it. */
+    static final float SMALL = .65f;
     /** Where its shoulder begins, and from its middle to the side of the belly and to that of the hem, tied and open. */
     private static final float SHOULDER = HEM * 9.5f / 16, SIDE = HEM * 7 / 16, TIED_HEM = HEM * 4.5f / 16,
             OPEN_HEM = HEM * 7.5f / 16;
@@ -37,6 +39,8 @@ final class PouchMotion {
     /** The middle of the dice on the board. */
     static final Vector3f PLACE = new Vector3f(-.07f, 0, .2f);
     static final Vector3f BELT = new Vector3f(-.37f, -.33f, 1.19f);
+    /** Somebody who sees their own hands does not see their belt. */
+    static final Home HIP = new Home(BELT, .5f, .3f, GRAB, SET, 40);
     private static final Vector3f STAND = new Vector3f(-.36f, 0, .32f);
     // The belly of the pouch: it turns around this point.
     private static final Vector3f BELLY = new Vector3f(0, .1f, 0);
@@ -77,6 +81,23 @@ final class PouchMotion {
     }
 
     // --- the pouch ---
+
+    /**
+     * Where the pouch is before and after.
+     *
+     * @param at   the middle of its bottom
+     * @param size how large it is seen there
+     * @param high how high it is carried
+     * @param from when it is lifted from there
+     * @param set  when it stands on the board
+     * @param lift how long it is only lifted before it goes over the edge of the table
+     */
+    record Home(Vector3f at, float size, float high, int from, int set, int lift) {
+        /** By the seat of somebody else, where it can be seen all the time. Their elbow stays low. */
+        static Home seat(Vector3f spot) {
+            return new Home(spot, SMALL, .13f, GRAB + 50, SET + 120, 150);
+        }
+    }
 
     /**
      * How the pouch is held.
@@ -147,6 +168,10 @@ final class PouchMotion {
     }
 
     static Bag bag(float t) {
+        return bag(t, HIP);
+    }
+
+    static Bag bag(float t, Home home) {
         float loose = Ease.soft(t, NECK, OPEN), empty = Ease.soft(t, POUR + 40, 2360);
         if (t >= GRIP) {
             // Two short shakes bring out the last of them.
@@ -158,12 +183,13 @@ final class PouchMotion {
             return standing().towards(pour, Ease.soft(t, GRIP, 1890), .02f).towards(aside, Ease.soft(t, 2330, LAID), .09f)
                     .with(1, empty);
         }
-        float up = Ease.soft(t, GRAB, GRAB + 330), over = Ease.soft(t, GRAB + 40, SET), down = Ease.soft(t, SET - 230, SET);
-        Vector3f at = new Vector3f(BELT).lerp(STAND, over);
-        at.y = Mth.lerp(up, BELT.y, .3f) * (1 - down);
+        float up = Ease.soft(t, home.from, home.from + (home.set - home.from) * .61f), over = Ease.soft(t, home.from + home.lift, home.set),
+                down = Ease.soft(t, home.set - 230, home.set);
+        Vector3f at = new Vector3f(home.at).lerp(STAND, over);
+        at.y = Mth.lerp(up, home.at.y, home.high) * (1 - down);
         float swing = 4 * over * (1 - over);
         return new Bag(at, new Quaternionf().rotateX(.34f * swing * (1 - down)).rotateZ(-.16f * swing),
-                Mth.lerp(Ease.soft(t, GRAB - 40, GRAB + 190), .5f, 1), loose, 0, 1);
+                Mth.lerp(Ease.soft(t, home.from, home.from + 230), home.size, 1), loose, 0, 1);
     }
 
     // --- the hands ---
@@ -194,8 +220,12 @@ final class PouchMotion {
 
     /** The left hand carries the pouch, pulls it open, tips it over and lays it aside; it starts and ends at rest. */
     static Vector3f left(float t, Vector3f rest, Grip.Arms arms) {
-        if (t < GRAB) return go(rest, neck(bag(GRAB), true, arms), t, 0, GRAB, .1f);
-        if (t < LAID) return neck(bag(t), true, arms).lerp(top(bag(t), arms), Ease.soft(t, OPEN - 20, GRIP + 60));
+        return left(t, rest, arms, HIP);
+    }
+
+    static Vector3f left(float t, Vector3f rest, Grip.Arms arms, Home home) {
+        if (t < home.from) return go(rest, neck(bag(home.from, home), true, arms), t, 0, home.from, .1f);
+        if (t < LAID) return neck(bag(t, home), true, arms).lerp(top(bag(t), arms), Ease.soft(t, OPEN - 20, GRIP + 60));
         return go(top(bag(LAID), arms), rest, t, LAID, READY, .04f);
     }
 

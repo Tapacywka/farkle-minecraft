@@ -1,7 +1,9 @@
 package dev.farkle;
 
 import dev.farkle.client.FarkleClient;
+import dev.farkle.compat.PouchSlot;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -16,13 +18,36 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
-/** The pouch in the hand: looked into with a use, and with sneaking a die goes in or comes out. */
+/** The pouch in the hand: looked into with a use, and with sneaking dice go in or one comes out. */
 public final class DicePouch extends Item {
     public static final int CAPACITY = 18;
+    private final PouchKind make;
 
-    DicePouch() {
+    DicePouch(PouchKind make) {
         super(new Properties().stacksTo(1).component(DataComponents.CONTAINER, ItemContainerContents.EMPTY));
+        this.make = make;
+    }
+
+    public static boolean is(ItemStack stack) {
+        return stack.getItem() instanceof DicePouch;
+    }
+
+    /** The make of this pouch; whatever else it is counts as an ordinary one. */
+    public static PouchKind make(ItemStack stack) {
+        return stack.getItem() instanceof DicePouch pouch ? pouch.make : PouchKind.PLAIN;
+    }
+
+    /** The make of the pouch this player uses at tables, and of their cup. */
+    public static PouchKind make(Player player) {
+        return make(used(player));
+    }
+
+    /** The same, or nothing when they have no pouch at all. */
+    public static Optional<PouchKind> carried(Player player) {
+        ItemStack bag = used(player);
+        return bag.isEmpty() ? Optional.empty() : Optional.of(make(bag));
     }
 
     public static @Nullable DieKind kind(ItemStack stack) {
@@ -35,17 +60,19 @@ public final class DicePouch extends Item {
                 .map(DicePouch::kind).filter(Objects::nonNull).limit(CAPACITY).toList();
     }
 
-    /** The pouch that is used at a table: the first one with dice in it, or an empty one if there is no other. */
+    /**
+     * The pouch that is used at a table: the one that is worn, else the one in a hand, whatever is in it. Without those it is
+     * the first one with dice in it, or an empty one if there is no other.
+     */
     private static ItemStack used(Player player) {
+        for (var stack : List.of(PouchSlot.of(player).pouch(), player.getMainHandItem(), player.getOffhandItem())) {
+            if (is(stack)) return stack;
+        }
         var inventory = player.getInventory();
         ItemStack empty = ItemStack.EMPTY;
-        for (int i = -2; i < inventory.getContainerSize(); i++) {
-            var stack = switch (i) {
-                case -2 -> player.getMainHandItem();
-                case -1 -> player.getOffhandItem();
-                default -> inventory.getItem(i);
-            };
-            if (!stack.is(FarkleMod.POUCH)) continue;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!is(stack)) continue;
             if (!contents(stack).isEmpty()) return stack;
             if (empty.isEmpty()) empty = stack;
         }
@@ -115,7 +142,12 @@ public final class DicePouch extends Item {
                 else slots.set(slots.size() - 1, die.copyWithCount(die.getCount() - 1));
             } else if (kind(other) != null && slots.size() < CAPACITY) {
                 slots.add(other.split(1));
-            } else if (kind(other) != null) {
+            } else if (is(other) && slots.size() < CAPACITY && !contents(other).isEmpty()) {
+                // From one pouch into the other, as many as there is room for.
+                var poured = slots(other);
+                while (!poured.isEmpty() && slots.size() < CAPACITY) slots.add(poured.removeFirst());
+                other.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(poured));
+            } else if (kind(other) != null || is(other) && !contents(other).isEmpty()) {
                 player.displayClientMessage(Component.translatable("farkle.pouch.at_capacity"), true);
                 return InteractionResultHolder.fail(bag);
             } else {

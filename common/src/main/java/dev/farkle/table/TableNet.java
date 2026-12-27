@@ -11,6 +11,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
+import dev.farkle.game.PouchKind;
 import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import io.netty.buffer.ByteBuf;
@@ -65,7 +66,8 @@ public final class TableNet {
             Codec.BOOL.optionalFieldOf("duel", false).forGetter(MatchState::duel),
             KIT.optionalFieldOf("rival_kit", FarkleGame.ORDINARY).forGetter(MatchState::rivalKit),
             Codec.intRange(0, 1).optionalFieldOf("current", 0).forGetter(MatchState::current),
-            STAKE.listOf(2, 2).optionalFieldOf("stakes", Stake.NOTHING).forGetter(MatchState::stakes)
+            STAKE.listOf(2, 2).optionalFieldOf("stakes", Stake.NOTHING).forGetter(MatchState::stakes),
+            byName(PouchKind.class).listOf(2, 2).optionalFieldOf("cups", PouchKind.BOTH_PLAIN).forGetter(MatchState::cups)
     ).apply(i, MatchState::new));
 
     private static final Codec<TurnStep> STEP = RecordCodecBuilder.create(i -> i.group(
@@ -402,9 +404,9 @@ public final class TableNet {
     public static void receive(ServerPlayer player, Inspect inspect) {
         if (!Float.isFinite(inspect.yaw()) || !Float.isFinite(inspect.pitch())) return;
         var pouch = player.getItemInHand(inspect.offhand() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-        List<DieKind> dice = pouch.is(FarkleMod.POUCH) ? DicePouch.contents(pouch) : List.of();
+        List<DieKind> dice = DicePouch.is(pouch) ? DicePouch.contents(pouch) : List.of();
         boolean there = inspect.die() >= 0 && inspect.die() < dice.size();
-        var look = new Look(player.getUUID(), inspect.open() && pouch.is(FarkleMod.POUCH), inspect.die(),
+        var look = new Look(player.getUUID(), inspect.open() && DicePouch.is(pouch), inspect.die(),
                 there ? Optional.of(dice.get(inspect.die())) : Optional.empty(), inspect.yaw(), inspect.pitch());
         for (ServerPlayer other : player.serverLevel().players()) {
             if (other != player && other.distanceToSqr(player) <= SIGHT * SIGHT) toPlayer.accept(other, look);

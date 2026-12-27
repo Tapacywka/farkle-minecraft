@@ -81,7 +81,8 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
     }
 
     private static void parkedCup(FarkleSession session, boolean opposite, PoseStack pose, MultiBufferSource buffers, int light) {
-        Props.standingCup(session.side(opposite), session.parkedLoad(opposite), session.cupSize(), pose, buffers, light);
+        Props.standingCup(session.cupMake(opposite), session.side(opposite), session.parkedLoad(opposite), session.cupSize(), pose,
+                buffers, light);
     }
 
     // The cup is posed in table space (see CupThrow).
@@ -100,7 +101,7 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
             Quaternionf turn = inside.getNormalizedRotation(new Quaternionf());
             Props.die(session.loadedKind(i), at, turn, Board.DIE, pose, buffers, light);
         }
-        Props.cup(pose, buffers, light);
+        Props.cup(session.cupMake(false), pose, buffers, light);
         pose.popPose();
     }
 }

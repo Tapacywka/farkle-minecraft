@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
+import dev.farkle.game.PouchKind;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -181,10 +182,25 @@ class TableModelsTest {
 
     /** Whatever is drawn on a side of the cup or the pouch looks the same from its left and from its right. */
     @Test void thePatternsAreInTheMiddle() throws IOException {
-        assertCentred(image(PACK, model(TableModels.CUP), "#all"), 24, FACE, false, "fine cup");
-        assertCentred(image(PACK, model(TableModels.POUCH), "#all"), 28, FACE, false, "fine pouch");
-        assertCentred(image(ASSETS, model(TableModels.CUP), "#all"), 12, FACE / 2, false, "cup");
-        assertCentred(image(ASSETS, model(TableModels.POUCH), "#all"), 14, FACE / 2, false, "pouch");
+        var plain = TableModels.SETS.get(PouchKind.PLAIN);
+        assertCentred(image(PACK, model(plain.cup()), "#all"), 24, FACE, false, "fine cup");
+        assertCentred(image(PACK, model(plain.tied()), "#all"), 28, FACE, false, "fine pouch");
+        assertCentred(image(ASSETS, model(plain.cup()), "#all"), 12, FACE / 2, false, "cup");
+        assertCentred(image(ASSETS, model(plain.tied()), "#all"), 14, FACE / 2, false, "pouch");
+    }
+
+    /** The cup and the pouch of a set show the same emblem, and it is the same picture on both. */
+    @Test void aSetHasOneEmblem() throws IOException {
+        for (PouchKind make : PouchKind.values()) if (make != PouchKind.PLAIN) for (Path assets : List.of(ASSETS, PACK)) {
+            var set = TableModels.SETS.get(make);
+            BufferedImage cup = image(assets, model(set.cup()), "#all"), pouch = image(assets, model(set.tied()), "#all");
+            // It fills six by six pixels of the coarse sheet. Only the ground that shows through differs.
+            int scale = assets == PACK ? 2 : 1, size = 6 * scale, same = 0;
+            for (int x = 0; x < size; x++) for (int y = 0; y < size; y++) {
+                if (cup.getRGB(3 * scale + x, 5 * scale + y) == pouch.getRGB(4 * scale + x, 8 * scale + y)) same++;
+            }
+            assertTrue(same > .7f * size * size, make + " in " + assets + ": " + same + " of " + size * size);
+        }
     }
 
     /** @param turned whether it is turned around instead of mirrored */
@@ -216,7 +232,7 @@ class TableModelsTest {
 
     /** Whoever looks into the cup or a pouch sees its inside, never what is behind it. */
     @Test void nothingShowsThroughTheBottoms() {
-        for (ResourceLocation id : List.of(TableModels.CUP, TableModels.POUCH, TableModels.LOOSE_POUCH, TableModels.OPEN_POUCH)) {
+        for (ResourceLocation id : TableModels.SETS.values().stream().flatMap(TableModels.Set::all).toList()) {
             List<Box> boxes = boxes(id);
             List<Face> faces = boxes.stream().flatMap(Box::faces).toList();
             // The mouth is what is open in the plane of the brim.
@@ -311,10 +327,13 @@ class TableModelsTest {
             assertTrue(Arrays.deepEquals(new float[][]{{0, 0, 0}, {16, 16, 16}}, bounds(TableModels.die(kind))), kind.id());
         }
         float wide = CupThrow.CUP_W / CupThrow.CUP_H * 8;
-        assertTrue(Arrays.deepEquals(new float[][]{{8 - wide, 0, 8 - wide}, {8 + wide, 16, 8 + wide}}, bounds(TableModels.CUP)));
-        for (ResourceLocation id : List.of(TableModels.POUCH, TableModels.OPEN_POUCH)) {
-            assertEquals(0, bounds(id)[0][1]);
-            assertEquals(16, bounds(id)[1][1]);
+        for (TableModels.Set set : TableModels.SETS.values()) {
+            assertTrue(Arrays.deepEquals(new float[][]{{8 - wide, 0, 8 - wide}, {8 + wide, 16, 8 + wide}}, bounds(set.cup())),
+                    set.cup().toString());
+            for (ResourceLocation id : List.of(set.tied(), set.loose(), set.open())) {
+                assertEquals(0, bounds(id)[0][1]);
+                assertEquals(16, bounds(id)[1][1]);
+            }
         }
         assertEquals(Props.SEAT, bounds(TableModels.STOOL)[1][1] / 16 * Props.STOOL, 1e-6f);
         assertTrue(model(TableModels.STOOL).getAsJsonArray("elements").asList().stream()

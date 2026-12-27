@@ -1,7 +1,7 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.farkle.FarkleMod;
+import dev.farkle.DicePouch;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -10,6 +10,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.Util;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -119,7 +120,8 @@ public final class PouchLook {
         pose.pushPose();
         PlayerReach.toTable(pose, player);
         // It comes from the hand it hangs in otherwise.
-        boolean left = player.getMainHandItem().is(FarkleMod.POUCH) == (player.getMainArm() == HumanoidArm.LEFT);
+        ItemStack first = player.getMainHandItem(), bag = DicePouch.is(first) ? first : player.getOffhandItem();
+        boolean left = (bag == first) == (player.getMainArm() == HumanoidArm.LEFT);
         Vector3f hand = PlayerReach.holding(player, left);
         Vector3f way = new Vector3f(hand).sub(PLACE).mul(1 - up);
         pose.translate(way.x, way.y, way.z);
@@ -128,7 +130,7 @@ public final class PouchLook {
         pose.translate(PLACE.x, PLACE.y, PLACE.z);
         pose.mulPose(PouchGrip.held(left).slerp(grip.tilt(), up));
         pose.scale(size, size, size);
-        Props.heldPouch(PouchGrip.loose(up), pose, buffers, light);
+        Props.heldPouch(DicePouch.make(bag), PouchGrip.loose(up), pose, buffers, light);
         pose.popPose();
         if (look.die != null && !look.clock.emptyHanded(now)) {
             Vector3f at = hold(grip, grip.die());
