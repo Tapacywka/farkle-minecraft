@@ -89,7 +89,9 @@ class BentLimbTest {
                     // What is worn over a skin is a little larger than its pixels, in the game too.
                     float far = 16 * a.at.distance(b.at), across = (b.u - a.u) * 64, down = (b.v - a.v) * limb.height(), best = 9;
                     for (float wide : new float[]{4, limb.width()}) for (float high : new float[]{4, 12}) {
-                        double like = Math.hypot(across * (wide + more) / wide, down * (high + more) / high);
+                        double side = across * (wide + more) / wide, like = Math.hypot(side, down * (high + more) / high);
+                        // Beyond the hinge there is one and the same row in pieces no longer than a pixel.
+                        if (Math.abs(down) < 1e-4f && far > side && far < Math.hypot(side, 1.03)) best = 0;
                         best = Math.min(best, (float) Math.abs(like - far));
                     }
                     assertTrue(best < .03f, limb + " " + outer + " at " + angle + ", face " + i / 4 + ": " + best);

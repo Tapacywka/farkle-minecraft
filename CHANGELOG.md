@@ -41,6 +41,7 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 ### Fixed
 - At a table the cuff of a sleeve or the edge of a boot no longer shows as a stripe on a sharply bent elbow or knee.
 - The elbows of people at a table no longer tremble when they touch its edge.
+- Armour of other mods no longer shows thin lines at a bent knee or elbow.
 
 ## [0.3.0] - 2026-12-26
 

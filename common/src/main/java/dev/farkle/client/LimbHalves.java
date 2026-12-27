@@ -30,7 +30,12 @@ final class LimbHalves {
 
         /** The same corner with a colour from a little nearer to that one. */
         private Corner coloured(Corner o) {
-            return new Corner(at, normal, color, u + (o.u - u) * .003f, v + (o.v - v) * .003f, u1, v1, u2, v2);
+            return coloured(o, .003f);
+        }
+
+        /** The same corner with the colour from so far on the way to that one. */
+        private Corner coloured(Corner o, float t) {
+            return new Corner(at, normal, color, u + (o.u - u) * t, v + (o.v - v) * t, u1, v1, u2, v2);
         }
     }
 
@@ -144,15 +149,19 @@ final class LimbHalves {
      * @param down how far it goes on
      */
     private List<List<Corner>> rows(List<Corner> face, int way, float down) {
-        List<Corner> part = cut(face, at -> ROW - way * (at.y - HALF)), next = cut(part, at -> way * (at.y - HALF));
-        if (next.isEmpty()) return List.of(face);
-        List<Corner> ends = List.copyOf(next);
+        List<Corner> next = cut(cut(face, at -> way * (at.y - HALF)), at -> ROW - way * (at.y - HALF));
+        if (next.size() < 3) return List.of(face);
+        List<Corner> whole = cut(face, at -> way * (HALF - at.y)), before = List.copyOf(whole), ends = List.copyOf(next);
         // Never so close to the row after it that this could show.
-        for (var some : List.of(part, next)) some.replaceAll(c -> {
-            float along = way * (c.at.y - HALF);
-            return Math.abs(along) < NEAR || down > ROW && along > ROW - NEAR ? c.coloured(opposite(c, ends)) : c;
+        whole.replaceAll(c -> Math.abs(c.at.y - HALF) < NEAR ? c.coloured(opposite(c, before), .0005f) : c);
+        // The rows of armour need not be as high as pixels. No bit of another one gets in, and none is met at its edge.
+        float row = .4f * Math.min(ROW, down);
+        next.replaceAll(c -> {
+            Corner o = opposite(c, ends);
+            float along = way * (c.at.y - HALF), length = way * (o.at.y - HALF) - along;
+            return Math.abs(length) < NEAR ? c : c.coloured(o, (row - along) / length);
         });
-        List<List<Corner>> parts = new ArrayList<>(List.of(part));
+        List<List<Corner>> parts = new ArrayList<>(List.of(whole, next));
         // No more of them than the longest side takes.
         float far = Math.min(down, Math.max(lap(-reach), lap(reach)));
         for (int i = 1; i * ROW < far - NEAR; i++) {

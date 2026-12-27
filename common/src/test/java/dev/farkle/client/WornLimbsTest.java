@@ -5,10 +5,13 @@ import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,6 +64,35 @@ class WornLimbsTest {
         BentLimb.Bend[] bends = {bend(0, 1), bend(1, 1), bend(2, 1), bend(3, 1) };
         cube.compile(pose.last(), new WornLimbs.Sleeves(same, new Matrix4f(), new Matrix4f(), bends, 1 / 16f), 0, 0, -1);
         assertEquals(plain.points, same.points);
+    }
+
+    /** The rows of armour of other mods need not be as high as pixels. Beyond the hinge there is still only one of them. */
+    @Test void nothingOfTheNextRowGetsBeyondTheHinge() {
+        float half = BentLimb.Bend.HALF, top = half - .3f / 16, high = 7 / 16f;
+        for (float angle : new float[]{.3f, 1.2f, 2, 2.6f}) for (int side = -1; side <= 1; side += 2) {
+            var bend = bend(0, angle);
+            Vector3f normal = new Vector3f(bend.outer()).mul(side), across = bend.axis();
+            List<LimbHalves.Corner> face = new ArrayList<>();
+            for (int[] c : new int[][]{{-1, 0}, {1, 0}, {1, 1}, {-1, 1}}) {
+                Vector3f at = new Vector3f(normal).add(new Vector3f(across).mul(c[0])).mul(3 / 16f).add(0, top + c[1] * high, 0);
+                face.add(new LimbHalves.Corner(at, normal, -1, c[0], 6 * c[1], 0, 0, 0, 0));
+            }
+            List<float[]> quad = new ArrayList<>();
+            LimbHalves.bend(face, bend, false, (c, above) -> {
+                Vector3f at = above ? new Vector3f(c.at()).sub(bend.start()).rotate(bend.upper().conjugate(new Quaternionf()))
+                        : new Vector3f(c.at()).sub(bend.joint()).rotate(bend.lower().conjugate());
+                quad.add(new float[]{above ? at.y - half : -at.y, c.v()});
+                if (quad.size() < 4) return;
+                float beyond = 0, least = 9, most = -9;
+                for (float[] one : quad) {
+                    beyond += one[0] / 4;
+                    least = Math.min(least, one[1]);
+                    most = Math.max(most, one[1]);
+                }
+                quad.clear();
+                assertTrue(beyond < 1e-4f || most - least < 1e-3f, angle + " " + above + ": from " + least + " to " + most);
+            });
+        }
     }
 
     /** Pieces of other mods may cross the joint at any angle. */
