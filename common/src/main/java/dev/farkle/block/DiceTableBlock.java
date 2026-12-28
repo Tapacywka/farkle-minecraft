@@ -59,10 +59,10 @@ public class DiceTableBlock extends BaseEntityBlock {
                 part(corner, 2, 9, 5, 1, 2, 11),
                 part(corner, .5, 11, .5, 15.5, 1, 15.5),
                 box(0, 12, 0, 16, 14, 16),
-                part(corner, 2.5, 14, 2.5, 13.5, .5, 13.5),
-                part(corner, 2, 14.5, 2, 14, 1.5, 14),
-                part(corner, 2, 16, 2, 14, 1, 1.5),
-                part(corner, 2, 16, 3.5, 1.5, 1, 12.5));
+                part(corner, 2.5, 14, 2.5, 13.5, 1, 13.5),
+                part(corner, 1.5, 15, 1.5, 14.5, 1, 14.5),
+                part(corner, 1.5, 16, 1.5, 14.5, 1, 2),
+                part(corner, 1.5, 16, 3.5, 2, 1, 12.5));
     }
 
     @Override

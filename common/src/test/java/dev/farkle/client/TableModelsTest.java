@@ -38,9 +38,15 @@ class TableModelsTest {
     /** More than the grain of the leather and the bone when nearby pixels are taken together, less than any of the patterns. */
     private static final int GRAIN = 24;
 
+    /** A model with what it has from its parent. */
     private static JsonObject model(ResourceLocation id) {
         try {
-            return JsonParser.parseString(Files.readString(ASSETS.resolve("models/" + id.getPath() + ".json"))).getAsJsonObject();
+            JsonObject own = JsonParser.parseString(Files.readString(ASSETS.resolve("models/" + id.getPath() + ".json"))).getAsJsonObject();
+            ResourceLocation parent = own.has("parent") ? ResourceLocation.parse(own.get("parent").getAsString()) : null;
+            if (parent == null || !parent.getNamespace().equals(FarkleMod.ID)) return own;
+            JsonObject whole = model(parent);
+            own.asMap().forEach(whole::add);
+            return whole;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -99,7 +105,7 @@ class TableModelsTest {
         try (var files = Files.walk(ASSETS.resolve("models"))) {
             return files.filter(f -> f.toString().endsWith(".json")).map(f -> ASSETS.resolve("models").relativize(f).toString())
                     .map(name -> FarkleMod.id(name.replace('\\', '/').replace(".json", "")))
-                    .filter(id -> model(id).has("elements")).sorted().toList();
+                    .filter(id -> model(id).has("elements") && model(id).has("textures")).sorted().toList();
         }
     }
 
@@ -129,6 +135,25 @@ class TableModelsTest {
                         assertEquals(255, image.getRGB(x, y) >>> 24, where + " at " + x + ", " + y);
                         assertEquals(255, small.getRGB(x / 2, y / 2) >>> 24, where + " of the mod at " + x + ", " + y);
                     }
+                }
+            }
+        }
+    }
+
+    /** The table and the board have no pieces of pixels, which would look like small ones: only between two quarters one goes on. */
+    @Test void theTableHasWholePixels() throws IOException {
+        List<ResourceLocation> blocks = models().stream().filter(id -> id.getPath().startsWith("block/")).toList();
+        assertEquals(12, blocks.size());
+        for (ResourceLocation id : blocks) for (JsonElement element : model(id).getAsJsonArray("elements")) {
+            JsonObject box = element.getAsJsonObject();
+            float[] from = numbers(box.get("from")), to = numbers(box.get("to"));
+            for (var entry : box.getAsJsonObject("faces").entrySet()) {
+                String side = entry.getKey(), where = id + " " + side + " of " + box.get("from");
+                float[] uv = numbers(entry.getValue().getAsJsonObject().get("uv"));
+                int[] axes = {"west east".contains(side) ? 2 : 0, "up down".contains(side) ? 2 : 1};
+                for (int i = 0; i < 2; i++) {
+                    boolean begins = whole(uv[i]), ends = whole(uv[i + 2]), seam = axes[i] != 1 && (from[axes[i]] == 0 || to[axes[i]] == 16);
+                    assertTrue(begins && ends || seam && (begins || ends), where + ": " + uv[i] + " to " + uv[i + 2]);
                 }
             }
         }

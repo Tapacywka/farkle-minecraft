@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-// The files are called farkle-v0.3.0+mc1.21.1-fabric.jar. The version of the mod itself is only 0.3.0.
+// The files are called farkle-v0.4.0+mc1.21.1-fabric.jar. The version of the mod itself is only 0.4.0.
 base {
     archivesName = mod_id
 }

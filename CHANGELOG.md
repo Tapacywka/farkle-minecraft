@@ -4,9 +4,11 @@ All notable changes to Farkle are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release file is built for one game and loader, named
-in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.0 for Minecraft 1.21.1 on Fabric.
+in the build metadata after the version: `0.4.0+mc1.21.1-fabric` is version 0.4.0 for Minecraft 1.21.1 on Fabric.
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-28
 
 ### Added
 - **Four sets of a pouch and a cup**: forest, ocean, nether and end. The cup at the table is of the same make as the pouch
@@ -46,6 +48,9 @@ in the build metadata after the version: `0.3.0+mc1.21.1-fabric` is version 0.3.
 - At a table the cuff of a sleeve or the edge of a boot no longer shows as a stripe on a sharply bent elbow or knee.
 - The elbows of people at a table no longer tremble when they touch its edge.
 - Armour of other mods no longer shows thin lines at a bent knee or elbow.
+- With Entity Model Features and a resource pack that animates players, such as Fresh Animations: Player Extension, people at
+  a table keep sitting, and so does their armour.
+- The board and the table have pixels of one size everywhere: the rails and the foot of the board showed halves of them.
 
 ## [0.3.0] - 2026-12-26
 
@@ -124,7 +129,8 @@ The first public release, for Minecraft 1.21.1 on Fabric and NeoForge.
   or open them from the list of mods.
 - English and Russian translations.
 
-[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.0...v0.2.1

@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.client.PlayerReach;
+import dev.farkle.client.SeatedModel;
 import dev.farkle.client.WornLimbs;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -31,6 +32,7 @@ abstract class SeatedLayersMixin {
         if (seated && layer instanceof StuckInBodyLayer<?, ?>) return; // no arrows in a seated body
         boolean back = seated && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>
                 || layer instanceof ParrotOnShoulderLayer<?>);
+        if (seated) SeatedModel.keep(layer.getParentModel(), stance);
         // Before the pose is turned for what hangs on the back.
         MultiBufferSource worn = seated ? WornLimbs.bend(buffers, pose.last(), stance) : buffers;
         pose.pushPose();

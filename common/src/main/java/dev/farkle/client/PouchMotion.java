@@ -200,7 +200,8 @@ final class PouchMotion {
             return standing().towards(pour, Ease.soft(t, GRIP, 1890), .02f).towards(aside, Ease.soft(t, 2330, LAID), .09f)
                     .with(1, empty);
         }
-        float up = Ease.soft(t, home.from, home.from + (home.set - home.from) * .61f), over = Ease.soft(t, home.from + home.lift, home.set),
+        float up = Ease.soft(t, home.from, home.from + (home.set - home.from) * .61f),
+                over = Ease.soft(t, home.from + home.lift, home.set),
                 down = Ease.soft(t, home.set - 230, home.set);
         Vector3f at = new Vector3f(home.at).lerp(STAND, over);
         at.y = Mth.lerp(up, home.at.y, home.high) * (1 - down);

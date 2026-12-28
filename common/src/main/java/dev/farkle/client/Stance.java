@@ -50,7 +50,8 @@ public record Stance(LivingEntity player, Vec3 feet, float yaw, float moved, Pos
         if (shade * moved * near <= 0 || player.isInvisible() || !game.options.entityShadows().get()) return;
         pose.pushPose();
         pose.translate(0, floor - height, 0);
-        EntityShadowMixin.farkle$draw(pose, buffers, player, shade * moved * near, partialTick, player.level(), .5f * player.getScale());
+        EntityShadowMixin.farkle$draw(pose, buffers, player, shade * moved * near, partialTick, player.level(),
+                .5f * player.getScale());
         pose.popPose();
     }
 

@@ -67,9 +67,9 @@ record BentLimb(int u, int v, int width, float extra, int height, int across) {
 
     void draw(Bend bend, boolean mirror, PoseStack.Pose pose, VertexConsumer out, int light, int overlay, int color) {
         for (List<Corner> face : faces(mirror, light, overlay, color)) {
-            LimbHalves.bend(face, bend, extra == 0, (corner, above) -> out.addVertex(pose, corner.at()).setColor(corner.color())
+            LimbHalves.bend(face, bend, extra == 0, (corner, at, normal, above) -> out.addVertex(pose, at).setColor(corner.color())
                     .setUv(corner.u(), corner.v()).setUv1(corner.u1(), corner.v1()).setUv2(corner.u2(), corner.v2())
-                    .setNormal(pose, corner.normal().x, corner.normal().y, corner.normal().z));
+                    .setNormal(pose, normal.x, normal.y, normal.z));
         }
     }
 

@@ -3,6 +3,7 @@ package dev.farkle;
 import dev.farkle.client.DiceTableRenderer;
 import dev.farkle.client.SettingsScreen;
 import dev.farkle.client.TableModels;
+import dev.farkle.compat.ModelFeatures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -24,6 +25,7 @@ public final class FarkleNeoForgeClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(FarkleMod.DICE_TABLE_ENTITY, DiceTableRenderer::new);
+        ModelFeatures.register();
     }
 
     @SubscribeEvent

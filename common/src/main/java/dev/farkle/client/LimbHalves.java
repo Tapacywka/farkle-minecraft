@@ -19,18 +19,13 @@ final class LimbHalves {
     /** A corner of a face: down along the limb from the start of its bend, and bent in the space of the model. */
     record Corner(Vector3f at, Vector3f normal, int color, float u, float v, int u1, int v1, int u2, int v2) {
         Corner towards(Corner o, float t) {
-            return new Corner(new Vector3f(at).lerp(o.at, t), new Vector3f(normal).lerp(o.normal, t), color,
-                    u + (o.u - u) * t, v + (o.v - v) * t, u1, v1, u2, v2);
+            return new Corner(new Vector3f(at).lerp(o.at, t), normal == o.normal ? normal : new Vector3f(normal).lerp(o.normal, t),
+                    color, u + (o.u - u) * t, v + (o.v - v) * t, u1, v1, u2, v2);
         }
 
         /** The same corner in another place. */
         Corner at(Vector3f at, Vector3f normal) {
             return new Corner(at, normal, color, u, v, u1, v1, u2, v2);
-        }
-
-        /** The same corner with a colour from a little nearer to that one. */
-        private Corner coloured(Corner o) {
-            return coloured(o, .003f);
         }
 
         /** The same corner with the colour from so far on the way to that one. */
@@ -40,8 +35,14 @@ final class LimbHalves {
     }
 
     interface Out {
-        /** Called for four corners after each other. @param above whether they belong to the upper half */
-        void corner(Corner corner, boolean above);
+        /**
+         * Called for four corners after each other.
+         *
+         * @param corner what has its colour
+         * @param at     where it is by now; the receiver may change this and the normal
+         * @param above  whether they belong to the upper half
+         */
+        void corner(Corner corner, Vector3f at, Vector3f normal, boolean above);
     }
 
     private static final float HALF = BentLimb.Bend.HALF, NEAR = 1e-5f;
@@ -104,17 +105,19 @@ final class LimbHalves {
     }
 
     private void bend(List<Corner> face, boolean solid) {
-        List<Corner> own = cut(face, at -> at.y - HALF);
+        List<Corner> own = new ArrayList<>(cut(face, at -> at.y - HALF));
+        // How far it goes up and down from the hinge.
+        float up = -Float.MAX_VALUE, down = 0;
+        for (Corner c : face) up = Math.max(up, HALF - c.at.y);
+        for (Corner c : own) down = Math.max(down, c.at.y - HALF);
         // What only touches the hinge belongs to the upper half.
-        boolean below = own.stream().anyMatch(c -> c.at.y - HALF > NEAR);
+        boolean below = down > NEAR;
         if (tan < 1e-4f) {
             turn(cut(face, at -> HALF - at.y), true);
             if (below) turn(own, false);
             return;
         }
         boolean side = Math.abs(face.getFirst().normal.dot(axis)) > .5f;
-        float up = HALF - face.stream().map(c -> c.at.y).min(Float::compare).orElseThrow(),
-                down = own.stream().map(c -> c.at.y - HALF).max(Float::compare).orElse(0f);
         boolean end = Math.abs(face.getFirst().normal.y) > .5f;
         boolean outer = flat && face.getFirst().normal.dot(bend.outer()) > .5f;
         for (var part : below ? rows(face, 1, down) : List.of(face)) {
@@ -126,14 +129,14 @@ final class LimbHalves {
         }
         if (!solid) own.replaceAll(c -> c.at(new Vector3f(c.at).fma(-THINNER * Math.signum(c.at.dot(axis)), axis), c.normal));
         if (!below) return;
-        List<List<Corner>> parts = new ArrayList<>(List.of(own));
+        // The first row of armour may begin a little beyond the hinge: before that no hair of the one above it shows.
+        float row = .4f * Math.min(ROW, down);
+        List<List<Corner>> parts = new ArrayList<>(List.of(level(cut(own, at -> HALF + row - at.y), 1, row),
+                cut(own, at -> at.y - HALF - row)));
         for (var part : rows(turned(own, HALF), -1, down)) {
             parts.add(cut(cut(part, at -> at.y - HALF + lap(side(at))), at -> at.y - HALF + end(side(at))));
             if (outer) flat(part, false);
         }
-        // Never so close to the hinge that the row above it could show.
-        Corner far = Collections.max(own, (a, b) -> Float.compare(a.at.y, b.at.y));
-        own.replaceAll(c -> Math.abs(c.at.y - HALF) > NEAR ? c : c.coloured(far));
         // Where the sides of both halves are in one plane, only the upper one is seen.
         for (var part : parts) {
             if (up <= NEAR || end || side && !solid) turn(part, false);
@@ -149,18 +152,13 @@ final class LimbHalves {
      * @param down how far it goes on
      */
     private List<List<Corner>> rows(List<Corner> face, int way, float down) {
-        List<Corner> next = cut(cut(face, at -> way * (at.y - HALF)), at -> ROW - way * (at.y - HALF));
-        if (next.size() < 3) return List.of(face);
-        List<Corner> whole = cut(face, at -> way * (HALF - at.y)), before = List.copyOf(whole), ends = List.copyOf(next);
+        List<Corner> ends = cut(cut(face, at -> way * (at.y - HALF)), at -> ROW - way * (at.y - HALF));
+        if (ends.size() < 3) return List.of(face);
+        List<Corner> before = cut(face, at -> way * (HALF - at.y)), whole = new ArrayList<>(before);
         // Never so close to the row after it that this could show.
         whole.replaceAll(c -> Math.abs(c.at.y - HALF) < NEAR ? c.coloured(opposite(c, before), .0005f) : c);
         // The rows of armour need not be as high as pixels. No bit of another one gets in, and none is met at its edge.
-        float row = .4f * Math.min(ROW, down);
-        next.replaceAll(c -> {
-            Corner o = opposite(c, ends);
-            float along = way * (c.at.y - HALF), length = way * (o.at.y - HALF) - along;
-            return Math.abs(length) < NEAR ? c : c.coloured(o, (row - along) / length);
-        });
+        List<Corner> next = level(ends, way, .4f * Math.min(ROW, down));
         List<List<Corner>> parts = new ArrayList<>(List.of(whole, next));
         // No more of them than the longest side takes.
         float far = Math.min(down, Math.max(lap(-reach), lap(reach)));
@@ -169,6 +167,17 @@ final class LimbHalves {
             parts.add(cut(next, at -> down - way * (at.y - HALF)));
         }
         return parts;
+    }
+
+    // The same place, all of it with the colours that are so far beyond the hinge.
+    private static List<Corner> level(List<Corner> face, int way, float row) {
+        List<Corner> level = new ArrayList<>(face);
+        level.replaceAll(c -> {
+            Corner o = opposite(c, face);
+            float along = way * (c.at.y - HALF), length = way * (o.at.y - HALF) - along;
+            return Math.abs(length) < NEAR ? c : c.coloured(o, (row - along) / length);
+        });
+        return level;
     }
 
     // The corner at the other end of the same side.
@@ -203,7 +212,8 @@ final class LimbHalves {
     // The flat at the end of a sharp bend shows the last of the outer side once more, mirrored at its edge.
     private void flat(List<Corner> face, boolean above) {
         int way = above ? 1 : -1;
-        List<Corner> piece = cut(cut(face, at -> rise - way * (at.y - HALF)), at -> way * (at.y - HALF) - rise + length);
+        List<Corner> piece = new ArrayList<>(cut(cut(face, at -> rise - way * (at.y - HALF)), at -> way * (at.y - HALF) - rise
+                + length));
         Vector3f normal = new Vector3f(bend.outer()).mul(cos).add(0, way * sin, 0);
         piece.replaceAll(c -> {
             float far = rise - way * (c.at.y - HALF);
@@ -213,14 +223,25 @@ final class LimbHalves {
         turn(piece, above);
     }
 
-    // The part of a face where this is not below zero.
+    // The part of a face where this is not below zero. That may be the face itself.
     private static List<Corner> cut(List<Corner> face, ToDoubleFunction<Vector3f> inside) {
-        List<Corner> cut = new ArrayList<>(6);
-        for (int i = 0; i < face.size(); i++) {
-            Corner a = face.get(i), b = face.get((i + 1) % face.size());
-            float from = (float) inside.applyAsDouble(a.at), to = (float) inside.applyAsDouble(b.at);
+        int count = face.size();
+        float[] in = new float[count];
+        float least = 0, most = -1;
+        for (int i = 0; i < count; i++) {
+            in[i] = (float) inside.applyAsDouble(face.get(i).at);
+            least = Math.min(least, in[i]);
+            most = Math.max(most, in[i]);
+        }
+        if (least >= -NEAR) return face;
+        if (most < -NEAR) return List.of();
+        List<Corner> cut = new ArrayList<>(count + 1);
+        for (int i = 0; i < count; i++) {
+            Corner a = face.get(i);
+            int next = (i + 1) % count;
+            float from = in[i], to = in[next];
             if (from >= -NEAR) cut.add(a);
-            if (from > NEAR && to < -NEAR || from < -NEAR && to > NEAR) cut.add(a.towards(b, from / (from - to)));
+            if (from > NEAR && to < -NEAR || from < -NEAR && to > NEAR) cut.add(a.towards(face.get(next), from / (from - to)));
         }
         return cut;
     }
@@ -229,14 +250,12 @@ final class LimbHalves {
     private void turn(List<Corner> face, boolean above) {
         if (face.size() < 3) return;
         Quaternionf turn = above ? bend.upper() : lower;
-        for (int i = 1; i + 1 < face.size(); i += 2) {
-            for (int k : new int[]{0, i, i + 1, Math.min(i + 2, face.size() - 1)}) {
-                Corner c = face.get(k);
-                Vector3f at = new Vector3f(c.at);
-                if (above) at.rotate(turn).add(bend.start());
-                else at.sub(0, HALF, 0).rotate(turn).add(joint);
-                out.corner(c.at(at, new Vector3f(c.normal).rotate(turn)), above);
-            }
+        for (int i = 1; i + 1 < face.size(); i += 2) for (int k = 0; k < 4; k++) {
+            Corner c = face.get(k == 0 ? 0 : Math.min(i + k - 1, face.size() - 1));
+            Vector3f at = new Vector3f(c.at);
+            if (above) at.rotate(turn).add(bend.start());
+            else at.sub(0, HALF, 0).rotate(turn).add(joint);
+            out.corner(c, at, new Vector3f(c.normal).rotate(turn), above);
         }
     }
 }

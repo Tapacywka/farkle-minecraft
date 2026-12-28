@@ -123,7 +123,7 @@ public final class WornLimbs {
             float far = FAR / 32;
             int limb = near.x > far ? 0 : near.x < -far ? 1 : near.z > far ? 2 : near.z < -far ? 3 : -1;
             if (limb < 0) {
-                face.forEach(this::emit);
+                face.forEach(c -> emit(c, c.at(), c.normal()));
                 return;
             }
             // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
@@ -132,13 +132,13 @@ public final class WornLimbs {
             List<Corner> local = face.stream().map(c -> new Corner(back.transformPosition(c.at(), new Vector3f()).sub(start),
                     back.transformDirection(c.normal(), new Vector3f()).normalize(), c.color(), c.u(), c.v(), c.u1(), c.v1(),
                     c.u2(), c.v2())).toList();
-            LimbHalves.bend(local, bends[limb], false, (c, above) -> emit(c.at(model.transformPosition(new Vector3f(c.at())),
-                    model.transformDirection(new Vector3f(c.normal())).normalize())));
+            LimbHalves.bend(local, bends[limb], false, (c, at, normal, above) -> emit(c, model.transformPosition(at),
+                    model.transformDirection(normal).normalize()));
         }
 
-        private void emit(Corner c) {
-            out.addVertex(c.at().x, c.at().y, c.at().z).setColor(c.color()).setUv(c.u(), c.v()).setUv1(c.u1(), c.v1())
-                    .setUv2(c.u2(), c.v2()).setNormal(c.normal().x, c.normal().y, c.normal().z);
+        private void emit(Corner c, Vector3f at, Vector3f normal) {
+            out.addVertex(at.x, at.y, at.z).setColor(c.color()).setUv(c.u(), c.v()).setUv1(c.u1(), c.v1())
+                    .setUv2(c.u2(), c.v2()).setNormal(normal.x, normal.y, normal.z);
         }
     }
 }

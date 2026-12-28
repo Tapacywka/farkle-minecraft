@@ -3,6 +3,7 @@ package dev.farkle;
 import dev.farkle.client.DiceTableRenderer;
 import dev.farkle.client.FarkleClient;
 import dev.farkle.client.TableModels;
+import dev.farkle.compat.ModelFeatures;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ClientModInitializer;
@@ -25,14 +26,15 @@ public final class FarkleFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockEntityRenderers.register(FarkleMod.DICE_TABLE_ENTITY, DiceTableRenderer::new);
+        ModelFeatures.register();
         ModelLoadingPlugin.register(context -> context.addModels(TableModels.all()));
         TableModels.loaded = id -> Minecraft.getInstance().getModelManager().getModel(id);
         TableNet.register(new Messages());
         TableNet.toServer = ClientPlayNetworking::send;
         // Players turn one of them on among the resource packs of the game.
+        var mod = FabricLoader.getInstance().getModContainer(FarkleMod.ID).orElseThrow();
         for (String pack : FarkleMod.TEXTURE_PACKS) {
-            ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id(pack),
-                    FabricLoader.getInstance().getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack." + pack),
+            ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id(pack), mod, Component.translatable("farkle.pack." + pack),
                     ResourcePackActivationType.NORMAL);
         }
     }

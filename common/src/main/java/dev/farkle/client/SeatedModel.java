@@ -2,6 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -93,6 +94,11 @@ public final class SeatedModel {
     /** Applies the same pose again. */
     public static void poseAgain(PlayerModel<?> model, Stance s) {
         pose(model, slim, s);
+    }
+
+    /** Applies it again if another mod has taken the pose back since the body was drawn, so that armour does not stand up. */
+    public static void keep(EntityModel<?> model, Stance s) {
+        if (model instanceof PlayerModel<?> body && !WornLimbs.marked(body)) poseAgain(body, s);
     }
 
     /** Turns the model's own trunk and head, so whatever is worn on them follows. For the limbs see WornLimbs. */

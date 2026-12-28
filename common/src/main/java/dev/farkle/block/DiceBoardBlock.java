@@ -30,10 +30,10 @@ public class DiceBoardBlock extends DiceTableBlock {
 
     private static VoxelShape outline(int corner) {
         return Shapes.or(
-                part(corner, 2.5, 0, 2.5, 13.5, .5, 13.5),
-                part(corner, 2, .5, 2, 14, 1.5, 14),
-                part(corner, 2, 2, 2, 14, 1, 1.5),
-                part(corner, 2, 2, 3.5, 1.5, 1, 12.5));
+                part(corner, 2.5, 0, 2.5, 13.5, 1, 13.5),
+                part(corner, 1.5, 1, 1.5, 14.5, 1, 14.5),
+                part(corner, 1.5, 2, 1.5, 14.5, 1, 2),
+                part(corner, 1.5, 2, 3.5, 2, 1, 12.5));
     }
 
     @Override

@@ -419,9 +419,9 @@ function pouchOf(name, look) {
     ends(front);
   };
   drawn(4, 8, 6, 2);
-  pouch.save(HELD);
+  pouch.save(HELD, 'item/' + name + '_pouch', 'item/set_pouch');
   drawn(2, 4, 2, 0);
-  pouch.save({}, 'item/' + name + '_loose_pouch');
+  pouch.save({}, 'item/' + name + '_loose_pouch', 'item/set_loose_pouch');
 
   pouch.layer(0, 2, 4, { cut: 4, down: 'shut' });
   pouch.floor(2, 0, 4, { up: 'open', down: 'shut' });
@@ -488,7 +488,7 @@ function pouchOf(name, look) {
     (c, r) => tinyBrim(look, r, 6));
   paint('brim', 24, 4, (c, r) => at(look.metal, [5, 5, 4, 4, 5, 5][Math.min(c, 11 - c)]), (x, y) => at(look.metal, brimFine(x) - (y % 3 ? 1 : 0)),
     c => tinyBrim(look, c, 6));
-  pouch.save({}, 'item/' + name + '_open_pouch');
+  pouch.save({}, 'item/' + name + '_open_pouch', 'item/set_open_pouch');
 }
 
 for (const [name, look] of Object.entries(SETS)) {

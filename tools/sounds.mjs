@@ -1,4 +1,4 @@
-// CC0 field recordings. See README for the original Freesound pages.
+// CC0 field recordings. See docs/GUIDE.md for the original Freesound pages.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

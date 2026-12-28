@@ -12,9 +12,9 @@ final class Seated {
     /** It takes this long until the hands are at the table when there is something to do, and to sit back afterwards. */
     static final int START = Tempo.ms(640), SETTLE = Tempo.ms(1250);
     /** What an arm has to go around: the top of the table or the floor, the board, and the frame of that. */
-    private static final List<Box> TABLE = List.of(box(-1, -.25f, -1, 1, -.125f, 1), box(-.875f, -.125f, -.875f, .875f, 0, .875f),
-            box(-.875f, 0, .78f, .875f, .0625f, .875f), box(.78f, 0, -.875f, .875f, .0625f, .78f),
-            box(-.875f, 0, -.875f, -.78f, .0625f, .78f));
+    private static final List<Box> TABLE = List.of(box(-1, -.25f, -1, 1, -.125f, 1), box(-.906f, -.125f, -.906f, .906f, 0, .906f),
+            box(-.906f, 0, .78f, .906f, .0625f, .906f), box(.78f, 0, -.906f, .906f, .0625f, .78f),
+            box(-.906f, 0, -.906f, -.78f, .0625f, .78f));
     private static final List<Box> FLOOR = List.of(box(-3, -1, -3, 3, -.125f, 3), TABLE.get(1), TABLE.get(2), TABLE.get(3),
             TABLE.get(4));
     /** So far the hips turn with the shoulders, on a stool and on the floor. */

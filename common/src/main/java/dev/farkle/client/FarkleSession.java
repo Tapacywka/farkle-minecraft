@@ -487,9 +487,8 @@ public final class FarkleSession implements Handwork {
     }
 
     /**
-     * How this other person sits at the table in this frame, or null when they have nothing to do with it.
-     *
-     * @param present whether they still look at the table; one who has turned away only finishes the move under way
+     * How this other person sits at the table in this frame, or null when they have nothing to do with it. One who has turned
+     * away only finishes the move under way.
      */
     @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         int side = sideOf(player.getUUID());

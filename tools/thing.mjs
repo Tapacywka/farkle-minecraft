@@ -123,9 +123,11 @@ export class Thing {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.sheet.put(u + x, v + y, () => colour(x, y));
   }
 
-  save(display = {}, name = 'item/' + this.name) {
-    const all = 'farkle:item/' + this.name;
-    model(name, { ...display, textures: { particle: all, all }, elements: this.elements });
+  /** @param shape the model with the boxes, if other things have the same ones */
+  save(display = {}, name = 'item/' + this.name, shape) {
+    const all = 'farkle:item/' + this.name, textures = { particle: all, all }, elements = this.elements;
+    if (shape) model(shape, { ...display, elements });
+    model(name, shape ? { parent: 'farkle:' + shape, textures } : { ...display, textures, elements });
     this.elements = [];
     this.sheet.save('item/' + this.name, this.large);
   }

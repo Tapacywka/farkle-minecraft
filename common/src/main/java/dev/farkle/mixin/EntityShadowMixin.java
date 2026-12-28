@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(EntityRenderDispatcher.class)
 public interface EntityShadowMixin {
     @Invoker("renderShadow")
-    static void farkle$draw(PoseStack pose, MultiBufferSource buffers, Entity entity, float weight, float partialTick, LevelReader level,
-                            float radius) {
+    static void farkle$draw(PoseStack pose, MultiBufferSource buffers, Entity entity, float weight, float partialTick,
+                            LevelReader level, float radius) {
         throw new AssertionError();
     }
 }

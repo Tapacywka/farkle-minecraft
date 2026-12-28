@@ -71,16 +71,16 @@ class WornLimbsTest {
         float half = BentLimb.Bend.HALF, top = half - .3f / 16, high = 7 / 16f;
         for (float angle : new float[]{.3f, 1.2f, 2, 2.6f}) for (int side = -1; side <= 1; side += 2) {
             var bend = bend(0, angle);
-            Vector3f normal = new Vector3f(bend.outer()).mul(side), across = bend.axis();
+            Vector3f out = new Vector3f(bend.outer()).mul(side), across = bend.axis();
             List<LimbHalves.Corner> face = new ArrayList<>();
             for (int[] c : new int[][]{{-1, 0}, {1, 0}, {1, 1}, {-1, 1}}) {
-                Vector3f at = new Vector3f(normal).add(new Vector3f(across).mul(c[0])).mul(3 / 16f).add(0, top + c[1] * high, 0);
-                face.add(new LimbHalves.Corner(at, normal, -1, c[0], 6 * c[1], 0, 0, 0, 0));
+                Vector3f at = new Vector3f(out).add(new Vector3f(across).mul(c[0])).mul(3 / 16f).add(0, top + c[1] * high, 0);
+                face.add(new LimbHalves.Corner(at, out, -1, c[0], 6 * c[1], 0, 0, 0, 0));
             }
             List<float[]> quad = new ArrayList<>();
-            LimbHalves.bend(face, bend, false, (c, above) -> {
-                Vector3f at = above ? new Vector3f(c.at()).sub(bend.start()).rotate(bend.upper().conjugate(new Quaternionf()))
-                        : new Vector3f(c.at()).sub(bend.joint()).rotate(bend.lower().conjugate());
+            LimbHalves.bend(face, bend, false, (c, at, normal, above) -> {
+                if (above) at.sub(bend.start()).rotate(bend.upper().conjugate(new Quaternionf()));
+                else at.sub(bend.joint()).rotate(bend.lower().conjugate());
                 quad.add(new float[]{above ? at.y - half : -at.y, c.v()});
                 if (quad.size() < 4) return;
                 float beyond = 0, least = 9, most = -9;
@@ -92,6 +92,23 @@ class WornLimbsTest {
                 quad.clear();
                 assertTrue(beyond < 1e-4f || most - least < 1e-3f, angle + " " + above + ": from " + least + " to " + most);
             });
+        }
+    }
+
+    /** A row that ends just beyond the hinge does not show there as a hair. */
+    @Test void nothingOfTheRowAboveGetsBelowTheHinge() {
+        float half = BentLimb.Bend.HALF, high = 1.125f / 16, top = half + .05f / 16 - 6 * high;
+        for (float angle : new float[]{.3f, 1.2f, 2, 2.6f}) for (int side = -1; side <= 1; side += 2) {
+            var bend = bend(0, angle);
+            Vector3f out = new Vector3f(bend.outer()).mul(side), across = bend.axis();
+            List<LimbHalves.Corner> face = new ArrayList<>();
+            for (int[] c : new int[][]{{-1, 0}, {1, 0}, {1, 1}, {-1, 1}}) {
+                Vector3f at = new Vector3f(out).add(new Vector3f(across).mul(c[0])).mul(3 / 16f).add(0, top + c[1] * 12 * high,
+                        0);
+                face.add(new LimbHalves.Corner(at, out, -1, c[0], 12 * c[1], 0, 0, 0, 0));
+            }
+            LimbHalves.bend(face, bend, false, (c, at, normal, above) -> assertTrue(above || c.v() > 6.1f, angle + ": "
+                    + c.v()));
         }
     }
 

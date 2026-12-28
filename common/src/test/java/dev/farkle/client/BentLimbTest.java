@@ -105,10 +105,10 @@ class BentLimbTest {
         for (var limb : LIMBS) for (Vector3f outer : SIDES) for (int angle = 5; angle <= 150; angle += 5) {
             var bend = new BentLimb.Bend(new Vector3f(), new Quaternionf(), outer, (float) Math.toRadians(angle));
             var sides = limb.faces(false, 0, 0, -1).stream().filter(face -> Math.abs(face.getFirst().normal().y) < .5f).toList();
-            for (var face : sides) LimbHalves.bend(face, bend, limb.extra() == 0, (c, above) -> {
+            for (var face : sides) LimbHalves.bend(face, bend, limb.extra() == 0, (c, at, normal, above) -> {
                 float row = c.v() * limb.height() - limb.v() - 4;
                 // Nor does a cuff or a boot get to an elbow or a knee: beyond the hinge one sees the row next to it and no other.
-                boolean beyond = above || new Vector3f(c.at()).sub(bend.joint()).rotate(bend.lower().conjugate()).y < -1e-4f;
+                boolean beyond = above || new Vector3f(at).sub(bend.joint()).rotate(bend.lower().conjugate()).y < -1e-4f;
                 assertTrue(row > (above ? -1e-3f : 6 - 1e-6f) && row < (beyond ? 7 : 12) + 1e-3f, above + " at " + bend + ": "
                         + row);
             });
@@ -122,8 +122,8 @@ class BentLimbTest {
             Vector3f axis = bend.axis();
             float[] near = {9, 9};
             var corners = new ArrayList<Vector3f>();
-            for (var face : limb.faces(false, 0, 0, -1)) LimbHalves.bend(face, bend, limb.extra() == 0, (c, above) -> {
-                corners.add(c.at());
+            for (var face : limb.faces(false, 0, 0, -1)) LimbHalves.bend(face, bend, limb.extra() == 0, (c, at, normal, above) -> {
+                corners.add(at);
                 if (corners.size() < 4) return;
                 // From the side, a little above the hinge in the middle of the limb, where both halves are.
                 Vector3f from = bend.joint().add(.0013f, -.002f, .0017f).fma(1, axis), way = new Vector3f(axis).negate();
@@ -143,13 +143,13 @@ class BentLimbTest {
         for (var limb : LIMBS) for (Vector3f outer : SIDES) for (int angle = 5; angle <= 150; angle += 5) {
             var bend = new BentLimb.Bend(new Vector3f(), new Quaternionf(), outer, (float) Math.toRadians(angle));
             for (var face : limb.faces(false, 0, 0, -1)) {
-                Vector3f normal = face.getFirst().normal();
-                if (Math.abs(normal.dot(bend.axis())) > .5f || Math.abs(normal.y) > .5f) continue;
+                Vector3f way = face.getFirst().normal();
+                if (Math.abs(way.dot(bend.axis())) > .5f || Math.abs(way.y) > .5f) continue;
                 float reach = Math.abs(face.getFirst().at().dot(outer)), length = (6 + limb.extra()) / 16;
                 String where = limb + " " + outer + " at " + angle + ", above ";
-                LimbHalves.bend(face, bend, limb.extra() == 0, (c, above) -> {
-                    Vector3f at = above ? new Vector3f(c.at()).sub(bend.joint()).rotate(bend.lower().conjugate())
-                            : new Vector3f(c.at()).sub(bend.joint());
+                LimbHalves.bend(face, bend, limb.extra() == 0, (c, at, normal, above) -> {
+                    at.sub(bend.joint());
+                    if (above) at.rotate(bend.lower().conjugate());
                     float along = above ? at.y : -at.y;
                     float in = Math.min(reach - Math.abs(at.dot(outer)), Math.min(along, length - along));
                     assertTrue(in < 1e-4f, where + above + ": " + in * 16);
@@ -165,11 +165,11 @@ class BentLimbTest {
             var bend = new BentLimb.Bend(new Vector3f(), new Quaternionf(), outer, (float) Math.toRadians(angle));
             var quads = new ArrayList<Vector3f[]>();
             var corners = new ArrayList<Vector3f>();
-            for (var face : limb.faces(false, 0, 0, -1)) LimbHalves.bend(face, bend, limb.extra() == 0, (c, above) -> {
-                corners.add(c.at());
+            for (var face : limb.faces(false, 0, 0, -1)) LimbHalves.bend(face, bend, limb.extra() == 0, (c, at, normal, above) -> {
+                corners.add(at);
                 if (corners.size() < 4) return;
-                quads.add(new Vector3f[]{corners.get(0), corners.get(1), corners.get(2), c.normal()});
-                quads.add(new Vector3f[]{corners.get(0), corners.get(2), corners.get(3), c.normal()});
+                quads.add(new Vector3f[]{corners.get(0), corners.get(1), corners.get(2), normal});
+                quads.add(new Vector3f[]{corners.get(0), corners.get(2), corners.get(3), normal});
                 corners.clear();
             });
             int met = 0;

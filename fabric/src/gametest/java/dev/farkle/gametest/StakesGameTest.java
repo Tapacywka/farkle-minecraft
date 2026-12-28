@@ -191,6 +191,7 @@ public class StakesGameTest implements FabricGameTest {
     /** One of the players in there, at a table that has been saved by that version. */
     private static ServerPlayer comesBack(GameTestHelper helper, int number, String table) {
         var player = TestPlayers.join(helper, new GameProfile(new UUID(0xFA, number), "player" + number));
+        player.getInventory().clearContent(); // the world remembers what they had in an earlier run
         if (table == null) return player;
         MatchGameTest.listen();
         TableGameTest.floor(helper, Blocks.STONE);
