@@ -71,6 +71,8 @@
   "farkle.settings.keys.more": "Список действий в правом нижнем углу.",
   "farkle.settings.sway": "Взгляд следует за броском",
   "farkle.settings.sway.more": "Лёгкий наклон камеры при броске и шаги по пути к столу.",
+  "farkle.settings.feelings": "Жесты за столом",
+  "farkle.settings.feelings.more": "Вы и соперники радуетесь, огорчаетесь и удивляетесь броскам.",
   "farkle.settings.help": "Правила перед первой партией",
   "farkle.settings.help.more": "Открываются сами один раз за запуск игры.",
   "farkle.settings.remember": "Помнить прошлую партию",

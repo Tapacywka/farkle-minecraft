@@ -66,6 +66,8 @@ public class MatchGameTest implements FabricGameTest {
 
     private static <T> T last(GameTestHelper helper, ServerPlayer player, Class<T> type) {
         var sent = SENT.remove(player.getUUID());
+        // Somebody in the test next door may be looking into their pouch just now.
+        if (sent != null && type != TableNet.Look.class) sent.removeIf(TableNet.Look.class::isInstance);
         helper.assertTrue(sent != null && sent.size() == 1 && type.isInstance(sent.getFirst()),
                 "expected one " + type.getSimpleName() + ", got " + sent);
         return type.cast(sent.getFirst());
@@ -491,7 +493,7 @@ public class MatchGameTest implements FabricGameTest {
 
     private static List<CustomPacketPayload> take(ServerPlayer player) {
         var sent = SENT.remove(player.getUUID());
-        return sent == null ? List.of() : sent;
+        return sent == null ? List.of() : sent.stream().filter(each -> !(each instanceof TableNet.Look)).toList();
     }
 
     private static MatchState shown(GameTestHelper helper, ServerPlayer player, UUID host, UUID guest) {

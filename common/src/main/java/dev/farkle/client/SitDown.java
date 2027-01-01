@@ -650,7 +650,7 @@ final class SitDown {
         Limb[] legs = {moved(p.legs()[0], way), moved(p.legs()[1], way) };
         return new Posture(new Torso(new Vector3f(p.torso().waist()).add(way), p.torso().turn(), p.torso().unit()), p.hips(),
                 new Vector3f(p.right()).add(way), new Vector3f(p.left()).add(way), p.rightElbow(), p.leftElbow(), legs, p.pitch(),
-                p.look());
+                p.look(), p.lifted());
     }
 
     private static Limb moved(Limb limb, Vector3f way) {

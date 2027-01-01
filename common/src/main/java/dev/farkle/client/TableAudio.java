@@ -40,13 +40,23 @@ final class TableAudio {
         add(down + 75, "leather", point, .064f);
     }
 
-    void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard, boolean outside, boolean reloaded) {
-        Moments cup = (t, sound, volume) -> add(start + Math.round(CupCycle.shown(t, outside) * 1000), sound,
+    /**
+     * @param longer how much longer the cup is shaken, see CupCycle
+     * @param held   how much longer it stays on the dice
+     */
+    void throwCup(long start, int count, Function<Vector3f, Vec3> toBoard, boolean outside, boolean reloaded, float longer,
+            float held) {
+        Moments cup = (t, sound, volume) -> add(start + Math.round(CupCycle.shown(t, outside, longer, held) * 1000), sound,
                 toBoard.apply(CupCycle.throwPose(t, reloaded, outside).getTranslation(new Vector3f())), volume);
         String inside = count == 1 ? "single" : "rattle";
         float load = .45f + .09f * count;
         cup.add(.045f, "leather", .065f);
         cup.add(CupThrow.SHAKE_UP, inside, .31f * load);
+        if (longer > 0) for (int i = 1; i < 8; i++) {
+            long time = start + Math.round(1000 * Tempo.time(CupThrow.SHAKE_UP + longer * i / 8));
+            add(time, inside, toBoard.apply(CupCycle.throwPose(CupThrow.SHAKE_BACK, reloaded, outside)
+                    .getTranslation(new Vector3f())), (i % 2 == 0 ? .38f : .32f) * load);
+        }
         cup.add(CupThrow.SHAKE_BACK, inside, .4f * load);
         cup.add(CupThrow.SECOND_UP, inside, .34f * load);
         cup.add(CupThrow.SECOND_BACK, inside, .26f * load);
@@ -57,7 +67,7 @@ final class TableAudio {
         cup.add(CupThrow.SWEEP, "rim", .052f);
         cup.add(CupThrow.TURN, "single", .11f * load);
         if (count > 1) {
-            add(start + Math.round(CupCycle.shown(CupThrow.SPILL_START, outside) * 1000), "spill",
+            add(start + Math.round(CupCycle.shown(CupThrow.SPILL_START, outside, longer, held) * 1000), "spill",
                     toBoard.apply(new Vector3f(CupThrow.SPILL)), .24f * load);
         }
         cup.add(CupThrow.SET_DOWN, "down", .235f);
@@ -90,6 +100,11 @@ final class TableAudio {
     /** Dice pour out of the pouch. */
     void pour(long time, Vec3 point, int count) {
         add(time, "spill", point, .16f + .012f * count);
+    }
+
+    /** A hand or a fist comes down on something. */
+    void gesture(long time, String sound, Vec3 point, float volume) {
+        add(time, sound, point, volume);
     }
 
     void touch(long time, Vec3 point, boolean selecting) {

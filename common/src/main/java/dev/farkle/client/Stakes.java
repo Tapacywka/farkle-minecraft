@@ -256,14 +256,25 @@ final class Stakes {
         return sides[side].busy(now) ? sides[side] : null;
     }
 
-    /** One of the viewer's own arms while it is needed here, or null. */
-    @Nullable Matrix4f arm(boolean useLeft, long now) {
+    /** Whether the viewer has a hand in this right now. */
+    boolean moves(long now) {
+        Side viewer = sides[0];
+        return viewer.own != null && now >= Math.min(viewer.from[0], viewer.from[1])
+                && now < Math.max(viewer.until[0], viewer.until[1]) + GO;
+    }
+
+    /**
+     * One of the viewer's own arms while it is needed here, or null.
+     *
+     * @param there it is above the table already
+     */
+    @Nullable Matrix4f arm(boolean useLeft, boolean there, long now) {
         Side viewer = sides[0];
         int i = useLeft ? 0 : 1;
         if (viewer.own == null || now < viewer.from[i] || now >= viewer.until[i] + GO) return null;
-        float there = Ease.smooth((now - viewer.from[i]) / (float) COME)
+        float presence = (there ? 1 : Ease.smooth((now - viewer.from[i]) / (float) COME))
                 * (1 - Ease.smooth((now - viewer.until[i]) / (float) GO));
-        return viewer.own.pose(useLeft, null, there, now);
+        return viewer.own.pose(useLeft, null, presence, now);
     }
 
     // --- drawing ---

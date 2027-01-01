@@ -56,6 +56,13 @@ public final class TableCamera {
         return Mth.lerp(opened(now), fov, FOV);
     }
 
+    /** Where the viewer's hands have to be to be seen by them. */
+    OwnGesture.Eyes eyes(long now) {
+        float amount = lean(now);
+        return new OwnGesture.Eyes(new Vector3f(CupThrow.SEAT).lerp(PICK_EYE, amount),
+                Mth.lerp(amount, CupThrow.SEAT_PITCH, PICK_PITCH) * Mth.DEG_TO_RAD);
+    }
+
     /**
      * The view at the table blended with the player's own one, or null when the table is not in use.
      *

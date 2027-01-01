@@ -155,7 +155,7 @@ class PoiseTest {
 
             @Override
             public float cycleTime(long now) {
-                return CupCycle.outside((now - start) / 1000f);
+                return CupCycle.outside((now - start) / 1000f, 0, 0);
             }
 
             @Override

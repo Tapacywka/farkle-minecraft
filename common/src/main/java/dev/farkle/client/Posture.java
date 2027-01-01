@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -12,13 +13,19 @@ import org.joml.Vector3f;
  * @param legs       the right one first
  * @param pitch      of the head, down
  * @param look       of the head, to the right
+ * @param lifted     how far the shoulders are from where the trunk has them, the right one first, or null
  */
 record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f rightElbow, Vector3f leftElbow, Limb[] legs,
-               float pitch, float look) {
+               float pitch, float look, Vector3f @Nullable [] lifted) {
     /** The elbows of arms that hang down point straight back. */
     private static final Vector3f BACK = new Vector3f(0, 0, 1);
     /** The width of an arm, and half that of the head, in pixels. */
     static final float ARM = 4, HEAD = 4;
+
+    Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f rightElbow, Vector3f leftElbow, Limb[] legs,
+            float pitch, float look) {
+        this(torso, hips, right, left, rightElbow, leftElbow, legs, pitch, look, null);
+    }
 
     static Limb arm(Torso torso, int side, float width, Vector3f hand, Vector3f elbow) {
         return Limb.bent(torso.shoulder(side, width, hand), hand, elbow, torso.unit());
@@ -26,7 +33,9 @@ record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f 
 
     /** @param width from the middle of the body to that of the arm, in pixels */
     Limb arm(int side, float width) {
-        return arm(torso, side, width, side > 0 ? right : left, side > 0 ? rightElbow : leftElbow);
+        Vector3f hand = side > 0 ? right : left, elbow = side > 0 ? rightElbow : leftElbow;
+        if (lifted == null) return arm(torso, side, width, hand, elbow);
+        return Limb.bent(torso.shoulder(side, width, hand).add(lifted[side > 0 ? 0 : 1]), hand, elbow, torso.unit());
     }
 
     Quaternionf head() {
@@ -72,7 +81,7 @@ record Posture(Torso torso, float hips, Vector3f right, Vector3f left, Vector3f 
         }
         // It bends as firmly as the hand holds, so that nothing jerks when that begins.
         if (high < .45f) bent = new Torso(torso.waist(), new Quaternionf().rotationZ(high * hold).mul(torso.turn()), torso.unit());
-        return new Posture(bent, hips, right, hand, rightElbow, leftElbow, legs, pitch, look);
+        return new Posture(bent, hips, right, hand, rightElbow, leftElbow, legs, pitch, look, lifted);
     }
 
     private static Vector3f standing(Vector3f waist, int side, float unit) {

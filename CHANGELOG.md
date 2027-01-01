@@ -4,9 +4,28 @@ All notable changes to Farkle are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release file is built for one game and loader, named
-in the build metadata after the version: `0.4.0+mc1.21.1-fabric` is version 0.4.0 for Minecraft 1.21.1 on Fabric.
+in the build metadata after the version: `0.5.0+mc1.21.1-fabric` is version 0.5.0 for Minecraft 1.21.1 on Fabric.
 
 ## [Unreleased]
+
+## [0.5.0] - 2027-01-01
+
+### Added
+- **People at a table show what they feel.** In each of the eight ways to sit there is a gesture of its own for the winner
+  and another one for the loser: they slap the table, put their hands behind the head, jump up with both fists in the air,
+  bow to the other one or hide their face.
+- **FARKLE hurts.** With little to lose people make a face, with more they put a palm on the forehead, and with a fortune
+  gone they freeze and seize their head. The one across smiles behind a hand.
+- After a very good throw a fist is pulled down, and the one across scratches their head. A good one is worth a nod.
+- **HOT DICE**: people rub their hands and shake the cup for longer, while the other one watches it.
+- **Your own hands** do the same in first person: a fist goes up after a great throw, comes down on the table after a FARKLE,
+  and both of them celebrate a victory. A click on a die counts at once.
+- **The throw that decides the match.** When little is missing and a lot is at risk, the cup stays on the dice for a moment
+  longer, and nobody moves until it is lifted.
+- A hand goes from the cup to a gesture and from there straight to the dice, without lying down in between.
+- How much they show depends on the points, the goal of the match, the stake, and the temper of those who live in the world.
+- Palms and fists are heard when they come down, and so are hands that are rubbed.
+- A setting that turns the gestures off.
 
 ## [0.4.0] - 2026-12-28
 
@@ -129,7 +148,8 @@ The first public release, for Minecraft 1.21.1 on Fabric and NeoForge.
   or open them from the list of mods.
 - English and Russian translations.
 
-[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/Tapacywka/farkle-minecraft/compare/v0.2.1...v0.2.2

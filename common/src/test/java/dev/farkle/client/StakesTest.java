@@ -76,9 +76,9 @@ class StakesTest {
         stakes.take(0, false, DieKind.ODD, new TableAudio(), NEAR, 5000);
         assertFalse(stakes.gone(5100));
         assertNull(stakes.work(1, 5600), "nobody is there");
-        assertNotNull(stakes.arm(false, 5000 + 1340));
+        assertNotNull(stakes.arm(false, false, 5000 + 1340));
         assertTrue(stakes.gone(9000));
-        assertNull(stakes.arm(false, 9000));
+        assertNull(stakes.arm(false, false, 9000));
         assertEquals(new Stake(32, List.of(DieKind.LUCKY, DieKind.PIE)), stakes.pot());
     }
 
@@ -87,7 +87,7 @@ class StakesTest {
         none.lay(0, new TableAudio(), NEAR, 0);
         none.take(0, true, null, new TableAudio(), NEAR, 0);
         assertTrue(none.laid(0) && none.gone(0) && none.isEmpty());
-        assertNull(none.arm(true, 100));
+        assertNull(none.arm(true, false, 100));
     }
 
     /** No die comes to rest where a stake lies or passes through it on the way. */

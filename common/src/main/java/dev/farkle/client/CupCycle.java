@@ -14,19 +14,51 @@ final class CupCycle {
     /** From when the cup is clear of the dice, another person takes this much longer to set it aside. */
     private static final float CLEAR = 1.55f, CALM = 1.35f;
 
+    /** Whoever is glad shakes the cup this much longer, twice more to and fro. */
+    static final float LONGER = 1.4f;
+    private static final int TWICE = 2;
+
+    /** Before a throw that decides the match the cup stands on the dice this much longer. */
+    static final float HELD = 1.1f;
+    /** From so long before that on the hand comes to a halt. */
+    private static final float HALT = .12f;
+
     private CupCycle() {
     }
 
-    /** The moment of a throw at which another person is after so many seconds. */
-    static float outside(float seconds) {
+    /**
+     * The moment of a throw at which another person is after so many seconds.
+     *
+     * @param longer how much longer they shake the cup
+     * @param held   how much longer they leave it on the dice
+     */
+    static float outside(float seconds, float longer, float held) {
         if (seconds < 0) return seconds / DiceGather.CALM;
-        float made = seconds * Tempo.SPEED;
+        float made = seconds * Tempo.SPEED, since = made - CupThrow.SHAKE_UP;
+        if (longer > 0 && since > 0) {
+            // The cup stands still at both ends of the shake, so that it can go back and come again.
+            float far = (CupThrow.SECOND_UP - CupThrow.SHAKE_UP) / 2;
+            if (since < longer) return CupThrow.SHAKE_UP + far * (1 - (float) Math.cos(2 * Math.PI * TWICE * since / longer));
+            made -= longer;
+        }
+        made = own(made, held);
         return made < CLEAR ? made : CLEAR + (made - CLEAR) / CALM;
     }
 
-    /** The other way round: when a moment of the throw is shown. */
-    static float shown(float moment, boolean outside) {
-        return !outside ? moment : Tempo.time(moment > CLEAR ? CLEAR + (moment - CLEAR) * CALM : moment);
+    /** The same with the viewer's own hands, which are neither slower nor shake for longer. */
+    static float own(float seconds, float held) {
+        float since = seconds - CupThrow.REVEAL + HALT;
+        if (held <= 0 || since <= 0) return seconds;
+        if (since < 2 * HALT) return seconds - since * since / (4 * HALT);
+        return Math.max(CupThrow.REVEAL, seconds - held);
+    }
+
+    /** The other way round: when a moment of the throw is shown, for the last time. */
+    static float shown(float moment, boolean outside, float longer, float held) {
+        float still = moment >= CupThrow.REVEAL ? held : 0;
+        if (!outside) return moment + still;
+        float made = still + (moment > CLEAR ? CLEAR + (moment - CLEAR) * CALM : moment);
+        return Tempo.time(moment > CupThrow.SHAKE_UP ? made + longer : made);
     }
 
     static Matrix4f parked() {

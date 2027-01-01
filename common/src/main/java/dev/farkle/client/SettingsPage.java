@@ -49,6 +49,7 @@ final class SettingsPage {
             v -> config.volume = v),
             Row.yes("keys", () -> config.keys, v -> config.keys = v),
             Row.yes("sway", () -> config.sway, v -> config.sway = v),
+            Row.yes("feelings", () -> config.feelings, v -> config.feelings = v),
             Row.yes("help", () -> config.help, v -> config.help = v),
             Row.yes("remember", () -> config.remember, v -> config.remember = v));
     private final List<Row> world = List.of(

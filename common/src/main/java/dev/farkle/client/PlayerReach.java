@@ -58,6 +58,7 @@ public final class PlayerReach {
         Seated body;
         Vec3 place;
         PouchKind pouch;
+        Feeling feels;
         boolean sits, settled; // they are meant to sit there, and have done so
         long posed, shown;
         SitDown way;
@@ -78,6 +79,7 @@ public final class PlayerReach {
             if (moves) {
                 body = new Seated(way(player, next.middle, next.turn), SCALE * player.getScale() / 16, player.getId());
                 pouch = null;
+                feels = null;
                 settled = false;
             }
             place = next.place();
@@ -91,12 +93,14 @@ public final class PlayerReach {
             } else if (brings() != way.pouch) {
                 comes(); // the news of what they have with them can be late
             }
+            if (settled && next.feels != null) feels = next.feels;
+            else if (feels != null) feels.stop(now);
             // Nobody has anything to do here before they are on their seat.
             pose(settled ? next.playing : hanging(), now);
         }
 
         void pose(@Nullable Handwork playing, long now) {
-            posture = body.at(playing, (now - posed) / 1000f, now);
+            posture = body.at(playing, feels, (now - posed) / 1000f, now);
             posed = now;
         }
 
@@ -270,8 +274,16 @@ public final class PlayerReach {
         return left ? new Vector3f(-.41f, .125f, .9f) : new Vector3f(.37f, .125f, .9f);
     }
 
-    /** Somebody at a table, what they do there, the pouch they have with them, or null, and for how long they are there. */
-    record Seat(LivingEntity player, Handwork playing, Vec3 middle, Quaternionf turn, PouchKind pouch, long stay) {
+    /**
+     * Somebody at a table.
+     *
+     * @param playing what they do there, or null
+     * @param feels   what they show of their feelings, or null
+     * @param pouch   the one they have with them, or null
+     * @param stay    for how long they are there
+     */
+    record Seat(LivingEntity player, @Nullable Handwork playing, @Nullable Feeling feels, Vec3 middle, Quaternionf turn,
+                PouchKind pouch, long stay) {
         Vec3 place() {
             Vector3f back = turn.transform(new Vector3f(0, 0, 1));
             return middle.add(back.x * SEAT, 0, back.z * SEAT);
@@ -419,7 +431,10 @@ public final class PlayerReach {
             chair.shown = now;
         }
         if (seat != null) chair.sit(seat, now);
-        else chair.pose(chair.hanging(), now);
+        else {
+            if (chair.feels != null) chair.feels.stop(now);
+            chair.pose(chair.hanging(), now);
+        }
         // Whoever came before anybody has looked is on their seat already, or halfway there.
         if (first) chair.at = Math.min(chair.way.end, chair.way.start + Math.max(0, seat.stay() - 300) / 1000f * Tempo.SPEED);
         chair.step(seat != null, now);

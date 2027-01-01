@@ -36,6 +36,16 @@ final class Anatomy {
         return Math.max(0, Math.max(twist - MOST_INWARDS, -MOST_OUTWARDS - LIFTED * lifted(torso, arm) - twist));
     }
 
+    /**
+     * How far a raised upper arm points behind the back beyond what a shoulder can do, 0 when it can. One that hangs goes back
+     * without effort, one at the height of the shoulder hardly: whoever scratches their head has the elbow at their side.
+     */
+    static float behind(Torso torso, Limb arm) {
+        Vector3f way = torso.turn().transformInverse(arm.upper());
+        float raised = Ease.smooth(way.y, -.6f, -.25f);
+        return raised * Math.max(0, way.z - .65f + .3f * Math.clamp((way.y + .3f) / .6f, 0, 1));
+    }
+
     /** What it costs to hold an arm like this, 0 when it hangs beside the body. */
     static float effort(Torso torso, int side, Limb arm) {
         float twist = twist(torso, side, arm), up = Math.max(0, arm.upper().y);

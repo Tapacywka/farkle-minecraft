@@ -1,5 +1,6 @@
 package dev.farkle.client;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -39,6 +40,8 @@ final class Seated {
     /** 1 = leans on this hand, the right one first. */
     private final Spring[] free = {new Spring(10 * Tempo.SPEED), new Spring(10 * Tempo.SPEED)};
     private final Elbow[] elbows = {new Elbow(), new Elbow()};
+    private @Nullable Feeling feeling;
+    private @Nullable Acting acting;
 
     Seated(Sitting way, float unit, float person) {
         this.way = way;
@@ -46,8 +49,25 @@ final class Seated {
         this.person = person;
     }
 
+    /** What is there for the arms of somebody who sits like this to go around, apart from themselves. */
+    static List<Box> around(Sitting way) {
+        return way.floor() ? FLOOR : TABLE;
+    }
+
     private static Box box(float x, float y, float z, float toX, float toY, float toZ) {
         return Box.between(new Vector3f(x, y, z), new Vector3f(toX, toY, toZ));
+    }
+
+    /** The same while they show what they feel, or with null for nothing. */
+    Posture at(Handwork playing, @Nullable Feeling shows, float seconds, long now) {
+        Posture p = at(playing, seconds, now);
+        if (shows == null || now < shows.start || shows.over(now)) {
+            feeling = null;
+            return p;
+        }
+        if (feeling != shows) acting = new Acting(shows.act, person, shows.path);
+        feeling = shows;
+        return acting.play(p, shows.time(now), shows.share(now), Math.min(seconds, .35f), now);
     }
 
     /** @param seconds since it was asked last */
@@ -172,7 +192,7 @@ final class Seated {
         Posture body = posture(torso, aim.right(), aim.left(), null, null, aim.lean(), aim.pitch(), aim.look(), poise.chin(),
                 aim.rise(), now);
         Matrix4f cup = playing == null ? null : playing.cup(now);
-        List<Box> around = new ArrayList<>(way.floor() ? FLOOR : TABLE);
+        List<Box> around = new ArrayList<>(around(way));
         around.add(Posture.head(torso.neck(), body.head(), unit));
         for (Limb leg : body.legs()) around.addAll(List.of(leg.boxes(4, unit)));
         Box chest = body.chest(), held = cup == null ? null : of(cup);

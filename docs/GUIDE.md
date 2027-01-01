@@ -49,6 +49,8 @@ The menu takes the mouse, W/S and A/D or the arrow keys, Enter and Esc. O opens 
 | **Regular** | Watches how many dice are left | **Balanced** | Weighs risk against reward |
 | **Expert** | Knows the odds of every throw | **Bold** | Goes for more |
 
+Whoever sits across from you shows what they think of the dice: they pull down a fist, scratch their head, hide a smile, and in the end they celebrate or take it with dignity. The more points and emeralds are at stake, the stronger it gets, and bold ones show more of it than cautious ones.
+
 The table remembers the match. Leave the game in the middle of a turn, come back a week later, and everything lies where you left it.
 
 Between two people the clock is running: **20 seconds** for a decision, or the turn passes and its points are lost; **one minute** to come back to the table while the other one is still sitting there. A bot or a neighbour does not hurry you. Break the table, and the match is over without a winner.
@@ -89,6 +91,7 @@ Press **O** in the menu of a match, or open them from the list of mods: with [Mo
 | Volume of the table | From silence to full |
 | Keys during a match | The list of actions beside the board |
 | The view follows a throw | The camera bends a little with the cup |
+| Gestures | Everybody celebrates, despairs and wonders at the throws, your own hands too |
 | Rules before the first match | They open by themselves |
 | Remember the last match | The menu opens with your last choice |
 
@@ -143,6 +146,8 @@ Hands never let go of a moment. `OwnArms` begins every movement of your arms whe
 
 `Sitting` holds the eight ways to sit, `SitDown` knows how to get there on two feet, and `Anatomy` knows how far each joint may turn. `Elbow` looks for a place for every elbow, and `Idle` lets those who wait look around. `LimbHalves` cuts an arm or a leg in two at the joint, as if there were a hinge between two blocks, so no pixel of a skin or of an armour is ever stretched.
 
+What people feel lies on top of all that. `Acts` lists the gestures in the small language of `Act`, and `Acting` plays them with the weight of a real back, head and hand. `ElbowPath` finds the way of both elbows through a whole gesture in advance, so that they never have to hurry. `Feelings` knows who shows what, and lets go as soon as a hand is needed for the dice: it goes there straight from the gesture. The hands of the viewer have gestures of their own in `OwnGesture`, which stay before the eyes. `Feelings.decides` tells whether a throw may win the match; then the cup stays on the dice for `CupCycle.HELD` longer.
+
 The sounds follow the same clock, so a knock is heard when a die hits the wood.
 
 ## Models and textures
@@ -162,16 +167,6 @@ Everything is an ordinary JSON model made of boxes and can be opened in Blockben
 
 A face as large as a block has 16 by 16 pixels, like those of the game. A die has a texture for each of its faces, the cup, the pouch and the stool have one of 32 by 32 each, and what no face shows is transparent. The same textures with pixels half as large are in `resourcepacks/32x`, and cups, pouches and dice with larger ones in `resourcepacks/8x`: the packs that players can turn on.
 
-Small scripts in `tools` draw all of it. They run with Node.js 22 or newer from the root of the project; a build does not need them.
-
-| File | What it does |
-|---|---|
-| `node tools/table.mjs` | Makes the table and the board |
-| `node tools/things.mjs` | Makes the dice, the cup, the pouch and the stool |
-| `node tools/sets.mjs` | Makes the four sets of a pouch and a cup |
-| `tools/materials.mjs` | Wood, brass, leather, bone and rope for all of them |
-| `tools/assets.mjs` | Writes JSON in one format, and every texture in all of its sizes |
-
 ## Sounds
 
 They are cut from field recordings on Freesound, all under [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
@@ -179,8 +174,6 @@ They are cut from field recordings on Freesound, all under [CC0](https://creativ
 - the cup and the dice in it: [Dice Cup, Breviceps](https://freesound.org/people/Breviceps/sounds/466141/);
 - dice on wood: [Dice.wav, MellowAudio](https://freesound.org/people/MellowAudio/sounds/591487/);
 - leather: [Leather, Vendarro](https://freesound.org/people/Vendarro/sounds/399540/).
-
-`node tools/sounds.mjs` cuts them again. It needs curl and FFmpeg with libvorbis, downloads what is missing to `common/build/field` and checks it.
 
 ## Trailers and their music
 

@@ -197,7 +197,7 @@ final class TableSetup {
     @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         Place place = places.get(player.getUUID());
         if (place == null || place.shown.end() == 0) return null;
-        return new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread,
+        return new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread, null,
                 Vec3.atLowerCornerOf(table).add(middle), place.side.turn(), at.pouch(player.getUUID()), at.stay(player.getUUID()));
     }
 }

@@ -59,6 +59,8 @@ public final class FarkleConfig {
 
     /** The view follows the throw. */
     public boolean sway = true;
+    /** Everybody at a table shows what they feel, the viewer's own hands too. */
+    public boolean feelings = true;
     /** The rules open by themselves before the first match. */
     public boolean help = true;
     /** The menu opens with the match that was played last. */
@@ -147,6 +149,7 @@ public final class FarkleConfig {
             keys = usual.keys;
 
             sway = usual.sway;
+            feelings = usual.feelings;
             help = usual.help;
             remember = usual.remember;
         }

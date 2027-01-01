@@ -19,7 +19,7 @@ class TableAudioTest {
         assertEquals("leather", audio.poll(lift - 55).sound());
         assertNull(audio.poll(lift - 1));
         assertEquals("rim", audio.poll(lift).sound());
-        audio.throwCup(1000, 6, p -> new Vec3(p.x, p.y, p.z), true, false);
+        audio.throwCup(1000, 6, p -> new Vec3(p.x, p.y, p.z), true, false, 0, 0);
         assertEquals("leather", audio.poll(1045).sound());
         var cue = audio.poll(1000 + Math.round(1000 * CupThrow.SHAKE_UP));
         var peak = CupCycle.throwPose(CupThrow.SHAKE_UP, false, true);
@@ -46,7 +46,7 @@ class TableAudioTest {
     }
 
     @Test void throwSoundsFollowTheWristAndTheRim() {
-        audio.throwCup(700, 6, p -> new Vec3(p.x, p.y, p.z), false, false);
+        audio.throwCup(700, 6, p -> new Vec3(p.x, p.y, p.z), false, false, 0, 0);
         var cues = new ArrayList<TableAudio.Cue>();
         for (int time = 700; time < 3700; time += 16) {
             TableAudio.Cue cue;
@@ -80,7 +80,7 @@ class TableAudioTest {
     }
 
     @Test void singleDieDoesNotRattleAgainstOtherDice() {
-        audio.throwCup(100, 1, p -> new Vec3(p.x, p.y, p.z), false, false);
+        audio.throwCup(100, 1, p -> new Vec3(p.x, p.y, p.z), false, false, 0, 0);
         boolean slam = false, down = false, single = false;
         for (int time = 0; time <= 3000; time += 5) {
             TableAudio.Cue cue;
@@ -103,7 +103,7 @@ class TableAudioTest {
         assertEquals(110, audio.poll(115).time());
         audio.touch(200, Vec3.ZERO, false);
         assertNull(audio.poll(400));
-        audio.throwCup(500, 6, p -> Vec3.ZERO, false, false);
+        audio.throwCup(500, 6, p -> Vec3.ZERO, false, false, 0, 0);
         audio.clear();
         assertNull(audio.poll(580));
     }

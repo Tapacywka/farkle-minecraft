@@ -267,17 +267,24 @@ public final class FarkleClient {
             if (seat != null) return seat;
             if (watched.getValue().pays(player.getUUID())) seat = seat(watched.getKey(), watched.getValue(), player);
         }
+        if (seat != null) return seat;
         for (var setup : SETUPS.entrySet()) {
-            if (seat != null) return seat;
+            if (seat != null) break;
             if (setup.getKey().isRemoved() || setup.getKey().getLevel() != player.level()) continue;
             seat = setup.getValue().seat(player, setup.getKey());
         }
-        if (seat == null && own != null) seat = seat(own, session, player);
+        // Whoever sits there ready for another match may still be glad or sad about this one.
+        boolean idle = seat != null && seat.playing() == null;
+        if (own != null && (seat == null || idle && session.shows(player.getUUID()))) seat = or(seat(own, session, player), seat);
         for (var watched : WATCHED.entrySet()) {
-            if (seat != null) break;
-            seat = seat(watched.getKey(), watched.getValue(), player);
+            if (seat != null && !(idle && watched.getValue().shows(player.getUUID()))) continue;
+            seat = or(seat(watched.getKey(), watched.getValue(), player), seat);
         }
         return seat;
+    }
+
+    private static PlayerReach.@Nullable Seat or(PlayerReach.@Nullable Seat seat, PlayerReach.@Nullable Seat other) {
+        return seat != null ? seat : other;
     }
 
     // A table that was broken or left behind keeps its last match for a while, but nobody sits at it.
