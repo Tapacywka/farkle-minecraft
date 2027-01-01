@@ -26,7 +26,7 @@ class ResourcesTest {
         return Files.readString(file).replace("\r", "");
     }
 
-    /** All JSON is laid out the same way, see tools/assets.mjs. */
+    /** All JSON is laid out the same way. */
     @Test void everyFileHasTheSameFormat() throws IOException {
         for (Path root : List.of(RESOURCES, Path.of("../fabric/src"))) try (var files = Files.walk(root)) {
             for (Path file : files.filter(f -> f.toString().matches(".*\\.(json|mcmeta)")).toList()) {

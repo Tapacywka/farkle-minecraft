@@ -22,8 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * The models of the things on and at a table: ordinary ones like those of items, each as large as a block. See
- * tools/things.mjs.
+ * The models of the things on and at a table: ordinary ones like those of items, each as large as a block.
  */
 public final class TableModels {
     /** What is of the same make: a cup, and a pouch that is tied, loose or has its mouth open. */
