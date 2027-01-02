@@ -59,11 +59,15 @@ public class NeighbourGameTest {
                 .reduce((a, b) -> b).orElseThrow();
     }
 
+    /** The longest match: nobody wins that before the other one has had a turn. */
+    private static final MatchSettings LONG = new MatchSettings(MatchSettings.TARGETS.getLast(), MatchSettings.Difficulty.NORMAL,
+            MatchSettings.Style.BALANCED);
+
     private static MatchState ask(GameTestHelper helper, ServerPlayer player, Mob villager) {
         MatchGameTest.use(helper, player);
         told(player);
         TableNet.receive(player,
-                Request.ask(table(helper).getBlockPos(), MatchSettings.DEFAULT, List.of(), villager.getUUID()));
+                Request.ask(table(helper).getBlockPos(), LONG, List.of(), villager.getUUID()));
         var answer = state(player);
         helper.assertTrue(answer.match().isPresent() && answer.match().get().move() == 0,
                 "a match that has not begun: " + answer);

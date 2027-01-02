@@ -1,0 +1,51 @@
+{
+  "textures": { "stone": "minecraft:item/emerald", "particle": "minecraft:item/emerald" },
+  "elements": [
+    {
+      "from": [4, 5, 6.85],
+      "to": [12, 11, 9.15],
+      "faces": {
+        "north": { "uv": [12, 5, 4, 11], "texture": "#stone" },
+        "south": { "uv": [4, 5, 12, 11], "texture": "#stone" },
+        "up": { "uv": [4, 5, 12, 6], "texture": "#stone" },
+        "down": { "uv": [4, 10, 12, 11], "texture": "#stone" },
+        "east": { "uv": [11, 5, 12, 11], "texture": "#stone" },
+        "west": { "uv": [4, 5, 5, 11], "texture": "#stone" }
+      }
+    },
+    {
+      "from": [5, 11, 6.85],
+      "to": [11, 12, 9.15],
+      "faces": {
+        "north": { "uv": [11, 4, 5, 5], "texture": "#stone" },
+        "south": { "uv": [5, 4, 11, 5], "texture": "#stone" },
+        "up": { "uv": [5, 4, 11, 5], "texture": "#stone" },
+        "east": { "uv": [10, 4, 11, 5], "texture": "#stone" },
+        "west": { "uv": [5, 4, 6, 5], "texture": "#stone" }
+      }
+    },
+    {
+      "from": [5, 4, 6.85],
+      "to": [11, 5, 9.15],
+      "faces": {
+        "north": { "uv": [11, 11, 5, 12], "texture": "#stone" },
+        "south": { "uv": [5, 11, 11, 12], "texture": "#stone" },
+        "down": { "uv": [5, 11, 11, 12], "texture": "#stone" },
+        "east": { "uv": [10, 11, 11, 12], "texture": "#stone" },
+        "west": { "uv": [5, 11, 6, 12], "texture": "#stone" }
+      }
+    },
+    {
+      "from": [5, 6, 6.45],
+      "to": [11, 10, 9.55],
+      "faces": {
+        "north": { "uv": [11, 6, 5, 10], "texture": "#stone" },
+        "south": { "uv": [5, 6, 11, 10], "texture": "#stone" },
+        "up": { "uv": [5, 6, 11, 7], "texture": "#stone" },
+        "down": { "uv": [5, 9, 11, 10], "texture": "#stone" },
+        "east": { "uv": [10, 6, 11, 10], "texture": "#stone" },
+        "west": { "uv": [5, 6, 6, 10], "texture": "#stone" }
+      }
+    }
+  ]
+}

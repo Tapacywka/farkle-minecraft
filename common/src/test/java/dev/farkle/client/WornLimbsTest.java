@@ -95,6 +95,26 @@ class WornLimbsTest {
         }
     }
 
+    /** However far it is bent, a joint sticks out no more than the corner of a block. */
+    @Test void noJointEndsInAWedge() {
+        float half = BentLimb.Bend.HALF, wide = 3 / 16f;
+        for (int degrees = 5; degrees <= 170; degrees += 5) for (int side = -1; side <= 1; side += 2) {
+            var bend = bend(0, (float) Math.toRadians(degrees));
+            Vector3f out = new Vector3f(bend.outer()).mul(side), across = bend.axis();
+            List<LimbHalves.Corner> face = new ArrayList<>();
+            for (int[] c : new int[][]{{-1, 0}, {1, 0}, {1, 1}, {-1, 1}}) {
+                Vector3f at = new Vector3f(out).add(new Vector3f(across).mul(c[0])).mul(wide).add(0, (c[1] * 12 - 1) / 16f, 0);
+                face.add(new LimbHalves.Corner(at, out, -1, c[0], 12 * c[1], 0, 0, 0, 0));
+            }
+            String where = degrees + " degrees, side " + side;
+            LimbHalves.bend(face, bend, true, (c, at, normal, above) -> {
+                if (above) at.sub(bend.start()).rotate(bend.upper().conjugate(new Quaternionf())).sub(0, half, 0);
+                else at.sub(bend.joint()).rotate(bend.lower().conjugate()).mul(1, -1, 1);
+                if (at.y > 0) assertTrue(Math.hypot(at.y, at.dot(bend.outer())) < Math.sqrt(2) * wide + 1e-4f, where + ": " + at);
+            });
+        }
+    }
+
     /** A row that ends just beyond the hinge does not show there as a hair. */
     @Test void nothingOfTheRowAboveGetsBelowTheHinge() {
         float half = BentLimb.Bend.HALF, high = 1.125f / 16, top = half + .05f / 16 - 6 * high;

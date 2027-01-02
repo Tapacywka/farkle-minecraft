@@ -35,10 +35,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -172,8 +174,10 @@ public final class FarkleSession implements Handwork {
     private long gestureFrom, gestureHeard;
     /** The stakes are on their way to whoever has won them, and the viewer's own hands have begun with that. */
     private boolean drawn, paid;
-    /** Somebody has left or given up, and nobody is glad about that. */
+    /** Somebody has left or given up: only the one who has won by that has something to show. */
     private boolean early;
+    /** The match has been put away, and nobody has won it. */
+    private boolean rests;
     private boolean ended;
 
     FarkleSession(BlockPos table, double surface) {
@@ -313,7 +317,7 @@ public final class FarkleSession implements Handwork {
         decided = false;
         late = resultSeen = false;
         feelings = new Feelings();
-        rubbed = rubbing = early = ended = false;
+        rubbed = rubbing = early = rests = ended = false;
         longer = held = 0;
         gesture = null;
         drawn = paid = false;
@@ -671,10 +675,13 @@ public final class FarkleSession implements Handwork {
      */
     private void feelEnd(long own, long across, long now) {
         ended = true;
-        if (early) return;
-        if (watched == null) show(game.winner == FarkleGame.HOST ? OwnGesture.WIN : OwnGesture.LOSE,
-                actor == FarkleGame.HOST ? own : across, now);
+        if (rests) return;
+        // One who gives up has nothing to show, but the other one has won all the same.
+        if (watched == null && (!early || game.winner == FarkleGame.HOST)) {
+            show(game.winner == FarkleGame.HOST ? OwnGesture.WIN : OwnGesture.LOSE, actor == FarkleGame.HOST ? own : across, now);
+        }
         for (int side = 0; side < 2; side++) {
+            if (early && side != game.winner) continue;
             Sitting way = feelings.way(side);
             if (way != null) feel(side, side == game.winner ? Acts.wins(way) : Acts.loses(way),
                     side == actor ? own : across, now);
@@ -702,7 +709,7 @@ public final class FarkleSession implements Handwork {
     }
 
     /** Whether this person lays out, gives away or draws in a stake. */
-    boolean pays(UUID id) {
+    private boolean pays(UUID id) {
         int side = sideOf(id);
         return side >= 0 && stakes.work(side, Util.getMillis()) != null;
     }
@@ -1254,6 +1261,7 @@ public final class FarkleSession implements Handwork {
         endsFor = -1;
         early = true;
         wait = 0;
+        feelLast(now);
     }
 
     /** The match is over and nobody has anything left to do with the dice. */
@@ -1266,10 +1274,12 @@ public final class FarkleSession implements Handwork {
         return over() && stakes.gone(Util.getMillis());
     }
 
-    /** The onlooker is not shown this match any more. */
-    void unwatch() {
-        if (game.phase != FarkleGame.Phase.OVER) stakes.leave(Util.getMillis());
-        endEarly(FarkleGame.HOST);
+    /** The onlooker is not shown this match any more: it rests, or this side has won. */
+    void unwatch(Optional<Integer> winner) {
+        if (game.phase == FarkleGame.Phase.OVER) return;
+        if (winner.isEmpty()) stakes.leave(Util.getMillis());
+        rests = winner.isEmpty();
+        endEarly(winner.orElse(FarkleGame.HOST));
     }
 
     private void fadeOut(long now) {
@@ -1375,11 +1385,14 @@ public final class FarkleSession implements Handwork {
         collectTurn(now);
         game.bank();
         wait = stowing() ? 3 : 20;
-        // The last hand that lets go of the cup is raised or falls at once.
-        if (game.phase == FarkleGame.Phase.OVER && stowing()) {
-            long down = gather.at(gather.down) + 30;
-            feelEnd(down, down, now);
-        }
+        if (game.phase == FarkleGame.Phase.OVER) feelLast(now);
+    }
+
+    /** The last hand that lets go of the cup is raised or falls at once. */
+    private void feelLast(long now) {
+        if (!stowing()) return;
+        long down = gather.at(gather.down) + 30;
+        feelEnd(down, down, now);
     }
 
     // The outgoing kit, orientation and row stay in actor space after game.current changes.
@@ -1470,6 +1483,32 @@ public final class FarkleSession implements Handwork {
 
     private boolean stowing() {
         return gather != null && gather.stowing;
+    }
+
+    /**
+     * Whether the hands and the cups of those who play here still belong to this match, and not to the next one. Before the
+     * first throw they may have to do with the pouches.
+     */
+    private boolean goesOn(@Nullable TableSetup setup) {
+        return !configuring && !over() && !(game.phase == FarkleGame.Phase.START && setup != null && setup.busy());
+    }
+
+    /** Whether this person still has something to do in this match, or with what was played for. */
+    boolean needs(UUID id, @Nullable TableSetup setup) {
+        return pays(id) || sideOf(id) >= 0 && goesOn(setup);
+    }
+
+    /** Whoever stays for another match takes their cup along once this one is over. */
+    void handOver(TableSetup next) {
+        boolean here = goesOn(next);
+        Set<UUID> players = new HashSet<>();
+        for (int side = 0; side < 2; side++) {
+            UUID player = playerOf(side);
+            if (configuring || player == null) continue;
+            next.keep(player, packed[side]);
+            if (here) players.add(player);
+        }
+        next.playing(players);
     }
 
     /** The dice in a cup that stands on the board, or null when it is empty. */
@@ -1770,13 +1809,18 @@ public final class FarkleSession implements Handwork {
     boolean parkedCup(boolean opposite) {
         if (configuring || cupSize() <= 0) return false;
         int side = opposite ? 1 - actor : actor;
-        // Somebody who sets up another match already has their cup in front of them.
-        return hasHands(side) && !FarkleClient.setsUp(table, playerOf(side));
+        // After the match somebody who sets up another one already has their cup in front of them.
+        return hasHands(side) && (!over() || !FarkleClient.setsUp(table, playerOf(side)));
     }
 
     /** The size of a cup that stands on the board. */
     float cupSize() {
         return cups(frameTime);
+    }
+
+    @Override
+    public boolean besideCup() {
+        return true;
     }
 
     @Override

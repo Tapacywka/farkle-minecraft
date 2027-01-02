@@ -18,6 +18,11 @@ final class Seated {
             box(-.906f, 0, -.906f, -.78f, .0625f, .78f));
     private static final List<Box> FLOOR = List.of(box(-3, -1, -3, 3, -.125f, 3), TABLE.get(1), TABLE.get(2), TABLE.get(3),
             TABLE.get(4));
+    /** The cup of its owner while nobody holds it, with some room before it. */
+    private static final Box STANDING = Box.between(new Vector3f(CupThrow.REST).sub(CupThrow.HALF).sub(.1f, 0, .1f),
+            new Vector3f(CupThrow.REST).add(CupThrow.HALF));
+    /** So much worse than anything else it is to knock over the cup. */
+    private static final float FULL = 3;
     /** So far the hips turn with the shoulders, on a stool and on the floor. */
     private static final float SWIVEL = .45f, SHIFT = .25f;
     /** A neck turns this far without effort, and only that much further. */
@@ -193,6 +198,7 @@ final class Seated {
                 aim.rise(), now);
         Matrix4f cup = playing == null ? null : playing.cup(now);
         List<Box> around = new ArrayList<>(around(way));
+        if (cup == null && playing != null && playing.besideCup()) around.add(STANDING);
         around.add(Posture.head(torso.neck(), body.head(), unit));
         for (Limb leg : body.legs()) around.addAll(List.of(leg.boxes(4, unit)));
         Box chest = body.chest(), held = cup == null ? null : of(cup);
@@ -215,7 +221,7 @@ final class Seated {
                 if (held != null) pain += .3f * pain(arm[1].depth(held)) + pain(arm[0].depth(held));
                 for (Box box : near) {
                     if (pain >= most) return pain;
-                    for (Box half : arm) pain += pain(half.depth(box));
+                    for (Box half : arm) pain += (box == STANDING ? FULL : 1) * pain(half.depth(box));
                 }
                 return pain;
             }, beyond(torso, side, hand));

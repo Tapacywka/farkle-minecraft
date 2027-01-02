@@ -201,7 +201,9 @@ class ActsTest {
                 }
                 last = points;
                 if (now >= there && now < there + FRAME && there > 0) {
-                    float off = (x < 0 ? p.left() : p.right()).distance(new Vector3f(die.x + Math.signum(x) * .119f, .192f, .488f));
+                    // The right one keeps away from the cup and lies a little higher there.
+                    float off = (x < 0 ? p.left() : p.right()).distance(x < 0 ? new Vector3f(-.419f, .192f, .488f)
+                            : new Vector3f(.357f, .227f, .488f));
                     if (off > .03f) wrong.add("way " + WAYS.indexOf(way) + " misses the die by " + off);
                 }
             }

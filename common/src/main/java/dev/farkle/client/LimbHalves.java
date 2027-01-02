@@ -46,8 +46,8 @@ final class LimbHalves {
     }
 
     private static final float HALF = BentLimb.Bend.HALF, NEAR = 1e-5f;
-    /** Sharper bends than this end in a small flat, because their outer edges would only meet in a long spike. */
-    private static final float SHARPEST = 1.2f;
+    /** The tangent of half a right angle. Sharper bends end in a flat, because their outer edges would only meet in a wedge. */
+    private static final float RIGHT = 1 + 1e-3f;
     /** So much of the lower half is shown beyond the hinge, again and again: the row of pixels next to that. */
     private static final float ROW = 1 / 16f;
     /** So much thinner the lower half of something is than the upper one, whose sides are in one plane with its own. */
@@ -60,9 +60,9 @@ final class LimbHalves {
     /** How far the outer side of this thing is from the middle of the limb. */
     private final float reach;
     private final float sin, cos, tan;
-    /** Whether it ends in a flat, how far beyond the hinge that begins at the outer side, and its length to the middle. */
+    /** Whether it ends in a flat, how far from the hinge that is, where it begins at the outer side, and its length to the middle. */
     private final boolean flat;
-    private final float rise, length;
+    private final float tip, rise, length;
 
     private LimbHalves(BentLimb.Bend bend, float reach, Out out) {
         this.bend = bend;
@@ -74,8 +74,10 @@ final class LimbHalves {
         sin = (float) Math.sin(bend.angle() / 2);
         cos = (float) Math.cos(bend.angle() / 2);
         tan = sin / Math.max(cos, NEAR);
-        flat = tan > SHARPEST;
-        rise = SHARPEST * reach;
+        flat = tan > RIGHT;
+        // A joint is never thinner than the limb.
+        tip = reach * Math.max(1, 2 * cos);
+        rise = (tip - reach * cos) / Math.max(sin, NEAR);
         length = reach * sin - rise * cos;
     }
 
@@ -92,11 +94,10 @@ final class LimbHalves {
 
     // How far a half goes on beyond the hinge so that it ends inside of the other one or at its outer edge.
     private float lap(float side) {
-        if (tan <= 1) return reach * tan;
+        if (!flat) return reach * tan;
         // Beyond a right angle its inner edge would come out on the other side.
-        float inner = reach / tan, middle = flat ? (rise * sin + reach * cos) * cos : reach;
-        float top = flat ? (rise * sin + reach * cos) * sin : reach * tan;
-        return inner + (side + reach) * (top - inner) / (middle + reach);
+        float inner = reach / tan;
+        return inner + (side + reach) * (tip * sin - inner) / (tip * cos + reach);
     }
 
     // How far it goes on before the flat.

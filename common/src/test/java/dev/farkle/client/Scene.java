@@ -235,6 +235,11 @@ abstract class Scene {
         }
 
         @Override
+        public boolean besideCup() {
+            return true;
+        }
+
+        @Override
         public Matrix4f cup(long now) {
             if (gathering(now) != null) return gather.cup(time(now), true);
             float t = cycleTime(now);

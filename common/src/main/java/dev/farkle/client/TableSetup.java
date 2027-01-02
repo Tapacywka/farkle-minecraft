@@ -17,6 +17,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -55,6 +56,8 @@ final class TableSetup {
     private final BlockPos table;
     private final TableAudio audio = new TableAudio();
     private final Map<UUID, Place> places = new LinkedHashMap<>();
+    /** Those whose last match here can still be seen. Until it is over their cups belong to that one. */
+    private Set<UUID> playing = Set.of();
 
     TableSetup(BlockPos table, double surface) {
         this.table = table;
@@ -87,6 +90,23 @@ final class TableSetup {
         if (place == null) return null;
         var packed = place.spread != null && place.spread.packed() != null ? place.spread.packed() : place.packed;
         return PackedDie.same(packed, kit) ? packed : null;
+    }
+
+    /** The cup this person has had in the last match stays theirs, with the same dice in it. */
+    void keep(@Nullable UUID player, PackedDie @Nullable [] dice) {
+        Place place = player == null ? null : places.get(player);
+        if (place != null && place.packed == null) place.packed = dice;
+    }
+
+    void playing(Set<UUID> players) {
+        playing = players;
+    }
+
+    /** Whether the cup for another match stands in front of this person. */
+    boolean cupStands(UUID player, long now) {
+        Place place = places.get(player);
+        return place != null && place.unload == null && !playing.contains(player)
+                && (place.spread == null || place.spread.gathering(now) == null);
     }
 
     /** The six dice this person has laid out to throw at once, or null. */
@@ -181,13 +201,11 @@ final class TableSetup {
     }
 
     void render(long now, PoseStack pose, SubmitNodeCollector buffers, int light) {
-        for (Place place : places.values()) {
-            if (place.unload != null) {
-                place.unload.render(now, 1, pose, buffers, light);
-                continue;
-            }
-            if (place.spread != null) place.spread.render(now, 1, null, null, pose, buffers, light);
-            if (place.spread != null && place.spread.gathering(now) != null) continue;
+        for (var each : places.entrySet()) {
+            Place place = each.getValue();
+            if (place.unload != null) place.unload.render(now, 1, pose, buffers, light);
+            else if (place.spread != null) place.spread.render(now, 1, null, null, pose, buffers, light);
+            if (!cupStands(each.getKey(), now)) continue;
             var dice = place.spread != null ? place.spread.done(now) ? place.spread.packed() : null : place.dice();
             Props.standingCup(place.make, place.side, dice, place.shown.at(now), pose, buffers, light);
         }

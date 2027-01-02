@@ -113,6 +113,7 @@ class TableModelsTest {
     /** Every face shows a painted piece of a texture exactly as large as itself: pixels are square and of one size everywhere. */
     @Test void theTexturesFitTheModels() throws IOException {
         for (Identifier id : models()) {
+            if (id.getPath().equals("item/emerald")) continue; // the game has the picture of that
             JsonObject model = model(id);
             for (JsonElement element : model.getAsJsonArray("elements")) {
                 JsonObject box = element.getAsJsonObject();

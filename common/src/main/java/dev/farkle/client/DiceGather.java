@@ -227,8 +227,8 @@ final class DiceGather {
                 return grip.translateLocal(0, .05f * Ease.smooth(ms, down, duration), Ease.smooth(ms, down, duration));
             }
             if (ms >= retreat) return grip;
-            Vector3f p = new Vector3f(.54f, .183f, .836f);
-            Vector3f dir = Grip.Arms.OWN.way(p, false);
+            Vector3f p = PickingHands.home(false);
+            Vector3f dir = PickingHands.way(p, false);
             float take = Ease.smooth(ms, 0, retreat);
             p.lerp(grip.transformPosition(new Vector3f(-6 / 16f, .75f, 0)), take);
             p.y += .3f * take * (1 - take);

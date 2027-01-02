@@ -43,7 +43,7 @@ class EarlyEndTest {
     @Test void diceNobodyTakesFadeAway() throws InterruptedException {
         var session = underWay();
         assertEquals(6, onBoard(session));
-        session.unwatch();
+        session.unwatch(Optional.empty());
         session.tick();
         assertTrue(session.over());
         assertEquals(0, onBoard(session));
@@ -66,7 +66,7 @@ class EarlyEndTest {
         }
         assertEquals(6, onBoard(session), "thrown from its edge of the board");
         assertFalse(session.parkedCup(false), "it has no cup");
-        session.unwatch();
+        session.unwatch(Optional.empty());
         session.tick();
         assertFalse(session.over());
         assertEquals(6, onBoard(session), "nothing fades in the air");

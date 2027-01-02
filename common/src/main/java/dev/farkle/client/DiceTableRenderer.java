@@ -17,6 +17,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Set;
+
 /** Draws the match in progress on top of its table: the dice, the cups and the arms of the one who plays. */
 public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEntity, DiceTableRenderer.Picture> {
     /** All is worked out while it is drawn, by the clock of the table. */
@@ -55,7 +57,11 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
         double surface = setup == null ? session.surface() : setup.middle.y;
         int topLight = Game.light(table.getLevel(), surface < 1 ? table.getBlockPos()
                 : table.getBlockPos().above());
-        if (setup != null) setup.render(Util.getMillis(), pose, buffers, topLight);
+        if (setup != null) {
+            if (session != null) session.handOver(setup);
+            else setup.playing(Set.of());
+            setup.render(Util.getMillis(), pose, buffers, topLight);
+        }
         if (session == null) return;
         // The pose only holds the offset of the block from the camera.
         Matrix4f toClip = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);

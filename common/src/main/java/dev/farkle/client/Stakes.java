@@ -1,6 +1,7 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.Stake;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -31,10 +32,13 @@ final class Stakes {
     private static final Vector3f LAP = new Vector3f(-.3f, -.13f, .98f), OWN_LAP = new Vector3f(-.36f, -.38f, 1.25f);
     /** Where the left hand is while it moves them. */
     static final Vector3f GRIP = new Vector3f(.04f, .135f, .03f);
-    /** The middles of the emeralds lie as far apart as this; how large one of them is, and how many are in a layer. */
-    private static final Identifier EMERALD = Identifier.withDefaultNamespace("emerald");
-    private static final float WIDE = .05f, LONG = .105f, GEM = .15f, THICK = GEM / 16;
-    private static final int LAYER = 6;
+    private static final Identifier EMERALD = FarkleMod.id("emerald");
+    /** How far from the middle the emeralds lie, and how large the picture of one of them is. */
+    private static final float WIDE = .062f, LONG = .118f, GEM = .128f;
+    /** A stone is cut in steps, and this thick in the middle. */
+    static final float THICK = 3.1f / 16 * GEM;
+    /** Two stones closer to each other than this lie one upon the other. */
+    static final float REACH = .07f;
     private static final int COME = 340, GO = 340;
     /** The viewer is not in such a hurry as with dice, and others take their time. */
     private static final float PACE = .85f;
@@ -42,7 +46,7 @@ final class Stakes {
     private static final long NEVER = Long.MAX_VALUE / 2;
 
     /** One emerald, relative to the middle of all. */
-    private record Gem(Vector3f at, Quaternionf turn) {
+    record Gem(Vector3f at, Quaternionf turn) {
     }
 
     /** A stake is moved from one place to another. */
@@ -146,19 +150,33 @@ final class Stakes {
         for (int side = 0; side < 2; side++) sides[side] = new Side(stakes.get(side), viewer && side == 0, seed + side);
     }
 
-    /** The more there are, the higher they lie. Of many not every one is shown. */
-    private static List<Gem> heap(int emeralds, long seed) {
-        int count = emeralds <= 12 ? emeralds : 12 + Math.round((emeralds - 12) * .3f);
+    /** Each lies on the table or on those below it, leaning away from them. Of many not every one is shown. */
+    static List<Gem> heap(int emeralds, long seed) {
+        int count = emeralds <= 12 ? emeralds : 12 + Math.round((emeralds - 12) * .16f);
         Random rng = new Random(seed);
         List<Gem> gems = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            int layer = i / LAYER, place = i % LAYER;
-            float angle = (place + .6f * rng.nextFloat() + .5f * layer) * (float) (2 * Math.PI) / LAYER;
-            float out = (place == 0 ? .25f : .75f + .3f * rng.nextFloat()) * (1 - .55f * i / count);
-            float tilt = layer == 0 ? 0 : (rng.nextFloat() - .5f) * .24f;
-            gems.add(new Gem(new Vector3f(WIDE * out * (float) Math.cos(angle), THICK * (layer * 1.1f + .55f),
-                    LONG * out * (float) Math.sin(angle)),
-                    new Quaternionf().rotationY(rng.nextFloat() * (float) (2 * Math.PI)).rotateX((float) Math.PI / 2 + tilt)));
+            Vector3f best = null;
+            Gem below = null;
+            for (int tries = 0; tries < 24; tries++) { // it slides to where it can lie lowest
+                float angle = rng.nextFloat() * (float) (2 * Math.PI), out = (float) Math.sqrt(rng.nextFloat()) * (1 - .35f * i / count);
+                var at = new Vector3f(WIDE * out * (float) Math.cos(angle), THICK * .5f, LONG * out * (float) Math.sin(angle));
+                Gem under = null;
+                for (Gem gem : gems) {
+                    float near = (float) Math.hypot(at.x - gem.at.x, at.z - gem.at.z) / REACH;
+                    float on = near >= 1 ? 0 : gem.at.y + THICK * .75f * (float) Math.sqrt(1 - .8f * near * near);
+                    if (on <= at.y) continue;
+                    at.y = on;
+                    under = gem;
+                }
+                if (best != null && at.y >= best.y) continue;
+                best = at;
+                below = under;
+            }
+            Vector3f up = below == null ? new Vector3f(rng.nextFloat() - .5f, 4, rng.nextFloat() - .5f)
+                    : new Vector3f(best.x - below.at.x, REACH * 1.9f, best.z - below.at.z);
+            gems.add(new Gem(best, new Quaternionf().rotationTo(new Vector3f(0, 1, 0), up.normalize())
+                    .rotateY(rng.nextFloat() * (float) (2 * Math.PI)).rotateX((float) Math.PI / 2)));
         }
         return gems;
     }

@@ -349,12 +349,21 @@ public final class TableNet {
         ).apply(i, Shown::new));
     }
 
-    /** What onlookers see on this table from now on; steps follow as for the players. */
-    public record Watch(BlockPos table, Optional<Shown> shown) implements CustomPacketPayload {
+    /**
+     * What onlookers see on this table from now on; steps follow as for the players.
+     *
+     * @param winner the side that has won the match they have seen until now because the other one has given up
+     */
+    public record Watch(BlockPos table, Optional<Shown> shown, Optional<Integer> winner) implements CustomPacketPayload {
+        public Watch(BlockPos table, Optional<Shown> shown) {
+            this(table, shown, Optional.empty());
+        }
+
         public static final Type<Watch> TYPE = new Type<>(FarkleMod.id("watch"));
         public static final StreamCodec<ByteBuf, Watch> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Watch::table),
-                Shown.CODEC.optionalFieldOf("shown").forGetter(Watch::shown)
+                Shown.CODEC.optionalFieldOf("shown").forGetter(Watch::shown),
+                Codec.intRange(0, 1).optionalFieldOf("winner").forGetter(Watch::winner)
         ).apply(i, Watch::new)));
 
         @Override

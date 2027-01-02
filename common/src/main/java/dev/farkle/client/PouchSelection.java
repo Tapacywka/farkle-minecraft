@@ -161,6 +161,6 @@ final class PouchSelection {
         float away = spread.gathering(now) != null ? 0 : .94f * (spread.closing() ? spread.leaving(now)
                 : 1 - Ease.smooth((session.camera.lean(now) - .28f) / .72f));
         if (away >= .94f) return null;
-        return spread.arm(left, now, spread.closing() ? 1 - session.camera.lean(now) : 0).translateLocal(0, 0, away);
+        return spread.arm(left, now).translateLocal(0, 0, away);
     }
 }

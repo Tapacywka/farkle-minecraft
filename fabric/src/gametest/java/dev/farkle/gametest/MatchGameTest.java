@@ -562,7 +562,8 @@ public class MatchGameTest {
             var steps = last(helper, onlooker, TableNet.Steps.class).steps();
             helper.assertTrue(steps.getFirst().equals(new TurnStep(List.of(), 0, 0, true)), "sees the decision");
             ask(helper, host, Request.Kind.LEAVE);
-            helper.assertTrue(last(helper, onlooker, TableNet.Watch.class).shown().isEmpty(), "the match is put away");
+            helper.assertValueEqual(last(helper, onlooker, TableNet.Watch.class), new TableNet.Watch(table(helper), Optional.empty()),
+                    "the match is put away, and nobody has won");
             take(guest);
             open(helper, host);
             helper.assertTrue(shown(helper, onlooker, me, null).move() > 0, "and comes back with its player");
@@ -603,7 +604,8 @@ public class MatchGameTest {
                     && last(helper, onlooker, TableNet.Pick.class).mask() == 5 && take(actor).isEmpty(),
                     "only the one on turn picks");
             ask(helper, rival, Request.Kind.GIVE_UP);
-            helper.assertTrue(last(helper, onlooker, TableNet.Watch.class).shown().isEmpty(), "the duel is over");
+            helper.assertValueEqual(last(helper, onlooker, TableNet.Watch.class),
+                    new TableNet.Watch(table(helper), Optional.empty(), Optional.of(state.current())), "the one who stays has won");
             for (var player : List.of(host, guest, onlooker, far)) TestPlayers.leave(player);
         }).thenSucceed();
     }
@@ -789,6 +791,7 @@ public class MatchGameTest {
         travels(helper, TableNet.Look.CODEC, new TableNet.Look(new UUID(5, 6), false, -1, Optional.empty(), 0, 0));
         travels(helper, TableNet.Pick.CODEC, new TableNet.Pick(at, 9, 42, 5));
         travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, Optional.empty()));
+        travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, Optional.empty(), Optional.of(1)));
         for (var guest : List.of(Optional.<UUID>empty(), Optional.of(new UUID(1, 2)))) {
             travels(helper, TableNet.Watch.CODEC, new TableNet.Watch(at, Optional.of(
                     new TableNet.Shown(state, new UUID(3, 4), guest, 2))));

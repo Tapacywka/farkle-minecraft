@@ -4,3 +4,4 @@ PushReaction.DESTROY PushReaction.POPPED
 EntityType.VILLAGER net.minecraft.world.entity.EntityTypes.VILLAGER
 EntityType.WANDERING_TRADER net.minecraft.world.entity.EntityTypes.WANDERING_TRADER
 EntityType.ZOMBIE net.minecraft.world.entity.EntityTypes.ZOMBIE
+net.minecraft.client.renderer.LevelRenderer net.minecraft.client.renderer.extract.LevelExtractor

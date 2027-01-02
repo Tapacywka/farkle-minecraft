@@ -7,13 +7,21 @@ import org.joml.Vector3f;
 final class PickingHands {
     /** How long their movements take, compared to those of others. */
     static final float PACE = .64f;
-    private final QuietHands hands = new QuietHands(home(true), home(false));
+    private static final Vector3f RIGHT = new Vector3f(.54f, .183f, .836f);
+    /** Its sleeve comes from the middle, because the straight way from the shoulder would go through the cup. */
+    static final Grip.Arms BESIDE = new Grip.Arms(new Vector3f(.4f, .55f, 1.62f), CupThrow.ARM_HALF, 0);
+    private final QuietHands hands = new QuietHands(home(true), RIGHT);
     private final Vector3f[] drawn = {new Vector3f(), new Vector3f() };
     private final long[] lastFrame = {-1, -1};
 
     /** Where they rest, on both sides of the picture. */
     static Vector3f home(boolean left) {
-        return left ? new Vector3f(-.54f, .183f, .864f) : new Vector3f(.54f, .183f, .836f);
+        return left ? new Vector3f(-.54f, .183f, .864f) : QuietHands.beside(new Vector3f(RIGHT));
+    }
+
+    /** The way of the arm whose hand is here. */
+    static Vector3f way(Vector3f hand, boolean left) {
+        return (left ? Grip.Arms.OWN : BESIDE).way(hand, left);
     }
 
     /** @return how long it takes until a hand is at the die */
@@ -38,6 +46,7 @@ final class PickingHands {
         Vector3f lean = new Vector3f();
         if (hover != null && hover.x < 0 == useLeft && !hands.busy(useLeft, now)) {
             lean.set((hover.x - tip.x) * .18f, .042f, -.072f);
+            if (!useLeft) lean.x = Math.min(lean.x, 0); // there stands the cup
         }
         float dt = Math.clamp(now - lastFrame[i], 0L, 100L);
         lastFrame[i] = now;
@@ -52,7 +61,7 @@ final class PickingHands {
         // The two sleeves stay on their own side of the gap.
         float gap = side * (tip.x - hands.point(!useLeft, null, now).x);
         if (gap < .245f) tip.x += side * (.245f - gap) / 2;
-        Vector3f direction = Grip.Arms.OWN.way(tip, useLeft);
+        Vector3f direction = way(tip, useLeft);
         tip.z += .94f * (1 - presence);
         return CupThrow.reach(tip, direction, useLeft);
     }

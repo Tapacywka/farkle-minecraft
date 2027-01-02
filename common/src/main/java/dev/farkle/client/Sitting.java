@@ -96,14 +96,14 @@ record Sitting(boolean floor, float height, float back, float turn, float lean, 
     static final Sitting BACK = stool(0, -.21, .1, new Leg[]{RIGHT, LEFT}, new Leg[]{
             RIGHT, leg(-2.13, at(-2.6, 1.8, -6.8), at(-.2, .9, -.5)).playing(0, .5, -1.3) },
             thigh(1, .5, 2.6, 4.2, -.4), thigh(-1, .5, -2.6, 4.2, -.4));
-    /** Bent over the table with both arms on it, the knees wide apart. */
+    /** Bent over the table with both arms on it, the right one beside the cup, the knees wide apart. */
     static final Sitting OVER;
     /** One foot around a leg of the stool. */
     static final Sitting HOOKED;
 
     static {
         Leg[] wide = {leg(2.13, at(3.6, 1.15, -4.9), at(1, .3, -.8)), leg(-2.13, at(-3.6, 1.15, -4.9), at(-1, .3, -.8)) };
-        OVER = stool(0, .34, .02, wide, wide, on(.13, .185, .7), on(-.15, .185, .72));
+        OVER = stool(0, .34, .02, wide, wide, on(.06, .185, .76), on(-.15, .185, .72));
         Leg hook = leg(2.13, at(6.2, 2.3, -1.6), at(.7, .4, -1));
         HOOKED = stool(0, .037, .17, new Leg[]{hook, LEFT}, new Leg[]{hook, LEFT.playing(0, .5, .1)}, on(.138, .205, .87),
                 on(-.152, .205, .88));

@@ -1,6 +1,7 @@
 package dev.farkle.gametest;
 
 import dev.farkle.FarkleMod;
+import dev.farkle.block.DiceTableBlock;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +24,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 
 import java.util.List;
 
@@ -52,6 +55,24 @@ public class TableGameTest {
             helper.assertTrue(helper.getBlockState(part(corner)).is(block) == expected,
                     "corner " + corner + " should " + (expected ? "" : "not ") + "be there");
         }
+    }
+
+    /** Whatever corner somebody looks at, the same whole thing is outlined: its four parts and nothing else. */
+    @GameTest public void everyCornerOutlinesTheWhole(GameTestHelper helper) {
+        for (String name : List.of("dice_table", "dice_board")) {
+            var block = (DiceTableBlock) BuiltInRegistries.BLOCK.getValue(FarkleMod.id(name));
+            var all = Shapes.empty();
+            for (int corner = 0; corner < 4; corner++) {
+                var state = block.defaultBlockState().setValue(DiceTableBlock.CORNER, corner);
+                all = Shapes.or(all, state.getShape(helper.getLevel(), BlockPos.ZERO).move(corner & 1, 0, corner >> 1));
+            }
+            for (int corner = 0; corner < 4; corner++) {
+                var whole = block.whole(block.defaultBlockState().setValue(DiceTableBlock.CORNER, corner));
+                helper.assertFalse(Shapes.joinIsNotEmpty(all, whole.move(corner & 1, 0, corner >> 1), BooleanOp.NOT_SAME),
+                        name + ", corner " + corner);
+            }
+        }
+        helper.succeed();
     }
 
     static void breakEveryCorner(GameTestHelper helper, Block block, Item item) {

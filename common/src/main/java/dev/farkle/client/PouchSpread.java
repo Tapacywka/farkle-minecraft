@@ -317,7 +317,7 @@ final class PouchSpread implements Handwork {
         Vector3f rest = !outside ? PickingHands.home(left)
                 : new Vector3f(ready[left ? 0 : 1]).lerp(PlayerReach.support(left), rise(now));
         if (exchange != null && exchange.active(now)) return exchange.wrist(exchange.left(true) == left, now, rest);
-        var arms = outside ? Grip.Arms.OTHERS : Grip.Arms.OWN;
+        var arms = outside ? Grip.Arms.OTHERS : left ? Grip.Arms.OWN : PickingHands.BESIDE;
         float t = time(now);
         if (left) {
             return (back != null ? back.left(since(now), rest, arms, home) : PouchMotion.left(t, rest, arms, home)).add(aside(now));
@@ -335,18 +335,11 @@ final class PouchSpread implements Handwork {
                 .add(0, .47f * hold * (1 - hold), 0);
     }
 
-    /**
-     * The arm of the viewer's own hand.
-     *
-     * @param up how far they look up from the board, 0..1
-     */
-    Matrix4f arm(boolean left, long now, float up) {
+    /** The arm of the viewer's own hand. */
+    Matrix4f arm(boolean left, long now) {
         if (gathering(now) != null) return gather.arm(left, gather.elapsed(now));
         Vector3f at = hand(left, now);
-        Matrix4f arm = CupThrow.reach(at, Grip.Arms.OWN.way(at, left), left);
-        // The fist stays, the sleeve extends past the near edge of the overhead view.
-        float extra = .56f * Ease.smooth((.33f - at.z) / .79f) + 1.1f * up;
-        return arm.translate(0, .75f, 0).scale(1, 1 + extra, 1).translate(0, -.75f, 0);
+        return CupThrow.reach(at, PickingHands.way(at, left), left);
     }
 
     private Vector3f carried(long now) {

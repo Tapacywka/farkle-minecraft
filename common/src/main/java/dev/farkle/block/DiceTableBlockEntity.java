@@ -851,8 +851,11 @@ public class DiceTableBlockEntity extends BlockEntity {
             return false; // back to the menu
         } else {
             Solo solo = matches.get(id);
-            if (solo != null && (solo.match().move() == 0 || widowed(solo))) drop(id);
-            else matches.remove(id);
+            if (solo != null && (solo.match().move() == 0 || widowed(solo))) {
+                drop(id);
+            } else if (matches.remove(id) != null) {
+                onlookers.over(FarkleGame.RIVAL);
+            }
         }
         setChanged();
         return true;
@@ -865,6 +868,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         if (how == Rival.Phase.LOST) report(seat, "farkle.table.lost", "farkle.table.paid", duel.match().stake(seat));
         if (!attends(1 - seat)) report(1 - seat, "farkle.table.won", "farkle.table.prize", duel.match().pot());
         duel = null;
+        onlookers.over(1 - seat);
         if (level.getPlayerByUUID(winner.player()) instanceof ServerPlayer player) {
             TableNet.toPlayer.accept(player, new TableNet.State(worldPosition, false, Optional.empty(),
                     Optional.of(new Rival(how, loser.name(), Optional.of(loser.player()), 0, winner.facing()))));

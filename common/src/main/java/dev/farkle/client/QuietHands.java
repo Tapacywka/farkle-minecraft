@@ -15,6 +15,8 @@ final class QuietHands {
     /** Dice are taken up for their row, carried there, and the hands let them go. */
     static final int TAKE = 580, CARRY = 760, LEAVE = 260;
     private static final float HEIGHT = .192f, ASIDE = .119f;
+    /** The right arm stays on the inner side of the cup in its corner: from here on its hand goes aside less and less. */
+    private static final float INNER = .25f, ROOM = .12f;
     private final Hand left, right;
     private Hand last;
 
@@ -91,7 +93,13 @@ final class QuietHands {
         if (hover != null && hand == (hover.x < 0 ? left : right) && !hand.busy(now)) {
             p.add((hover.x - p.x) * .2f, .05f, -.085f);
         }
-        return p;
+        return useLeft ? p : beside(p);
+    }
+
+    /** The same place for the right hand, but not beyond the cup. */
+    static Vector3f beside(Vector3f right) {
+        if (right.x > INNER) right.x = INNER + ROOM * (float) Math.tanh((right.x - INNER) / ROOM);
+        return right;
     }
 
     /** One smooth stretch of the way. It starts with the speed the hand has and ends at rest. */
@@ -121,7 +129,9 @@ final class QuietHands {
         }
 
         Vector3f over(Vector3f die) {
-            return new Vector3f(die.x + side * ASIDE, HEIGHT, die.z + .038f);
+            float x = die.x + side * ASIDE;
+            // Beside the cup it lies on the die and not next to it.
+            return new Vector3f(x, HEIGHT + Math.clamp(.5f * (x - INNER), 0, .035f), die.z + .038f);
         }
 
         boolean busy(long now) {

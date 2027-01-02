@@ -24,6 +24,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** The board without its table: lies on any flat 2x2 surface and can be picked up again. */
 public class DiceBoardBlock extends DiceTableBlock {
     private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3) };
+    private static final VoxelShape[] WHOLE = whole(OUTLINES);
     private static final SoundEvent TAKEN = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.wood.break"));
 
     public DiceBoardBlock(Properties properties) {
@@ -41,6 +42,11 @@ public class DiceBoardBlock extends DiceTableBlock {
     @Override
     public double surface() {
         return 2 / 16.0;
+    }
+
+    @Override
+    public VoxelShape whole(BlockState state) {
+        return WHOLE[state.getValue(CORNER)];
     }
 
     @Override

@@ -43,6 +43,13 @@ final class Onlookers {
         if (now != null) invite();
     }
 
+    /** The match that is shown has been won by this side: the other one has given up. */
+    void over(int winner) {
+        if (shown == null) return;
+        tell(new TableNet.Watch(table.getBlockPos(), Optional.empty(), Optional.of(winner)));
+        forget();
+    }
+
     /** Whatever comes next is shown anew. Those who watch still have the last steps to see. */
     void forget() {
         shown = null;

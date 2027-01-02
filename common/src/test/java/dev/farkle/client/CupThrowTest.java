@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The arm keeps its proportions and its shoulder end out of frame in both table views; the cup stays out of it. */
@@ -94,6 +95,26 @@ class CupThrowTest {
         }
     }
 
+    /** Whether an own arm is in the cup, which stands in its corner unless it has another pose. */
+    static boolean inTheCup(Matrix4f arm, boolean left, Matrix4f cup) {
+        float low = left ? 4 / 16f : -8 / 16f;
+        return !separated(corners(arm, low, low + 4 / 16f, -12 / 16f, 12 / 16f, -2 / 16f, 2 / 16f),
+                cupHull(cup != null ? cup : new Matrix4f().translation(CupThrow.REST)));
+    }
+
+    @Test void noHandGoesThroughTheCup() {
+        for (float x = -.5f; x <= .55f; x += .05f) for (float z = -.1f; z <= .7f; z += .05f) {
+            PickingHands hands = new PickingHands();
+            Vector3f die = new Vector3f(x, 0, z);
+            hands.touch(die, .055f, 0);
+            for (int t = 0; t <= 2200; t += 20) for (boolean left : new boolean[]{true, false}) {
+                Matrix4f arm = hands.pose(left, t < 200 ? die : null, 1, t);
+                assertFalse(inTheCup(arm, left, null),
+                        x + " " + z + " at " + t + (left ? " left" : " right"));
+            }
+        }
+    }
+
     @Test void overlappingClicksUseIndependentHandsAndReturnToRest() {
         PickingHands hands = new PickingHands();
         int first = hands.touch(new Vector3f(.21f, 0, .3f), .04f, 0);
@@ -104,7 +125,7 @@ class CupThrowTest {
             Vector3f end = new Vector3f(x, .75f, 0);
             long hit = left ? 70 + second : first;
             Vector3f p = hands.pose(left, null, 1, hit).transformPosition(new Vector3f(end));
-            assertTrue(Math.abs(p.x - (left ? -.309f : .329f)) < .002);
+            assertTrue(Math.abs(p.x - (left ? -.309f : .319f)) < .002);
             Vector3f q = hands.pose(left, null, 1, hit + Math.round(QuietHands.DRAW * PickingHands.PACE))
                     .transformPosition(new Vector3f(end));
             assertTrue(Math.abs(q.z - p.z - (left ? .05f : .04f)) < .002);

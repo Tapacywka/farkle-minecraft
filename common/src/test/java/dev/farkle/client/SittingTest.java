@@ -54,7 +54,7 @@ class SittingTest {
     private enum Fault {
         // For one who has nothing to do, then for one who does something.
         ARM_IN_HEAD(1, .5, 0, 3.6, .08), ARM_IN_TABLE(1, 1, 0, 3.6, .1), ARM_IN_LEGS(1, 1, 0, 4.4, .18),
-        FOREARM_IN_CHEST(1, 1.2, .02, 6, .16), ARMS_IN_EACH_OTHER(1, .5, 0, 3.2, .02), HAND_IN_CUP(1, 0, 0, 3, .1),
+        FOREARM_IN_CHEST(1, 1.2, .02, 6, .16), ARMS_IN_EACH_OTHER(1, .5, 0, 3.2, .02), HAND_IN_CUP(1, 0, 0, 3, .1), ARM_IN_STANDING_CUP(1, 0, 0, 2.2, .02),
         HAND_OFF_WHAT_IT_HOLDS(.1, 0, 0, .9, .01), HAND_ABOVE_ITS_REST(.8, 1.5, .03, 1.5, .03), LEG_IN_TABLE(1, 1.2, .01, 3.2, .45),
         LEG_IN_STOOL_OR_FLOOR(1.5, 1.5, 0, 3.3, .38),
         LEGS_IN_EACH_OTHER(2.2, 2.2, 0, 2.4, .01), HEAD_IN_TABLE(.3, 0, 0, 0, 0), CHEST_IN_TABLE(1, .5, 0, 3.6, .1),
@@ -152,6 +152,7 @@ class SittingTest {
             report.add(Fault.FOREARM_IN_CHEST, shared(chest, right[1], left[1]), at);
             report.add(Fault.ARMS_IN_EACH_OTHER, most(shared(right[1], left), shared(right[0], left[1])), at);
             if (cup != null) report.add(Fault.HAND_IN_CUP, shared(Seated.of(cup), both), at);
+            else if (work == null || work.besideCup()) report.add(Fault.ARM_IN_STANDING_CUP, shared(Seated.of(CupCycle.parked()), both), at);
             for (int i = 0; i < 2; i++) {
                 if (scene.holds(i == 1, now)) report.add(Fault.HAND_OFF_WHAT_IT_HOLDS,
                         arms[i].end().distance(i == 0 ? p.right() : p.left()) / UNIT, at);

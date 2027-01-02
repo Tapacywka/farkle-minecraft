@@ -37,6 +37,7 @@ import org.jspecify.annotations.Nullable;
 public class DiceTableBlock extends FlatBlock {
     public static final IntegerProperty CORNER = IntegerProperty.create("corner", 0, 3);
     private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3) };
+    private static final VoxelShape[] WHOLE = whole(OUTLINES);
 
     public DiceTableBlock(Properties properties) {
         super(properties);
@@ -62,6 +63,23 @@ public class DiceTableBlock extends FlatBlock {
                 part(corner, 1.5, 15, 1.5, 14.5, 1, 14.5),
                 part(corner, 1.5, 16, 1.5, 14.5, 1, 2),
                 part(corner, 1.5, 16, 3.5, 2, 1, 12.5));
+    }
+
+    /** All four parts together, seen from each of them. */
+    static VoxelShape[] whole(VoxelShape[] parts) {
+        VoxelShape[] whole = new VoxelShape[4];
+        for (int from = 0; from < 4; from++) {
+            whole[from] = Shapes.empty();
+            for (int part = 0; part < 4; part++) {
+                whole[from] = Shapes.or(whole[from], parts[part].move((part & 1) - (from & 1), 0, (part >> 1) - (from >> 1)));
+            }
+        }
+        return whole;
+    }
+
+    /** What is outlined when somebody looks at one of the parts: all of it. */
+    public VoxelShape whole(BlockState state) {
+        return WHOLE[state.getValue(CORNER)];
     }
 
     @Override

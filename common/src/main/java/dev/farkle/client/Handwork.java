@@ -22,6 +22,11 @@ interface Handwork {
         return null;
     }
 
+    /** Whether these hands reach past the cup while it stands on the board, so that the arm has to go around it. */
+    default boolean besideCup() {
+        return false;
+    }
+
     /** The dice on their way into the cup, or null. */
     default DiceGather gathering(long now) {
         return null;

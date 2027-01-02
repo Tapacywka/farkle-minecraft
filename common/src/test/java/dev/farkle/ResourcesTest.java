@@ -104,14 +104,18 @@ class ResourcesTest {
 
     /** The game looks up how a thing looks by its name, and then finds the model of it. */
     @Test void everyThingHasALook() throws IOException {
-        List<String> looks = names("assets/farkle/items"), things = new ArrayList<>(List.of("dice_table", "dice_board", "stool", "stool_peg"));
+        List<String> looks = names("assets/farkle/items"), things = new ArrayList<>(List.of("dice_table", "dice_board", "stool", "stool_peg",
+                "emerald"));
         for (DieKind kind : DieKind.values()) things.add(kind.id());
         for (PouchKind kind : PouchKind.values()) {
             things.addAll(List.of(kind.id(), kind.part("cup"), kind.part("loose_pouch"), kind.part("open_pouch")));
         }
         assertEquals(things.stream().map(thing -> thing + ".json").sorted().toList(), looks);
         for (String look : looks) {
-            String model = json("assets/farkle/items/" + look).getAsJsonObject("model").get("model").getAsString();
+            JsonObject whole = json("assets/farkle/items/" + look).getAsJsonObject("model");
+            // The last of several parts is our own.
+            String model = (whole.has("models") ? whole.getAsJsonArray("models").asList().getLast().getAsJsonObject() : whole)
+                    .get("model").getAsString();
             assertEquals("farkle:item/" + look.replace(".json", ""), model);
             assertTrue(Files.exists(find("assets/farkle/models/" + model.substring(7) + ".json")), model);
         }

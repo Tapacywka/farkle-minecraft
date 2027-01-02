@@ -20,7 +20,8 @@
     "SeatedBodyMixin",
     "SeatedLayersMixin",
     "SeatedPlaceMixin",
-    "SeatedSightMixin"
+    "SeatedSightMixin",
+    "TableOutlineMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

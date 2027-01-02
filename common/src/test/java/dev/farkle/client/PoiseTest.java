@@ -192,6 +192,38 @@ class PoiseTest {
         calm("the pouch", p, 4, 72);
     }
 
+    /** The viewer's own arms are stiff at the pouch too, and the sleeve with its reflection reaches out of the picture. */
+    @Test void ownArmsNeverStretchAtThePouch() {
+        var side = new TableSide(new Vec3(0, 0, 0), new Quaternionf());
+        var spread = new PouchSpread(PouchKind.PLAIN, Pouch.open(Collections.nCopies(9, DieKind.LUCKY), 1), side, false, new TableAudio(), 500,
+                500);
+        float pitch = (float) Math.toRadians(TableCamera.PICK_PITCH), tan = (float) Math.tan(Math.toRadians(35));
+        Vector3f ahead = new Vector3f(0, 0, -1).rotateX(-pitch), up = new Vector3f(0, 1, 0).rotateX(-pitch);
+        int[] step = {0};
+        for (long now = 500; now < 24000; now += 16) {
+            if (!spread.busy(now)) switch (step[0]++) {
+                case 0 -> spread.swap(8, now);
+                case 1 -> spread.lift(4, now);
+                case 2 -> spread.putBack(now);
+                case 3 -> spread.close(Pouch.End.STOW, now);
+                default -> step[0] = 9;
+            }
+            for (boolean left : new boolean[]{true, false}) {
+                Matrix4f arm = spread.arm(left, now);
+                assertEquals(CupThrow.ARM_STRETCH, arm.transformDirection(new Vector3f(0, 1, 0)).length(), 1e-4f, "stretched at " + now);
+                // The left hand puts the dice in there.
+                if (!left || spread.gathering(now) == null) {
+                    assertFalse(CupThrowTest.inTheCup(arm, left, spread.cup(now)), "through the cup at " + now + (left ? " left" : " right"));
+                }
+                Vector3f end = arm.transformPosition(new Vector3f((left ? 6 : -6) / 16f, -.75f, 0)).sub(TableCamera.PICK_EYE);
+                float deep = end.dot(ahead);
+                assertTrue(deep < .05f || Math.abs(end.x) - .1f > tan * 16 / 9 * deep || Math.abs(end.dot(up)) - .1f > tan * deep,
+                        "the end of the arm is to be seen at " + now);
+            }
+        }
+        assertTrue(step[0] >= 4, "all of it has been shown");
+    }
+
     /** Where one action takes over from another somewhere else, the hand gets there without a jump. */
     @Test void aGapBetweenActionsIsBridged() {
         Vector3f here = new Vector3f(-.15f, .15f, .86f), there = new Vector3f(-.45f, .3f, .4f);

@@ -12,6 +12,21 @@ in the build metadata after the version: `0.5.0+mc1.21.1-fabric` is version 0.5.
 - **Files for Minecraft 26.1 to 26.4.1**, on Fabric and NeoForge: one for 26.1, 26.1.1 and 26.1.2, one for 26.2, one for 26.3,
   and one for 26.4 and 26.4.1.
 - On these games the slot for the pouch comes from Trinkets Updated, on both loaders, or from Curios on NeoForge.
+- Whoever wins because the other one has given up or has not come back is glad about that as well, and everybody around sees it.
+
+### Changed
+- The emeralds on the table are cut stones now, each lying on the board or on the ones below it.
+- Whoever looks at a table or a board sees the outline of all of it, not only of the quarter they look at.
+- An elbow or a knee that is bent further than a right angle ends blunt, like a block, and no longer in a wedge.
+
+### Fixed
+- Somebody of this world who stays for another match had a second cup in front of them while they still put the dice of the
+  last one away, and the dice went into the cup without their hands.
+- The emeralds at stake flickered where they lay upon each other.
+- Your own right arm went through your cup on its way to the dice.
+- Whoever sits bent over the table no longer has an elbow in their cup.
+- The arm of the other one goes around their cup as well when they pick dice, and lies on a die that is right beside it.
+- Your own arms got longer and shorter at the pouch, and the pixels of their skin with them. They are stiff now.
 
 ## [0.5.0] - 2027-01-01
 

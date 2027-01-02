@@ -72,9 +72,7 @@ final class OwnArms {
             }
             if (wanted != null && rest[0].length() + rest[1].length() < 1e-3f) return wanted;
             Vector3f fist = new Vector3f(at[0]).add(rest[0]), sleeve = new Vector3f(at[1]).add(rest[1]);
-            Vector3f way = fist.sub(sleeve, new Vector3f());
-            float length = way.length() / CupThrow.ARM_LENGTH;
-            return CupThrow.reach(fist, way.normalize(), left).translate(0, .75f, 0).scale(1, length, 1).translate(0, -.75f, 0);
+            return CupThrow.reach(fist, fist.sub(sleeve, sleeve).normalize(), left);
         }
     }
 

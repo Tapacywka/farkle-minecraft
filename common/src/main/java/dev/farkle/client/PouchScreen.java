@@ -97,10 +97,7 @@ public final class PouchScreen extends DrawnScreen {
 
     static Matrix4f arm(Vector3f at, boolean left) {
         var direction = new Vector3f(at).sub(left ? -.7f : .7f, -.62f, .8f).normalize();
-        // The fist is at the contact point, the shoulder off camera.
-        float length = Math.max(1f, (at.y + .76f) / (CupThrow.ARM_LENGTH * direction.y));
-        return CupThrow.reach(at, direction, left).translate(0, .75f, 0)
-                .scale(1, length, 1).translate(0, -.75f, 0);
+        return CupThrow.reach(at, direction, left);
     }
 
     @Override

@@ -6,6 +6,7 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -139,6 +140,9 @@ public final class Props {
         if (right != null) arm(player, false, slim ? CupThrow.fitSlim(right, false) : right, pose, buffers, light);
     }
 
+    /** Where the arm of the game ends at the shoulder, seen from its joint. */
+    private static final float TOP = -2 / 16f;
+
     // The model belongs to all players and is posed right before it is drawn, so that nobody else has moved it since.
     private static void arm(AbstractClientPlayer player, boolean left, Matrix4f place, PoseStack pose, SubmitNodeCollector buffers,
             int light) {
@@ -154,6 +158,13 @@ public final class Props {
             sleeve.visible = clothed;
             PoseStack own = new PoseStack();
             own.last().set(at);
+            arm.render(own, out, light, OverlayTexture.NO_OVERLAY);
+            // Beyond the shoulder follows its reflection: the end of it stays out of the picture, and no pixel gets longer for that.
+            arm.translateAndRotate(own);
+            own.translate(0, TOP, 0);
+            own.scale(1, -1, 1);
+            own.translate(0, -TOP, 0);
+            arm.loadPose(PartPose.ZERO);
             arm.render(own, out, light, OverlayTexture.NO_OVERLAY);
         });
         pose.popPose();

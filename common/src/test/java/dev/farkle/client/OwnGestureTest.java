@@ -43,6 +43,7 @@ class OwnGestureTest {
                         last = pace = null;
                         continue;
                     }
+                    assertEquals(CupThrow.ARM_STRETCH, arm.transformDirection(new Vector3f(0, 1, 0)).length(), 1e-4f, name + " is stretched at " + time);
                     Vector3f at = fist(arm, left);
                     if (Math.abs(at.x) < 1 && at.z < 1) {
                         assertTrue(lowest(arm, left) > -.012f, name + " in the table at " + time + ": " + lowest(arm, left));

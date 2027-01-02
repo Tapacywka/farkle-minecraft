@@ -170,7 +170,7 @@ public final class FarkleClient {
         if (entity == null || !(entity.getBlockState().getBlock() instanceof DiceTableBlock block)) return;
         if (watch.shown().isEmpty()) {
             FarkleSession at = WATCHED.get(entity);
-            if (at != null) at.unwatch(); // forgotten once the dice are off the table
+            if (at != null) at.unwatch(watch.winner()); // forgotten once the dice are off the table
             return;
         }
         if (owner.get() == entity) {
@@ -260,12 +260,14 @@ public final class FarkleClient {
 
     /** How a person playing at one of the tables in sight sits there, or null. */
     static PlayerReach.@Nullable Seat seat(LivingEntity player) {
-        // The stakes are still on their way when the table is ready for another match.
+        // The dice and the stakes are still on their way when the table is ready for another match.
         DiceTableBlockEntity own = owner.get();
-        PlayerReach.Seat seat = own != null && session.pays(player.getUUID()) ? seat(own, session, player) : null;
+        PlayerReach.Seat seat = own != null && session.needs(player.getUUID(), SETUPS.get(own)) ? seat(own, session, player) : null;
         for (var watched : WATCHED.entrySet()) {
             if (seat != null) return seat;
-            if (watched.getValue().pays(player.getUUID())) seat = seat(watched.getKey(), watched.getValue(), player);
+            if (watched.getValue().needs(player.getUUID(), SETUPS.get(watched.getKey()))) {
+                seat = seat(watched.getKey(), watched.getValue(), player);
+            }
         }
         if (seat != null) return seat;
         for (var setup : SETUPS.entrySet()) {

@@ -82,6 +82,26 @@ class StakesTest {
         assertEquals(new Stake(32, List.of(DieKind.LUCKY, DieKind.PIE)), stakes.pot());
     }
 
+    /** Stones at the same height whose faces look the same way would flicker where they overlap. */
+    @Test void everyStoneLiesForItself() {
+        float highest = 0;
+        for (int sum : Stake.SUMS) for (int seed = 0; seed < 200; seed++) {
+            var heap = Stakes.heap(sum, seed);
+            for (int i = 0; i < heap.size(); i++) {
+                Vector3f at = heap.get(i).at();
+                highest = Math.max(highest, at.y + Stakes.THICK / 2);
+                for (int j = 0; j < i; j++) {
+                    Vector3f other = heap.get(j).at();
+                    if (Math.hypot(at.x - other.x, at.z - other.z) >= Stakes.REACH) continue;
+                    Vector3f up = new Vector3f(0, 0, 1).rotate(heap.get(i).turn()), up2 = new Vector3f(0, 0, 1).rotate(heap.get(j).turn());
+                    assertTrue(Math.abs(at.y - other.y) > .004f || Math.abs(up.dot(up2)) < .99f,
+                            sum + " emeralds, seed " + seed + ": " + i + " and " + j + " lie in the same place");
+                }
+            }
+        }
+        assertTrue(highest < .15f, "a tower of " + highest);
+    }
+
     @Test void withoutStakesNothingHappens() {
         var none = new Stakes(Stake.NOTHING, true, 7);
         none.lay(0, new TableAudio(), NEAR, 0);
