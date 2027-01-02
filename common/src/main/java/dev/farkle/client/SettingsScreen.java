@@ -1,12 +1,15 @@
 package dev.farkle.client;
 
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /** The settings when they are opened from the list of mods. */
-public final class SettingsScreen extends Screen {
+public final class SettingsScreen extends DrawnScreen {
     private final @Nullable Screen parent;
     private final SettingsPage page = new SettingsPage();
 
@@ -16,16 +19,20 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+    protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Canvas canvas = Canvas.of(font, width, height);
         canvas.begin(g);
         page.render(g, font, canvas.width(), canvas.height(), canvas.at(mouseX), canvas.at(mouseY));
         canvas.end(g);
     }
 
+    @Override
+    protected boolean clear() {
+        return false;
+    }
+
     private boolean follow(SettingsPage.Action action) {
-        if (action == SettingsPage.Action.CLOSE) minecraft.setScreen(parent);
+        if (action == SettingsPage.Action.CLOSE) Game.open(parent);
         return true;
     }
 
@@ -35,13 +42,14 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean again) {
         Canvas canvas = Canvas.of(font, width, height);
-        return button == 0 && follow(page.click(canvas.on(mouseX), canvas.on(mouseY)));
+        return event.button() == InputConstants.MOUSE_BUTTON_LEFT
+                && follow(page.click(canvas.on(event.x()), canvas.on(event.y())));
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return follow(page.key(keyCode));
+    public boolean keyPressed(KeyEvent event) {
+        return follow(page.key(event.key()));
     }
 }

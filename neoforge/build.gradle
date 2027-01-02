@@ -5,28 +5,13 @@ plugins {
 
 neoForge {
     version = neoforge_version
-    // Automatically enable neoforge AccessTransformers if the file exists
-    def at = project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
-    if (at.exists()) {
-        accessTransformers.from(at.absolutePath)
-    }
-    parchment {
-        minecraftVersion = parchment_minecraft
-        mappingsVersion = parchment_version
-    }
+    accessTransformers.from(project(':common').file('src/main/resources/META-INF/accesstransformer.cfg'))
     runs {
         configureEach {
-            systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
             ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
         }
         client {
             client()
-        }
-        data {
-            data()
-
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-
         }
         server {
             server()
@@ -39,5 +24,7 @@ neoForge {
     }
 }
 
-
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+// NeoForge has the access transformer for what Fabric needs this list for.
+processResources {
+    exclude '*.accesswidener'
+}

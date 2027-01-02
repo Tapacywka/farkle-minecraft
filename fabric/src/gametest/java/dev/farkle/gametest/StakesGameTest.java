@@ -17,21 +17,24 @@ import dev.farkle.table.Purse;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.SharedConstants;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,8 +46,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Emeralds and dice that people play for: none are lost, none are made, and they always end up with somebody. */
-public class StakesGameTest implements FabricGameTest {
-    private static final String BATCH = "stakes";
+public class StakesGameTest {
+    private static final String BATCH = "farkle_gametest:stakes";
     private static final MatchSettings SHORT = new MatchSettings(1000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED);
 
     private static BlockPos table(GameTestHelper helper) {
@@ -116,7 +119,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.assertValueEqual(state(guest).match().orElseThrow().stakes(), List.of(second, first), "from the other side");
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void theWinnerTakesEverything(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -146,7 +149,7 @@ public class StakesGameTest implements FabricGameTest {
     }
 
     /** The cup is of the make of the pouch that was used when the match began, whatever becomes of that pouch. */
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void everybodyPlaysWithTheCupOfTheirPouch(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -175,14 +178,14 @@ public class StakesGameTest implements FabricGameTest {
         var table = entity(helper);
         var access = helper.getLevel().registryAccess();
         var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
-        copy.loadWithComponents(table.getUpdateTag(access), access);
+        MatchGameTest.load(copy, table.getUpdateTag(access), access);
         return copy.pouch(player.getUUID());
     }
 
     /** Something that version 0.3.0 has left in a world. */
     private static CompoundTag old(String name) {
         try (var file = StakesGameTest.class.getResourceAsStream("/saves/0.3.0/" + name + ".snbt")) {
-            return TagParser.parseTag(new String(file.readAllBytes(), StandardCharsets.UTF_8));
+            return TagParser.parseCompoundFully(new String(file.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException | CommandSyntaxException e) {
             throw new IllegalStateException(e);
         }
@@ -197,11 +200,11 @@ public class StakesGameTest implements FabricGameTest {
         TableGameTest.floor(helper, Blocks.STONE);
         TableGameTest.place(helper, player, FarkleMod.DICE_TABLE_ITEM);
         player.getInventory().clearContent();
-        entity(helper).loadWithComponents(old(table), helper.getLevel().registryAccess());
+        MatchGameTest.load(entity(helper), old(table), helper.getLevel().registryAccess());
         return player;
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void aDuelOfTheLastVersionGoesOn(GameTestHelper helper) {
         var host = comesBack(helper, 1, "duel");
         var guest = comesBack(helper, 2, null);
@@ -221,7 +224,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void whatTheLastVersionHasLeftIsKept(GameTestHelper helper) {
         var player = comesBack(helper, 3, "solo");
         var match = match(helper, player);
@@ -231,14 +234,14 @@ public class StakesGameTest implements FabricGameTest {
         bank(helper, player, match);
         helper.assertTrue(MatchGameTest.SENT.getOrDefault(player.getUUID(), List.of()).stream()
                 .anyMatch(news -> news instanceof TableNet.Steps steps && steps.move() == match.move() + 1), "goes on");
-        var pouch = ItemStack.parse(helper.getLevel().registryAccess(), old("pouch")).orElseThrow();
+        var pouch = ItemStack.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), old("pouch")).getOrThrow();
         helper.assertTrue(DicePouch.make(pouch) == PouchKind.PLAIN && DicePouch.contents(pouch).size() == DicePouch.CAPACITY,
                 "a full pouch: " + DicePouch.contents(pouch));
         TestPlayers.leave(player);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void theTableStillOwesWhatTheLastVersionOwed(GameTestHelper helper) {
         var player = comesBack(helper, 4, "owed");
         helper.startSequence().thenIdle(12).thenExecute(() -> {
@@ -247,7 +250,7 @@ public class StakesGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void aloneOnePlaysWithTheCupOfTheirPouchToo(GameTestHelper helper) {
         var player = MatchGameTest.atTable(helper);
         MatchGameTest.use(helper, player);
@@ -263,7 +266,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void nobodyPlaysForWhatTheyDoNotHave(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -299,7 +302,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void theTableKeepsWhatNobodyTakes(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -307,12 +310,12 @@ public class StakesGameTest implements FabricGameTest {
         rich(guest, 8);
         begin(helper, host, Stake.of(8, null), guest, Stake.of(8, null));
         var home = host.position();
-        host.moveTo(home.x + 30, home.y, home.z);
+        host.snapTo(home.x + 30, home.y, home.z);
         ask(helper, guest, Request.Kind.GIVE_UP);
         has(helper, host, 0);
         has(helper, guest, 0);
         MatchGameTest.reload(helper);
-        host.moveTo(home.x, home.y, home.z);
+        host.snapTo(home.x, home.y, home.z);
         helper.startSequence().thenIdle(12).thenExecute(() -> {
             has(helper, host, 16);
             has(helper, guest, 0);
@@ -321,7 +324,7 @@ public class StakesGameTest implements FabricGameTest {
     }
 
     /** The one who waits has closed the screen, so that they see nothing of the end. */
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void whoeverLooksAwayReadsHowItEnded(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -346,7 +349,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void stakesAreToldInWords(GameTestHelper helper) {
         var both = Stake.of(16, DieKind.LUCKY).plus(Stake.of(16, DieKind.LUCKY));
         helper.assertValueEqual(Purse.describe(both).getString(), "32 × Emerald, 2 × Lucky Die", "both stakes");
@@ -355,7 +358,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void whoeverComesBackReadsThatTheyHaveWon(GameTestHelper helper) throws IOException {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -365,10 +368,10 @@ public class StakesGameTest implements FabricGameTest {
         TestPlayers.leave(guest);
         ask(helper, host, Request.Kind.GIVE_UP);
         helper.assertValueEqual(TestPlayers.heard(host), List.of(), "whoever gives up knows it");
-        var disk = helper.getLevel().getServer().overworld().getDataStorage();
-        disk.save();
-        var saved = disk.readTagFromDisk("farkle_letters", null, SharedConstants.getCurrentVersion().getDataVersion().getVersion());
-        helper.assertTrue(saved.getCompound("data").getCompound("waiting").contains(guest.getStringUUID()), "it survives a restart");
+        var server = helper.getLevel().getServer();
+        server.getDataStorage().saveAndJoin();
+        var saved = NbtIo.readCompressed(server.getWorldPath(LevelResource.DATA).resolve("farkle/letters.dat"), NbtAccounter.unlimitedHeap());
+        helper.assertTrue(saved.getCompoundOrEmpty("data").getCompoundOrEmpty("waiting").contains(guest.getStringUUID()), "it survives a restart");
         var back = TestPlayers.join(helper, guest.getGameProfile());
         helper.assertValueEqual(TestPlayers.heard(back), List.of("farkle.table.won", "farkle.table.prize"), "what they read");
         TestPlayers.leave(back);
@@ -378,14 +381,14 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void aBrokenTableGivesEverythingBack(GameTestHelper helper) {
         var host = MatchGameTest.atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
         rich(host, 70, DieKind.LUCKY);
         rich(guest, 64, DieKind.ODD);
         begin(helper, host, Stake.of(64, DieKind.LUCKY), guest, Stake.of(64, DieKind.ODD));
-        guest.moveTo(guest.getX() + 30, guest.getY(), guest.getZ());
+        guest.snapTo(guest.getX() + 30, guest.getY(), guest.getZ());
         helper.getLevel().destroyBlock(helper.absolutePos(TableGameTest.part(3)), false);
         has(helper, host, 70, DieKind.LUCKY);
         has(helper, guest, 0);
@@ -396,7 +399,7 @@ public class StakesGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "no stakes")
+    @GameTest(environment = "farkle_gametest:no_stakes")
     public void aWorldCanDoWithout(GameTestHelper helper) {
         var config = FarkleConfig.get();
         try {
@@ -432,7 +435,7 @@ public class StakesGameTest implements FabricGameTest {
         return state(player).match().orElseThrow();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aNeighbourPlaysForStakesOnceADay(GameTestHelper helper) {
         var player = MatchGameTest.atTable(helper);
         var villager = neighbour(helper, "normal");
@@ -458,13 +461,13 @@ public class StakesGameTest implements FabricGameTest {
             helper.assertTrue(match(helper, player) == null && (now == 34 || now == 66), "won or lost all: " + now);
             helper.assertTrue(play(helper, player, villager, 4).stakes().equals(Stake.NOTHING), "only for fun after that");
             has(helper, player, now);
-            helper.getLevel().setDayTime(helper.getLevel().getDayTime() + 24000);
+            helper.getLevel().clockManager().addTicks(helper.getLevel().registryAccess().getOrThrow(WorldClocks.OVERWORLD), 24000);
             helper.assertTrue(Neighbour.of(villager).stakes(), "another day");
             TestPlayers.leave(player);
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void whoeverGivesUpPays(GameTestHelper helper) {
         var player = MatchGameTest.atTable(helper);
         var villager = neighbour(helper, "hard");
@@ -479,7 +482,7 @@ public class StakesGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void nothingGoesToTheDead(GameTestHelper helper) {
         var player = MatchGameTest.atTable(helper);
         var villager = neighbour(helper, "easy");
@@ -496,7 +499,7 @@ public class StakesGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void messagesAboutStakesArriveUnchanged(GameTestHelper helper) {
         var at = new BlockPos(5, 6, 7);
         var stake = Stake.of(64, DieKind.WEIGHTED);

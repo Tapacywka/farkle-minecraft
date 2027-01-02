@@ -1,0 +1,4 @@
+{
+  "icon": "farkle:slot/dice_pouch",
+  "validator_predicates": ["trinkets:tag"]
+}

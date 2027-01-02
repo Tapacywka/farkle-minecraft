@@ -9,7 +9,7 @@ import dev.farkle.game.Stake;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.TimeSource;
@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -43,17 +44,25 @@ class SeamTest {
     private String doing;
     private final Map<String, Vector3f> before = new HashMap<>();
 
-    @BeforeEach void sitDown() {
-        clock = Util.timeSource;
+    // Sets the clock of the game, which is open only in some versions, and gives back the one before.
+    private static TimeSource.NanoTimeSource tell(TimeSource.NanoTimeSource next) throws ReflectiveOperationException {
+        Field clock = Util.class.getDeclaredField("timeSource");
+        clock.setAccessible(true);
+        var before = (TimeSource.NanoTimeSource) clock.get(null);
+        clock.set(null, next);
+        return before;
+    }
+
+    @BeforeEach void sitDown() throws ReflectiveOperationException {
+        clock = tell(() -> time * 1_000_000);
         server = TableNet.toServer;
-        Util.timeSource = () -> time * 1_000_000;
         TableNet.toServer = message -> { };
         session = new FarkleSession(BlockPos.ZERO, 1);
         session.showAt(time);
     }
 
-    @AfterEach void getUp() {
-        Util.timeSource = clock;
+    @AfterEach void getUp() throws ReflectiveOperationException {
+        tell(clock);
         TableNet.toServer = server;
     }
 

@@ -60,7 +60,7 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
 
     // Another day begins with every morning, and where the sun stands still after as long a time.
     private static boolean hasStaked(Mob mob) {
-        for (String tag : mob.getTags()) {
+        for (String tag : mob.entityTags()) {
             if (!tag.startsWith(STAKED)) continue;
             String[] when = tag.substring(STAKED.length()).split("\\.");
             try {
@@ -73,19 +73,19 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
     }
 
     private static long day(Mob mob) {
-        return Math.floorDiv(mob.level().getDayTime(), (long) DAY);
+        return Math.floorDiv(mob.level().getOverworldClockTime(), (long) DAY);
     }
 
     /** They play for something now and will not do so again today. */
     public static void hasPlayedForStakes(Mob mob) {
-        List.copyOf(mob.getTags()).stream().filter(tag -> tag.startsWith(STAKED)).forEach(mob::removeTag);
+        List.copyOf(mob.entityTags()).stream().filter(tag -> tag.startsWith(STAKED)).forEach(mob::removeTag);
         mob.addTag(STAKED + day(mob) + '.' + mob.level().getGameTime());
     }
 
     @SuppressWarnings("unchecked")
     private static <E extends Enum<E>> E tagged(Mob mob, E usual) {
         for (Enum<?> value : usual.getDeclaringClass().getEnumConstants()) {
-            if (mob.getTags().contains("farkle." + value.name().toLowerCase(Locale.ROOT))) return (E) value;
+            if (mob.entityTags().contains("farkle." + value.name().toLowerCase(Locale.ROOT))) return (E) value;
         }
         return usual;
     }
@@ -93,7 +93,7 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
     /** Whether they have nothing else to do right now. */
     static boolean free(Mob mob) {
         return mob.isAlive() && !mob.isRemoved() && !mob.isBaby() && !mob.isSleeping() && !mob.isPassenger() && !mob.isLeashed()
-                && mob.getTarget() == null && mob.hurtTime == 0 && !mob.getTags().contains(REFUSES);
+                && mob.getTarget() == null && mob.hurtTime == 0 && !mob.entityTags().contains(REFUSES);
     }
 
     /** Those who can be asked to this table, the nearest first. */
@@ -102,7 +102,7 @@ public record Neighbour(UUID id, String name, Difficulty difficulty, Style style
         if (!config.locals) return List.of();
         Vec3 middle = Vec3.atLowerCornerOf(table).add(1, 0, 1);
         return level.getEntitiesOfClass(Mob.class, AABB.ofSize(middle, 2 * config.distance, 2 * HEIGHT, 2 * config.distance),
-                        mob -> mob.getType().is(PLAYERS) && free(mob) && !Guest.elsewhere(mob, table)).stream()
+                        mob -> mob.is(PLAYERS) && free(mob) && !Guest.elsewhere(mob, table)).stream()
                 .sorted(Comparator.comparingDouble(mob -> mob.distanceToSqr(middle))).limit(MOST).toList();
     }
 }

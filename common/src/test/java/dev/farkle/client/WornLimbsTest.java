@@ -31,7 +31,7 @@ class WornLimbsTest {
             for (int limb = 0; limb < 4; limb++) {
                 var pose = new PoseStack();
                 pose.translate(.4f, 1.2f, -3);
-                pose.mulPose(Axis.YP.rotationDegrees(33));
+                pose.last().rotate(Axis.YP.rotationDegrees(33));
                 var model = new Matrix4f(pose.last().pose());
                 var wanted = new BentLimbTest.Capture();
                 boolean mirror = limb % 2 == 1;

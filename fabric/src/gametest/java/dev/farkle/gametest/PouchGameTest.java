@@ -4,13 +4,12 @@ import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +30,7 @@ import java.util.Map;
 import static dev.farkle.game.DieKind.*;
 
 /** Nothing the player does loses or duplicates a die. */
-public class PouchGameTest implements FabricGameTest {
+public class PouchGameTest {
     private static final List<DieKind> FIRST = List.of(LUCKY, WEIGHTED, LUCKY, PIE);
     private static final List<DieKind> SECOND = List.of(ODD, EVEN);
 
@@ -57,7 +56,7 @@ public class PouchGameTest implements FabricGameTest {
         player.setShiftKeyDown(false);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void survivesLeavingAndJoining(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "rejoin");
         player.getInventory().setItem(3, pouch(FIRST));
@@ -79,7 +78,7 @@ public class PouchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void survivesDeath(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "mortal");
         player.getInventory().setItem(0, pouch(FIRST));
@@ -88,26 +87,26 @@ public class PouchGameTest implements FabricGameTest {
 
         var drops = TestPlayers.dropped(helper, FarkleMod.POUCH);
         helper.assertValueEqual(drops.size(), 2, "dropped pouches");
-        var alive = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        var alive = player.level().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
         helper.assertValueEqual(alive.getInventory().countItem(FarkleMod.POUCH), 0, "pouches kept without the game rule");
         TestPlayers.stand(helper, alive);
         for (var drop : drops) {
             drop.setNoPickUpDelay();
             drop.playerTouch(alive);
         }
-        var found = alive.getInventory().items.stream().filter(s -> s.is(FarkleMod.POUCH)).map(DicePouch::contents).toList();
+        var found = alive.getInventory().getNonEquipmentItems().stream().filter(s -> s.is(FarkleMod.POUCH)).map(DicePouch::contents).toList();
         helper.assertTrue(found.size() == 2 && found.contains(FIRST) && found.contains(SECOND),
                 "after picking the pouches up: " + found);
         TestPlayers.leave(alive);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void fullInventoryKeepsTheDie(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "hoarder");
         var inventory = player.getInventory();
-        for (int i = 0; i < inventory.items.size(); i++) inventory.items.set(i, new ItemStack(Items.DIRT, 64));
-        inventory.selected = 0;
+        for (int i = 0; i < inventory.getNonEquipmentItems().size(); i++) inventory.setItem(i, new ItemStack(Items.DIRT, 64));
+        inventory.setSelectedSlot(0);
         inventory.setItem(0, pouch(FIRST));
         shiftUse(player);
         holds(helper, player.getMainHandItem(), FIRST, "with a full inventory");
@@ -123,11 +122,11 @@ public class PouchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pouchesStaySeparate(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "collector");
         var inventory = player.getInventory();
-        inventory.selected = 0;
+        inventory.setSelectedSlot(0);
         inventory.setItem(0, pouch(FIRST));
         inventory.setItem(1, pouch(SECOND));
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(FarkleMod.DICE.get(FAVOURABLE), 2));
@@ -137,16 +136,16 @@ public class PouchGameTest implements FabricGameTest {
         helper.assertValueEqual(player.getOffhandItem().getCount(), 1, "dice left in the other hand");
         helper.assertFalse(ItemStack.isSameItemSameComponents(inventory.getItem(0), inventory.getItem(1)),
                 "different pouches must not merge");
-        inventory.selected = 1;
+        inventory.setSelectedSlot(1);
         helper.assertValueEqual(DicePouch.atTable(player), SECOND, "the pouch in hand comes first");
         TestPlayers.leave(player);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void dicePourFromOnePouchIntoTheOther(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "mover");
-        player.getInventory().selected = 0;
+        player.getInventory().setSelectedSlot(0);
         player.setItemInHand(InteractionHand.MAIN_HAND, pouch(PouchKind.FOREST, List.of()));
         player.setItemInHand(InteractionHand.OFF_HAND, pouch(FIRST));
         shiftUse(player);
@@ -177,7 +176,7 @@ public class PouchGameTest implements FabricGameTest {
     }
 
     /** Every set lies where it comes from, about as often as it should, and always empty. */
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void chestsHoldPouches(GameTestHelper helper) {
         var level = helper.getLevel();
         var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
@@ -185,7 +184,7 @@ public class PouchGameTest implements FabricGameTest {
         Map.of("woodland_mansion", PouchKind.FOREST, "underwater_ruin_big", PouchKind.OCEAN, "nether_bridge", PouchKind.NETHER,
                 "end_city_treasure", PouchKind.END).forEach((chest, make) -> {
             var table = level.getServer().reloadableRegistries().getLootTable(
-                    ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("chests/" + chest)));
+                    ResourceKey.create(Registries.LOOT_TABLE, Identifier.withDefaultNamespace("chests/" + chest)));
             int found = 0, chests = 2000;
             for (int i = 0; i < chests; i++) for (var stack : table.getRandomItems(params, i)) {
                 if (!FarkleMod.items().contains(stack.getItem())) continue;
@@ -199,12 +198,12 @@ public class PouchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void fullPouchRefusesAnotherDie(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "packer");
         var kinds = new DieKind[DicePouch.CAPACITY];
         Arrays.fill(kinds, EVEN);
-        player.getInventory().selected = 0;
+        player.getInventory().setSelectedSlot(0);
         player.getInventory().setItem(0, pouch(List.of(kinds)));
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(FarkleMod.DICE.get(WEIGHTED)));
         shiftUse(player);

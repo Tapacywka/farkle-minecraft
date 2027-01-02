@@ -23,7 +23,7 @@ import dev.farkle.table.Purse;
 import dev.farkle.table.Sitter;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Rival;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -43,7 +43,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -398,7 +400,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         drop(id);
         setChanged();
         if (!(present(id) instanceof ServerPlayer player)) return;
-        player.displayClientMessage(Component.translatable("farkle.guest.no_way", partner.name()), true);
+        player.sendOverlayMessage(Component.translatable("farkle.guest.no_way", partner.name()));
         send(player, false);
         showMatch();
     }
@@ -487,9 +489,9 @@ public class DiceTableBlockEntity extends BlockEntity {
     public static @Nullable DiceTableBlockEntity shared(ServerPlayer player, Mob mob) {
         DiceTableBlockEntity best = null;
         ChunkPos at = mob.chunkPosition();
-        for (int x = at.x - 1; x <= at.x + 1; x++) for (int z = at.z - 1; z <= at.z + 1; z++) {
-            if (!player.serverLevel().hasChunk(x, z)) continue;
-            for (BlockEntity entity : player.serverLevel().getChunk(x, z).getBlockEntities().values()) {
+        for (int x = at.x() - 1; x <= at.x() + 1; x++) for (int z = at.z() - 1; z <= at.z() + 1; z++) {
+            if (!player.level().hasChunk(x, z)) continue;
+            for (BlockEntity entity : player.level().getChunk(x, z).getBlockEntities().values()) {
                 if (!(entity instanceof DiceTableBlockEntity table) || !table.near(player) || !table.canAsk(mob)) continue;
                 BlockPos from = mob.blockPosition();
                 if (best == null || table.worldPosition.distSqr(from) < best.worldPosition.distSqr(from)) best = table;
@@ -593,7 +595,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         dropStaleOffer();
         String other = takenBy(player);
         if (other != null) {
-            player.displayClientMessage(Component.translatable("farkle.table.taken", other), true);
+            player.sendOverlayMessage(Component.translatable("farkle.table.taken", other));
             return;
         }
         if (duel == null && offer == null) {
@@ -665,7 +667,7 @@ public class DiceTableBlockEntity extends BlockEntity {
 
     private Seat seatOf(ServerPlayer player) {
         double x = worldPosition.getX() + 1 - player.getX(), z = worldPosition.getZ() + 1 - player.getZ();
-        return new Seat(player.getUUID(), player.getScoreboardName(), Direction.getNearest(x, 0, z).get2DDataValue());
+        return new Seat(player.getUUID(), player.getScoreboardName(), Direction.getApproximateNearest(x, 0, z).get2DDataValue());
     }
 
     public void receive(ServerPlayer player, TableNet.Request request) {
@@ -790,7 +792,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         Neighbour other = ((ServerLevel) level).getEntity(asked) instanceof Mob mob ? Neighbour.of(mob) : null;
         Partner partner = new Partner(asked, other == null ? "?" : other.name());
         if (other == null || !ask(partner)) {
-            player.displayClientMessage(Component.translatable("farkle.guest.busy", partner.name()), true);
+            player.sendOverlayMessage(Component.translatable("farkle.guest.busy", partner.name()));
             return false;
         }
         MatchSettings settings = new MatchSettings(request.settings().target(), other.difficulty(), other.style());
@@ -878,7 +880,13 @@ public class DiceTableBlockEntity extends BlockEntity {
     }
 
     /** The table is taken away or destroyed, and with it whatever is played here. */
-    void broken() {
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel) broken();
+    }
+
+    private void broken() {
         dismiss();
         Set<UUID> players = new LinkedHashSet<>();
         if (duel != null) duel.seats().forEach(seat -> players.add(seat.player()));
@@ -886,7 +894,7 @@ public class DiceTableBlockEntity extends BlockEntity {
         for (UUID id : players) {
             Component text = Component.translatable("farkle.table.broken");
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-            if (player != null) player.displayClientMessage(text, true);
+            if (player != null) player.sendOverlayMessage(text);
             else Letters.send(level.getServer(), id, text);
         }
         // Everybody gets back what is theirs; for those who are not here it lies where the table was.
@@ -916,15 +924,15 @@ public class DiceTableBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
         if (!matches.isEmpty()) {
-            save(tag, "matches", Saved.CODEC, matches.entrySet().stream()
+            out.store("matches", Saved.CODEC, matches.entrySet().stream()
                     .map(e -> new Saved(e.getKey(), e.getValue().match().state(), e.getValue().partner())).toList());
         }
-        if (duel != null) save(tag, "duel", Duel.CODEC, duel);
+        if (duel != null) out.store("duel", Duel.CODEC, duel);
         if (!owed.isEmpty()) {
-            save(tag, "owed", Owed.CODEC, owed.entrySet().stream().map(e -> new Owed(e.getKey(), e.getValue())).toList());
+            out.store("owed", Owed.CODEC, owed.entrySet().stream().map(e -> new Owed(e.getKey(), e.getValue())).toList());
         }
     }
 
@@ -933,15 +941,10 @@ public class DiceTableBlockEntity extends BlockEntity {
                 value).resultOrPartial(FarkleMod.LOG::error).ifPresent(saved -> tag.put(key, saved));
     }
 
-    private static <T> Optional<T> load(CompoundTag tag, String key, Codec<T> codec) {
-        return tag.contains(key) ? codec.parse(NbtOps.INSTANCE, tag.get(key)).resultOrPartial(FarkleMod.LOG::error)
-                : Optional.empty();
-    }
-
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        load(tag, "attended", Attendee.CODEC.listOf()).ifPresent(here -> { // sent to the clients, never saved
+    protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        in.read("attended", Attendee.CODEC.listOf()).ifPresent(here -> { // sent to the clients, never saved
             told = List.copyOf(here);
             atTable.clear();
             here.forEach(one -> atTable.add(one.id()));
@@ -950,13 +953,13 @@ public class DiceTableBlockEntity extends BlockEntity {
             atTable.forEach(id -> came.putIfAbsent(id, since));
             found = true;
         });
-        load(tag, "sitters", Sitter.CODEC.listOf()).ifPresent(seats -> sitters = List.copyOf(seats));
+        in.read("sitters", Sitter.CODEC.listOf()).ifPresent(seats -> sitters = List.copyOf(seats));
         matches.clear();
-        load(tag, "matches", Saved.CODEC)
+        in.read("matches", Saved.CODEC)
                 .ifPresent(list -> list.forEach(s -> matches.put(s.player(),
                 new Solo(new TableMatch(s.match(), RANDOM), s.partner()))));
-        duel = load(tag, "duel", Duel.CODEC).orElse(null);
+        duel = in.read("duel", Duel.CODEC).orElse(null);
         owed.clear();
-        load(tag, "owed", Owed.CODEC).ifPresent(list -> list.forEach(o -> owed.merge(o.player(), o.stake(), Stake::plus)));
+        in.read("owed", Owed.CODEC).ifPresent(list -> list.forEach(o -> owed.merge(o.player(), o.stake(), Stake::plus)));
     }
 }

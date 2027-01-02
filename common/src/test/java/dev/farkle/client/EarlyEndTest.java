@@ -6,7 +6,7 @@ import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
 import dev.farkle.game.TurnStep;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 

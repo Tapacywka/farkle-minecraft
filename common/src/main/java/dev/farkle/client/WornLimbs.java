@@ -2,12 +2,14 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.farkle.client.LimbHalves.Corner;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -17,11 +19,27 @@ import java.util.List;
  * Bends whatever is worn on arms and legs together with them. The limbs of the model are put far away, each to a place of its
  * own; whatever is drawn there afterwards belongs to that limb, is cut in two stiff halves like it and brought back.
  */
-public final class WornLimbs {
+public abstract class WornLimbs {
     /** In pixels. Nothing else on a player is that far from them. */
     private static final float FAR = 2048;
 
-    private WornLimbs() {
+    private final Portrait portrait;
+    private final Matrix4f model, back;
+    private final SeatedModel.Limbs limbs;
+
+    /** @param pose that of the player's model */
+    WornLimbs(PoseStack.Pose pose, Portrait portrait, SeatedModel.Limbs limbs) {
+        this.portrait = portrait;
+        this.limbs = limbs;
+        model = new Matrix4f(pose.pose());
+        back = new Matrix4f(model).invert();
+    }
+
+    WornLimbs(WornLimbs same) {
+        portrait = same.portrait;
+        limbs = same.limbs;
+        model = same.model;
+        back = same.back;
     }
 
     // In the order of the bends: right arm, left arm, right leg, left leg.
@@ -44,15 +62,55 @@ public final class WornLimbs {
         }
     }
 
-    /** @param pose that of the player's model */
-    public static MultiBufferSource bend(MultiBufferSource buffers, PoseStack.Pose pose, Stance stance) {
-        BentLimb.Bend[] bends = SeatedModel.bends(stance);
-        float middle = SeatedModel.slim(stance) ? .5f / 16 : 1 / 16f;
-        Matrix4f model = new Matrix4f(pose.pose()), back = new Matrix4f(model).invert();
-        return type -> {
-            VertexConsumer out = buffers.getBuffer(type);
-            return type.mode() == VertexFormat.Mode.QUADS ? new Sleeves(out, model, back, bends, middle) : out;
-        };
+    private static float middle(boolean slim) {
+        return slim ? .5f / 16 : 1 / 16f;
+    }
+
+    // The limb that something at this place of the model belongs to, or -1.
+    private static int limb(Vector3f at) {
+        float far = FAR / 32;
+        return at.x > far ? 0 : at.x < -far ? 1 : at.z > far ? 2 : at.z < -far ? 3 : -1;
+    }
+
+    // Where a limb starts there. The middle of an arm is beside its pivot, and all bends start one pixel below the top.
+    private static Vector3f start(int limb, float middle) {
+        return place(limb).div(16).add(limb < 2 ? limb == 0 ? -middle : middle : 0, limb < 2 ? -1 / 16f : 1 / 16f, 0);
+    }
+
+    /** What is drawn into this is bent and then drawn into that. */
+    VertexConsumer bend(VertexConsumer out) {
+        return new Sleeves(out, model, back, limbs.bends(), middle(limbs.slim()));
+    }
+
+    /** The same for a whole model. One made of anything but quads stays as it is. */
+    <S> Model<? super S> bend(Model<? super S> worn, S state, RenderType type) {
+        return Game.quads(type) ? BentModel.worn(worn, state, portrait, this) : worn;
+    }
+
+    SubmitNodeCollector.CustomGeometryRenderer bend(SubmitNodeCollector.CustomGeometryRenderer worn, RenderType type) {
+        return Game.quads(type) ? (pose, out) -> worn.render(pose, bend(out)) : worn;
+    }
+
+    /** Whether something begins on a limb. Then it is stiff itself: a thing in the hand. */
+    boolean holds(PoseStack pose) {
+        return limb(origin(pose)) >= 0;
+    }
+
+    private Vector3f origin(PoseStack pose) {
+        return back.transformPosition(pose.last().pose().getTranslation(new Vector3f()));
+    }
+
+    /** Takes it along with the lower half of that limb. */
+    PoseStack held(PoseStack pose) {
+        int limb = limb(origin(pose));
+        if (limb < 0) return pose;
+        BentLimb.Bend bend = limbs.bends()[limb];
+        Matrix4f way = new Matrix4f(model).translate(bend.joint()).rotate(new Quaternionf(bend.lower()))
+                .translate(0, -BentLimb.Bend.HALF, 0).translate(start(limb, middle(limbs.slim())).negate()).mul(back);
+        PoseStack held = new PoseStack();
+        held.last().set(pose.last());
+        held.last().mulPose(new Matrix4f(pose.last().pose()).invert().mul(way).mul(pose.last().pose()));
+        return held;
     }
 
     static final class Sleeves implements VertexConsumer {
@@ -83,6 +141,22 @@ public final class WornLimbs {
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
             color = alpha << 24 | red << 16 | green << 8 | blue;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int color) {
+            this.color = color;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            return this;
+        }
+
+        /** Only things that break have it, and nobody breaks what somebody wears. */
+        public VertexConsumer setUv3(float u, float v) {
             return this;
         }
 
@@ -119,16 +193,12 @@ public final class WornLimbs {
         }
 
         private void draw(List<Corner> face) {
-            Vector3f near = back.transformPosition(face.getFirst().at(), new Vector3f());
-            float far = FAR / 32;
-            int limb = near.x > far ? 0 : near.x < -far ? 1 : near.z > far ? 2 : near.z < -far ? 3 : -1;
+            int limb = limb(back.transformPosition(face.getFirst().at(), new Vector3f()));
             if (limb < 0) {
                 face.forEach(c -> emit(c, c.at(), c.normal()));
                 return;
             }
-            // The middle of an arm is beside its pivot, and all bends start one pixel below the top.
-            Vector3f start = place(limb).div(16).add(limb < 2 ? limb == 0 ? -middle : middle : 0, limb < 2 ? -1 / 16f : 1 / 16f,
-                    0);
+            Vector3f start = start(limb, middle);
             List<Corner> local = face.stream().map(c -> new Corner(back.transformPosition(c.at(), new Vector3f()).sub(start),
                     back.transformDirection(c.normal(), new Vector3f()).normalize(), c.color(), c.u(), c.v(), c.u1(), c.v1(),
                     c.u2(), c.v2())).toList();

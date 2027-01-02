@@ -6,12 +6,12 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.Sitter;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -31,7 +31,7 @@ final class TableSetup {
         List<DieKind> cup = List.of();
         PouchKind make = PouchKind.PLAIN;
         boolean ownDice; // they play with what comes out of their pouch
-        @Nullable PackedDie[] packed;
+        PackedDie @Nullable [] packed;
         @Nullable PouchSpread spread;
         @Nullable CupUnload unload;
         long handled = Long.MIN_VALUE; // the pouch that has been shown already
@@ -45,7 +45,7 @@ final class TableSetup {
             side = TableSide.facing(middle, Direction.from2DDataValue(facing));
         }
 
-        @Nullable PackedDie[] dice() {
+        PackedDie @Nullable [] dice() {
             if (packed != null && PackedDie.same(packed, cup)) return packed;
             return cup.isEmpty() ? null : PackedDie.fresh(cup);
         }
@@ -82,7 +82,7 @@ final class TableSetup {
     }
 
     /** The dice in this person's cup when they are these, or null. */
-    @Nullable PackedDie[] cup(UUID player, List<DieKind> kit) {
+    PackedDie @Nullable [] cup(UUID player, List<DieKind> kit) {
         Place place = places.get(player);
         if (place == null) return null;
         var packed = place.spread != null && place.spread.packed() != null ? place.spread.packed() : place.packed;
@@ -180,7 +180,7 @@ final class TableSetup {
         return place.shown.at(now) <= 0;
     }
 
-    void render(long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    void render(long now, PoseStack pose, SubmitNodeCollector buffers, int light) {
         for (Place place : places.values()) {
             if (place.unload != null) {
                 place.unload.render(now, 1, pose, buffers, light);
@@ -194,7 +194,7 @@ final class TableSetup {
     }
 
     /** How this person sits here with that pouch, or null. */
-    @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
+    PlayerReach.@Nullable Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         Place place = places.get(player.getUUID());
         if (place == null || place.shown.end() == 0) return null;
         return new PlayerReach.Seat(player, place.unload != null ? place.unload : place.spread, null,

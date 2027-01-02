@@ -8,6 +8,11 @@ in the build metadata after the version: `0.5.0+mc1.21.1-fabric` is version 0.5.
 
 ## [Unreleased]
 
+### Added
+- **Files for Minecraft 26.1 to 26.4.1**, on Fabric and NeoForge: one for 26.1, 26.1.1 and 26.1.2, one for 26.2, one for 26.3,
+  and one for 26.4 and 26.4.1.
+- On these games the slot for the pouch comes from Trinkets Updated, on both loaders, or from Curios on NeoForge.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

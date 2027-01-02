@@ -16,17 +16,17 @@ import dev.farkle.table.Pouch;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -50,7 +50,7 @@ import java.util.stream.IntStream;
 public final class FarkleSession implements Handwork {
     /** Something that is still drawn for a moment, at this part of its size. */
     private interface Remnant {
-        void render(float size, PoseStack pose, MultiBufferSource buffers, int light);
+        void render(float size, PoseStack pose, SubmitNodeCollector buffers, int light);
     }
 
     /** How long what the bot has picked takes to its row. */
@@ -70,11 +70,11 @@ public final class FarkleSession implements Handwork {
     /** Received from the server but not shown yet. */
     private final Queue<TurnStep> steps = new ArrayDeque<>();
     /** What the server has said last about the match and the other person. */
-    private @Nullable TableNet.State told;
+    private TableNet.@Nullable State told;
     /** The other person at the table; null against the bot. */
     @Nullable Rival rival;
     /** An onlooker's copy: both sides are played by others, and the near one is that of the host. */
-    private @Nullable TableNet.Shown watched;
+    private TableNet.@Nullable Shown watched;
     /** The side that wins as soon as what is under way has been seen, or -1 while the match goes on. */
     private int endsFor = -1;
     /** What the two play for. */
@@ -97,7 +97,7 @@ public final class FarkleSession implements Handwork {
     /** The viewer chooses from their own pouch. */
     @Nullable PouchSelection selection;
     /** The viewer's own dice that wait in the cup for an opponent. */
-    private @Nullable PackedDie[] stowed;
+    private PackedDie @Nullable [] stowed;
     /** They go back into the pouch. */
     private @Nullable CupUnload unload;
     /** What the viewer had before them when they turned away from the table. It becomes smaller until it is gone. */
@@ -518,7 +518,7 @@ public final class FarkleSession implements Handwork {
      * How this other person sits at the table in this frame, or null when they have nothing to do with it. One who has turned
      * away only finishes the move under way.
      */
-    @Nullable PlayerReach.Seat seat(LivingEntity player, DiceTableBlockEntity at) {
+    PlayerReach.@Nullable Seat seat(LivingEntity player, DiceTableBlockEntity at) {
         int side = sideOf(player.getUUID());
         if (side < 0) return null;
         sample();
@@ -841,7 +841,7 @@ public final class FarkleSession implements Handwork {
     }
 
     /** The viewer's own cup and pouch before a match. */
-    void renderChoice(Matrix4f toClip, PoseStack pose, MultiBufferSource buffers, int light) {
+    void renderChoice(Matrix4f toClip, PoseStack pose, SubmitNodeCollector buffers, int light) {
         // All of it is there as long as its owner sits at the table.
         float there = camera.opened(frameTime), left = 1 - Ease.smooth((frameTime - remnantFrom) / (float) FadingDice.FADE_MS);
         if (left <= 0) remnant = null;
@@ -942,11 +942,11 @@ public final class FarkleSession implements Handwork {
         }
         if (rival != null) return;
         Vec3 toTable = Vec3.atLowerCornerOf(table).add(center).subtract(Minecraft.getInstance().player.position());
-        face(Direction.getNearest(toTable.x, 0, toTable.z));
+        face(Direction.getApproximateNearest(toTable.x, 0, toTable.z));
     }
 
     private void face(Direction direction) {
-        forward = Vec3.atLowerCornerOf(direction.getNormal());
+        forward = direction.getUnitVec3();
     }
 
     void hide() {
@@ -974,7 +974,7 @@ public final class FarkleSession implements Handwork {
     }
 
     /** The view at the table blended with the player's own one, or null when the table is not in use. */
-    @Nullable TableCamera.View view(TableCamera.View own) {
+    TableCamera.@Nullable View view(TableCamera.View own) {
         frameTime = Util.getMillis();
         camera.lean(leanTarget(frameTime), frameTime);
         float press = !FarkleConfig.get().sway ? 0
@@ -1473,7 +1473,7 @@ public final class FarkleSession implements Handwork {
     }
 
     /** The dice in a cup that stands on the board, or null when it is empty. */
-    @Nullable PackedDie[] parkedLoad(boolean opposite) {
+    PackedDie @Nullable [] parkedLoad(boolean opposite) {
         return packed[opposite ? 1 - actor : actor];
     }
 
@@ -1505,7 +1505,7 @@ public final class FarkleSession implements Handwork {
         return new TableSide(center, new Quaternionf().rotationY(side == FarkleGame.HOST ? Mth.PI - seatYaw() : -seatYaw()));
     }
 
-    void renderStakes(long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    void renderStakes(long now, PoseStack pose, SubmitNodeCollector buffers, int light) {
         stakes.render(place(FarkleGame.HOST), place(FarkleGame.RIVAL), now, pose, buffers, light);
     }
 

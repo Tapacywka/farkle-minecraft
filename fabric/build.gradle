@@ -1,7 +1,8 @@
 plugins {
     id 'multiloader-loader'
-    id 'fabric-loom'
+    id 'net.fabricmc.fabric-loom'
 }
+
 sourceSets {
     gametest {
         compileClasspath += main.compileClasspath + main.output
@@ -11,22 +12,14 @@ sourceSets {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.layered {
-        officialMojangMappings()
-        parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
-    }
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 }
 
 loom {
-    def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")
-    if (aw.exists()) {
-        accessWidenerPath.set(aw)
-    }
-    mixin {
-        defaultRefmapName.set("${mod_id}.refmap.json")
-    }
+    accessWidenerPath.set(project(':common').file("src/main/resources/${mod_id}.accesswidener"))
+    // 26.4 has an LWJGL of its own, whose version Loom cannot read
+    if (source_version == '26.4') libraryProcessors.set([])
     runs {
         client {
             client()
@@ -56,7 +49,7 @@ tasks.withType(Jar).configureEach {
     exclude 'com/terraformersmc/**'
 }
 
-// Fabric API opens what NeoForge needs this list for.
+// Fabric has the access widener for what NeoForge needs this list for.
 processResources {
     exclude 'META-INF/accesstransformer.cfg'
 }

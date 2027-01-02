@@ -8,17 +8,21 @@ import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResourcesTest {
     private static final Path RESOURCES = Path.of("src/main/resources");
+    /** Those, and what only this game and some others read. */
+    private static final List<Path> ALL = Stream.of(System.getProperty("farkle.resources").split(File.pathSeparator)).map(Path::of).toList();
     /** Whatever fits into a line of this length stays in it. */
     private static final int LINE = 100;
 
@@ -28,7 +32,7 @@ class ResourcesTest {
 
     /** All JSON is laid out the same way. */
     @Test void everyFileHasTheSameFormat() throws IOException {
-        for (Path root : List.of(RESOURCES, Path.of("../fabric/src"))) try (var files = Files.walk(root)) {
+        for (Path root : List.of(Path.of("src"), Path.of("../fabric/src"))) try (var files = Files.walk(root)) {
             for (Path file : files.filter(f -> f.toString().matches(".*\\.(json|mcmeta)")).toList()) {
                 String text = read(file);
                 assertEquals(format(JsonParser.parseString(text), "", true) + "\n", text, file.toString());
@@ -75,12 +79,16 @@ class ResourcesTest {
         return json("assets/farkle/lang/" + name + ".json");
     }
 
+    private static Path find(String path) {
+        return ALL.stream().map(root -> root.resolve(path)).filter(Files::exists).findFirst().orElseThrow();
+    }
+
     private static JsonObject json(String path) throws IOException {
-        return JsonParser.parseString(read(RESOURCES.resolve(path))).getAsJsonObject();
+        return JsonParser.parseString(read(find(path))).getAsJsonObject();
     }
 
     private static List<String> names(String folder) throws IOException {
-        try (var files = Files.list(RESOURCES.resolve(folder))) {
+        try (var files = Files.list(find(folder))) {
             return files.map(file -> file.getFileName().toString()).sorted().toList();
         }
     }
@@ -91,6 +99,21 @@ class ResourcesTest {
         for (String name : names("data/farkle/recipe")) {
             assertEquals("farkle:" + name.replace(".json", ""), json("data/farkle/advancement/recipes/misc/" + name)
                     .getAsJsonObject("rewards").getAsJsonArray("recipes").get(0).getAsString());
+        }
+    }
+
+    /** The game looks up how a thing looks by its name, and then finds the model of it. */
+    @Test void everyThingHasALook() throws IOException {
+        List<String> looks = names("assets/farkle/items"), things = new ArrayList<>(List.of("dice_table", "dice_board", "stool", "stool_peg"));
+        for (DieKind kind : DieKind.values()) things.add(kind.id());
+        for (PouchKind kind : PouchKind.values()) {
+            things.addAll(List.of(kind.id(), kind.part("cup"), kind.part("loose_pouch"), kind.part("open_pouch")));
+        }
+        assertEquals(things.stream().map(thing -> thing + ".json").sorted().toList(), looks);
+        for (String look : looks) {
+            String model = json("assets/farkle/items/" + look).getAsJsonObject("model").get("model").getAsString();
+            assertEquals("farkle:item/" + look.replace(".json", ""), model);
+            assertTrue(Files.exists(find("assets/farkle/models/" + model.substring(7) + ".json")), model);
         }
     }
 

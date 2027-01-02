@@ -17,6 +17,7 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -41,15 +42,14 @@ public final class FarkleNeoForge {
 
     public FarkleNeoForge(IEventBus modBus, ModContainer container) {
         FarkleConfig.load(FMLPaths.CONFIGDIR.get());
-        if (FMLEnvironment.dist.isClient()) FarkleNeoForgeClient.offerSettings(container);
+        if (FMLEnvironment.getDist().isClient()) FarkleNeoForgeClient.start(container);
         modBus.addListener(FarkleNeoForge::register);
         modBus.addListener(FarkleNeoForge::addToCreativeTab);
         modBus.addListener(FarkleNeoForge::registerMessages);
-        modBus.addListener(FarkleNeoForge::addTextures);
+        modBus.addListener(FarkleNeoForge::addPacks);
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::addDice);
         NeoForge.EVENT_BUS.addListener(FarkleNeoForge::welcome);
         TableNet.toPlayer = PacketDistributor::sendToPlayer;
-        TableNet.toServer = PacketDistributor::sendToServer;
         EasyNpc.register();
         PouchSlot.find();
         modBus.addListener((FMLCommonSetupEvent event) ->
@@ -66,11 +66,17 @@ public final class FarkleNeoForge {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) FarkleMod.items().forEach(event::accept);
     }
 
-    /** Players turn them on among the resource packs of the game. */
-    private static void addTextures(AddPackFindersEvent event) {
+    private static void addPacks(AddPackFindersEvent event) {
+        // Players turn the textures on among the resource packs of the game.
         for (String pack : FarkleMod.TEXTURE_PACKS) {
             event.addPackFinders(FarkleMod.id("resourcepacks/" + pack), PackType.CLIENT_RESOURCES,
                     Component.translatable("farkle.pack." + pack), PackSource.BUILT_IN, false, Pack.Position.TOP);
+        }
+        // Trinkets knows no conditions: with Curios or Accessories, which have the slot too, there would be two of them.
+        var mods = ModList.get();
+        if (mods.isLoaded("trinkets_updated") && !mods.isLoaded("curios") && !mods.isLoaded("accessories")) {
+            event.addPackFinders(FarkleMod.id("resourcepacks/trinkets"), PackType.SERVER_DATA,
+                    Component.translatable("farkle.pack.trinkets"), PackSource.BUILT_IN, true, Pack.Position.TOP);
         }
     }
 

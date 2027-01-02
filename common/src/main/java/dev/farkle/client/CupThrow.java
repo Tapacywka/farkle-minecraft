@@ -174,7 +174,7 @@ final class CupThrow {
     private static Vector3f center(float t) {
         int i = segment(t);
         float dt = KEYS[i + 1].t - KEYS[i].t;
-        float u = Mth.clamp((t - KEYS[i].t) / dt, 0, 1);
+        float u = Math.clamp((t - KEYS[i].t) / dt, 0, 1);
         Vector3f m0 = tangent(i), m1 = tangent(i + 1);
         float h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u,
                 h11 = u * u * u - u * u;
@@ -188,7 +188,7 @@ final class CupThrow {
     private static Quaternionf tilt(float t) {
         int i = segment(t);
         float dt = KEYS[i + 1].t - KEYS[i].t;
-        float u = Mth.clamp((t - KEYS[i].t) / dt, 0, 1);
+        float u = Math.clamp((t - KEYS[i].t) / dt, 0, 1);
         float pitch = hermite(KEYS[i].pitch, KEYS[i + 1].pitch, angleTangent(i, true) * dt, angleTangent(i + 1, true) * dt, u);
         float roll = hermite(KEYS[i].roll, KEYS[i + 1].roll, angleTangent(i, false) * dt, angleTangent(i + 1, false) * dt, u);
         return new Quaternionf().rotateZ(roll * Mth.DEG_TO_RAD).rotateX(pitch * Mth.DEG_TO_RAD);

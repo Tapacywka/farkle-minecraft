@@ -2,7 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
@@ -36,7 +36,7 @@ final class FadingDice {
         return 1 - Ease.smooth((now - start) / (float) FADE_MS);
     }
 
-    void render(long now, PoseStack pose, MultiBufferSource buffers, int light, float surface) {
+    void render(long now, PoseStack pose, SubmitNodeCollector buffers, int light, float surface) {
         float left = size(now), size = Board.DIE * left;
         if (size <= 0) return;
         for (Left die : dice) {

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Clears the tables of the last world when the player enters another one or none. */
 @Mixin(Minecraft.class)
 abstract class MinecraftMixin {
-    @Inject(method = "updateLevelInEngines", at = @At("HEAD"))
+    @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;Z)V", at = @At("HEAD"))
     private void farkle$forgetTables(CallbackInfo ci) {
         FarkleClient.forget();
     }

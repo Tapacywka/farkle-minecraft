@@ -1,6 +1,6 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleConfig;
 import dev.farkle.FarkleMod;
@@ -9,14 +9,16 @@ import dev.farkle.game.FarkleGame;
 import dev.farkle.game.MatchSettings;
 import dev.farkle.game.Stake;
 import dev.farkle.table.Pouch;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +30,8 @@ import java.util.UUID;
  * dice and the help pages. Every block has a soft dark backing, is scaled by whole screen pixels and keeps clear of dice and
  * cup.
  */
-public class FarkleScreen extends Screen {
-    private static final ResourceLocation KEYCAP = FarkleMod.id("keycap");
+public class FarkleScreen extends DrawnScreen {
+    private static final Identifier KEYCAP = FarkleMod.id("keycap");
     private static final int MARGIN = Canvas.MARGIN;
     private static final int ROW = 17; // one action line: key cap, hold bar, gap
     /** How long passing and giving up are held. */
@@ -136,38 +138,38 @@ public class FarkleScreen extends Screen {
     private List<Hint> hints() {
         List<Hint> list = new ArrayList<>();
         if (rulesPage > 0) {
-            list.add(new Hint("close", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, () -> rulesPage = 0));
+            list.add(new Hint("close", "Esc", InputConstants.KEY_ESCAPE, true, false, () -> rulesPage = 0));
             if (rulesPage > 1) {
-                list.add(new Hint("previous_page", "A", GLFW.GLFW_KEY_A, true, false, () -> turnPage(-1)));
+                list.add(new Hint("previous_page", "A", InputConstants.KEY_A, true, false, () -> turnPage(-1)));
             }
             if (rulesPage < RulesPages.COUNT) {
-                list.add(new Hint("next_page", "D", GLFW.GLFW_KEY_D, true, false, () -> turnPage(1)));
+                list.add(new Hint("next_page", "D", InputConstants.KEY_D, true, false, () -> turnPage(1)));
             }
             return list;
         }
         if (leaving) {
-            list.add(new Hint("leave", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, this::onClose));
+            list.add(new Hint("leave", "Esc", InputConstants.KEY_ESCAPE, true, false, this::onClose));
             return list;
         }
         FarkleGame game = session.game;
-        list.add(new Hint("help", "T", GLFW.GLFW_KEY_T, true, false, this::showRules));
+        list.add(new Hint("help", "T", InputConstants.KEY_T, true, false, this::showRules));
         if (game.phase == FarkleGame.Phase.OVER) {
-            list.add(new Hint("new_game", "F", GLFW.GLFW_KEY_F, session.stakes.gone(session.frameTime()), false, () -> {
+            list.add(new Hint("new_game", "F", InputConstants.KEY_F, session.stakes.gone(session.frameTime()), false, () -> {
                 session.toMenu();
                 holdKey = -1;
             }));
-            list.add(new Hint("leave", "Esc", GLFW.GLFW_KEY_ESCAPE, true, false, this::onClose));
+            list.add(new Hint("leave", "Esc", InputConstants.KEY_ESCAPE, true, false, this::onClose));
             return list;
         }
         // While the opponent plays or a throw is under way only help and giving up are offered.
         if (session.choosing()) {
             // Only a note: the click goes to the die itself.
-            list.add(new Hint("hold_die", leftClickName(), GLFW.GLFW_KEY_UNKNOWN, true, false, null));
-            list.add(new Hint("continue", "E", GLFW.GLFW_KEY_E, session.canRoll(), false, session::throwRest));
-            list.add(new Hint(game.nothingSelected() ? "pass" : "bank", "Q", GLFW.GLFW_KEY_Q, session.canBank(), true,
+            list.add(new Hint("hold_die", leftClickName(), InputConstants.UNKNOWN.getValue(), true, false, null));
+            list.add(new Hint("continue", "E", InputConstants.KEY_E, session.canRoll(), false, session::throwRest));
+            list.add(new Hint(game.nothingSelected() ? "pass" : "bank", "Q", InputConstants.KEY_Q, session.canBank(), true,
                     session::bank));
         }
-        list.add(new Hint("give_up", "Esc", GLFW.GLFW_KEY_ESCAPE, true, true, () -> {
+        list.add(new Hint("give_up", "Esc", InputConstants.KEY_ESCAPE, true, true, () -> {
             leaving = session.giveUp();
             if (!leaving) onClose();
         }));
@@ -222,18 +224,18 @@ public class FarkleScreen extends Screen {
     // --- drawing ---
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         session.audio.playDue(session.frameTime(), session.table);
         canvas = Canvas.of(font, width, height);
         canvas.begin(graphics);
-        draw(graphics, mouseX, mouseY);
+        drawAll(graphics, mouseX, mouseY);
         canvas.end(graphics);
     }
 
-    private void draw(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void drawAll(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int width = canvas.width(), height = canvas.height(), x = canvas.at(mouseX), y = canvas.at(mouseY);
         if (session.selection != null) {
-            session.selection.hud(graphics, font, canvas, mouseX, mouseY, hasShiftDown(), session.frameTime());
+            session.selection.hud(graphics, font, canvas, mouseX, mouseY, minecraft.hasShiftDown(), session.frameTime());
             return;
         }
         if (settings != null) {
@@ -257,7 +259,6 @@ public class FarkleScreen extends Screen {
         if (rulesPage == 0) {
             FarkleGame game = session.game;
             session.hovered = session.choosing() ? session.dieAt(mouseX, mouseY) : -1;
-            RenderSystem.enableBlend();
             for (int i = 0; i < 6; i++) {
                 ScreenSpot spot = session.dice[i].spot;
                 boolean selected = game.selected[i];
@@ -266,7 +267,6 @@ public class FarkleScreen extends Screen {
                             i == session.hovered);
                 }
             }
-            RenderSystem.disableBlend();
             drawScore(graphics, game);
             drawStatus(graphics, game);
             if (FarkleConfig.get().keys) drawHints(graphics);
@@ -279,47 +279,47 @@ public class FarkleScreen extends Screen {
         if (rulesPage > 0) session.hovered = -1;
     }
 
-    private void drawScore(GuiGraphics g, FarkleGame game) {
+    private void drawScore(GuiGraphicsExtractor g, FarkleGame game) {
         boolean you = game.current == FarkleGame.HOST;
         int selection = game.selectionScore();
         String name = playerName();
-        g.pose().pushPose();
-        g.pose().translate(MARGIN, canvas.height() - MARGIN - Hud.SCORE_H, 0);
+        g.pose().pushMatrix();
+        g.pose().translate(MARGIN, canvas.height() - MARGIN - Hud.SCORE_H);
         Hud.panel(g, 0, 0, Hud.scoreWidth(font, name, rivalName()), Hud.SCORE_H);
         Hud.scoreTable(g, font, 0, 0, name, rivalName(), game.settings.target(), game.totals[FarkleGame.HOST],
                 game.totals[FarkleGame.RIVAL],
                 you ? game.turnScore : 0, you ? 0 : game.turnScore, you ? selection : 0, you ? 0 : selection);
         if (!session.stakes.isEmpty()) drawStakes(g, game);
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     // A line above the score sheet: what lies on the table, and who gets it in the end.
-    private void drawStakes(GuiGraphics g, FarkleGame game) {
+    private void drawStakes(GuiGraphicsExtractor g, FarkleGame game) {
         boolean over = game.phase == FarkleGame.Phase.OVER, won = over && game.winner == FarkleGame.HOST;
         Stake shown = over && !won ? session.stakes.of(FarkleGame.HOST) : session.stakes.pot();
         if (won) shown = shown.plus(Stake.of(0, session.gift));
         Component title = Component.translatable("farkle.stake." + (!over ? "table" : won ? "won" : "lost"));
         int wide = Math.max(Hud.scoreWidth(font, playerName(), rivalName()), font.width(title) + 8 + Hud.stakeWidth(font, shown));
         Hud.panel(g, 0, -34, wide, 10);
-        g.drawString(font, title, 0, -33, Hud.GOLD);
+        Hud.text(g, font, title, 0, -33, Hud.GOLD);
         Hud.stake(g, font, shown, wide - Hud.stakeWidth(font, shown), -33);
     }
 
     // One line in the middle of the top edge, quiet while a throw is played. Below it runs the time to decide.
-    private void drawStatus(GuiGraphics g, FarkleGame game) {
+    private void drawStatus(GuiGraphicsExtractor g, FarkleGame game) {
         if (session.isThrowing() || leaving) return;
         long left = session.timeLeft(session.frameTime());
         boolean invalid = game.current == FarkleGame.HOST && !game.nothingSelected() && game.selectionScore() == 0;
         Component text = invalid ? Component.translatable("farkle.invalid") : status(game);
         int w = font.width(text) + 30;
-        g.pose().pushPose();
-        g.pose().translate(canvas.width() / 2f, MARGIN - 2, 0);
+        g.pose().pushMatrix();
+        g.pose().translate(canvas.width() / 2f, MARGIN - 2);
         Hud.panel(g, -w / 2, 0, w, left < 0 ? 8 : 24);
         if (left >= 0) {
             // The seconds, with a line on both sides that becomes shorter.
             int color = left <= HURRY_MS ? Hud.WARN : game.current == FarkleGame.HOST ? Hud.GOLD : Hud.DIM, bar = w / 2 - 14;
             float part = left / (1000f * FarkleClient.rules.decision());
-            g.drawCenteredString(font, String.valueOf((left + 999) / 1000), 0, 13, color);
+            Hud.centered(g, font, String.valueOf((left + 999) / 1000), 0, 13, color);
             for (int side = -1; side <= 1; side += 2) {
                 int inner = side * 10, outer = side * bar, end = inner + Math.round((outer - inner) * part);
                 g.fill(Math.min(inner, outer), 16, Math.max(inner, outer), 17, 0x30FFFFFF);
@@ -328,36 +328,32 @@ public class FarkleScreen extends Screen {
         }
         g.fill(-w / 2 + 2, 4, -w / 2 + 10, 5, 0xB0000000 | Hud.GOLD);
         g.fill(w / 2 - 10, 4, w / 2 - 2, 5, 0xB0000000 | Hud.GOLD);
-        g.drawCenteredString(font, text, 0, 0, invalid ? Hud.WARN : Hud.TEXT);
-        g.pose().popPose();
+        Hud.centered(g, font, text, 0, 0, invalid ? Hud.WARN : Hud.TEXT);
+        g.pose().popMatrix();
     }
 
-    private void drawCap(GuiGraphics g, String name, int x, int y, boolean enabled) {
+    private void drawCap(GuiGraphicsExtractor g, String name, int x, int y, boolean enabled) {
         int width = Hud.capWidth(font, name);
         float tint = enabled ? 1 : .5f;
-        RenderSystem.enableBlend();
-        g.setColor(tint, tint, tint, 1);
-        g.blitSprite(KEYCAP, x, y, width, 13);
-        g.setColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
-        g.drawString(font, name, x + (width - font.width(name) + 1) / 2, y + 3, 0xFF2A2520, false);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, KEYCAP, x, y, width, 13, ARGB.colorFromFloat(1, tint, tint, tint));
+        g.text(font, name, x + (width - font.width(name) + 1) / 2, y + 3, 0xFF2A2520, false);
     }
 
     // Right-aligned lines: label, key cap. A held action has a thin bar under its cap that fills while the key is held.
-    private void drawHints(GuiGraphics g) {
+    private void drawHints(GuiGraphicsExtractor g) {
         int w = 0;
         for (Hint h : hints) w = Math.max(w, font.width(h.label) + 6 + Hud.capWidth(font, h.keyName));
         int blockH = hints.size() * ROW - 2;
         int ax = canvas.width() - MARGIN, ay = canvas.height() - MARGIN;
-        g.pose().pushPose();
-        g.pose().translate(ax, ay, 0);
+        g.pose().pushMatrix();
+        g.pose().translate(ax, ay);
         Hud.panel(g, -w, -blockH, w, blockH);
         int y = -blockH;
         for (Hint h : hints) {
             int capW = Hud.capWidth(font, h.keyName);
             int capX = -capW;
             int labelX = capX - 6 - font.width(h.label);
-            g.drawString(font, h.label, labelX, y + 3, h.enabled ? Hud.TEXT : Hud.OFF);
+            Hud.text(g, font, h.label, labelX, y + 3, h.enabled ? Hud.TEXT : Hud.OFF);
             drawCap(g, h.keyName, capX, y, h.enabled);
             if (h.hold) {
                 g.fill(capX + 1, y + 14, capX + capW - 1, y + 15, h.enabled ? 0x50FFFFFF : 0x25FFFFFF);
@@ -372,7 +368,7 @@ public class FarkleScreen extends Screen {
             h.y1 = ay + y + 15;
             y += ROW;
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     private @Nullable Hint hintAt(double x, double y) {
@@ -421,20 +417,17 @@ public class FarkleScreen extends Screen {
         return Component.translatable(game.hotDice ? "farkle.hot_dice" : "farkle.choose");
     }
 
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // no blur or darkening
-    }
-
     // --- input ---
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean again) {
+        double mouseX = event.x(), mouseY = event.y();
+        int button = event.button();
         if (session.selection != null) {
             session.selection.click(mouseX, mouseY, button);
             return true;
         }
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double x = canvas.on(mouseX), y = canvas.on(mouseY);
         if (settings != null) return settingsAction(settings.click(x, y));
         if (session.configuring && rulesPage == 0) {
@@ -443,7 +436,7 @@ public class FarkleScreen extends Screen {
         }
         Hint h = hintAt(x, y);
         if (h != null) {
-            if (h.enabled && h.action != null && !(rulesPage > 0 && h.key == GLFW.GLFW_KEY_ESCAPE)) {
+            if (h.enabled && h.action != null && !(rulesPage > 0 && h.key == InputConstants.KEY_ESCAPE)) {
                 h.action.run(); // a click counts without holding
             }
             return true;
@@ -463,8 +456,8 @@ public class FarkleScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (session.selection == null) return super.mouseDragged(x, y, button, dx, dy);
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (session.selection == null) return super.mouseDragged(event, dx, dy);
         session.selection.drag(dx, dy);
         return true;
     }
@@ -490,24 +483,25 @@ public class FarkleScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if (settings != null) return settingsAction(settings.key(keyCode));
         if (session.selection != null) {
             session.selection.key(keyCode, session.invited() || menu.person() || menu.neighbour() != null);
             return true;
         }
-        if (session.configuring && rulesPage == 0 && (session.unloading() || session.asking) && keyCode != GLFW.GLFW_KEY_ESCAPE) {
+        if (session.configuring && rulesPage == 0 && (session.unloading() || session.asking) && keyCode != InputConstants.KEY_ESCAPE) {
             return true;
         }
         if (session.configuring && rulesPage == 0) {
             return menuAction(session.hasNotice() ? menu.keyNotice(keyCode, session.rival) : menu.key(keyCode));
         }
-        if (rulesPage > 0 && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
-            turnPage(keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+        if (rulesPage > 0 && (keyCode == InputConstants.KEY_LEFT || keyCode == InputConstants.KEY_RIGHT)) {
+            turnPage(keyCode == InputConstants.KEY_RIGHT ? 1 : -1);
             return true;
         }
         Hint h = hintFor(keyCode);
-        if (h == null) return keyCode == GLFW.GLFW_KEY_ESCAPE || super.keyPressed(keyCode, scanCode, modifiers);
+        if (h == null) return keyCode == InputConstants.KEY_ESCAPE || super.keyPressed(event);
         if (!h.enabled) return true;
         if (h.hold) {
             if (holdKey != keyCode) { // key repeat does not restart the hold
@@ -522,17 +516,17 @@ public class FarkleScreen extends Screen {
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == holdKey) holdKey = -1;
-        return super.keyReleased(keyCode, scanCode, modifiers);
+    public boolean keyReleased(KeyEvent event) {
+        if (event.key() == holdKey) holdKey = -1;
+        return super.keyReleased(event);
     }
 
     // Hides hotbar, crosshair and chat while at the table, like F1.
     @Override
     public void added() {
         Minecraft mc = Minecraft.getInstance();
-        hudWasHidden = mc.options.hideGui;
-        mc.options.hideGui = true;
+        hudWasHidden = Game.hidesHud();
+        Game.hideHud(true);
         yaw = mc.player.getYRot();
         pitch = mc.player.getXRot();
     }
@@ -541,7 +535,7 @@ public class FarkleScreen extends Screen {
     public void removed() {
         if (settings != null) settings.keep();
         Minecraft mc = Minecraft.getInstance();
-        mc.options.hideGui = hudWasHidden;
+        Game.hideHud(hudWasHidden);
         if (mc.player != null) {
             mc.player.setYRot(yaw);
             mc.player.setXRot(pitch);

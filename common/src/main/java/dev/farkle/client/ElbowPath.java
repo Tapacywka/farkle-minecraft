@@ -1,8 +1,8 @@
 package dev.farkle.client;
 
 import dev.farkle.FarkleMod;
-import net.minecraft.Util;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 

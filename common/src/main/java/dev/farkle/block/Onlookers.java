@@ -7,7 +7,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -71,10 +72,10 @@ final class Onlookers {
     /** Whether the player sees the table from where they are and their client has already received it. */
     private boolean canSee(ServerPlayer player) {
         BlockPos at = table.getBlockPos();
-        ChunkPos chunk = new ChunkPos(at);
+        ChunkPos chunk = ChunkPos.containing(at);
         return !player.isRemoved() && player.level() == table.getLevel()
-                && player.distanceToSqr(at.getCenter()) <= TableNet.SIGHT * TableNet.SIGHT
-                && player.getChunkTrackingView().contains(chunk.x, chunk.z)
-                && !player.connection.chunkSender.isPending(chunk.toLong());
+                && player.distanceToSqr(Vec3.atCenterOf(at)) <= TableNet.SIGHT * TableNet.SIGHT
+                && player.getChunkTrackingView().contains(chunk.x(), chunk.z())
+                && !player.connection.chunkSender.isPending(chunk.pack());
     }
 }

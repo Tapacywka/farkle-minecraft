@@ -1,13 +1,15 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.Stake;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -27,15 +29,43 @@ final class Hud {
     private static final int GAP = 4;
     /** Between what a button does and its key. */
     static final int KEY_GAP = 6;
-    private static final ResourceLocation PANEL = FarkleMod.id("hud_panel");
+    private static final Identifier PANEL = FarkleMod.id("hud_panel");
 
     private Hud() {
     }
 
-    static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        RenderSystem.enableBlend();
-        g.blitSprite(PANEL, x - 10, y - 8, w + 20, h + 16);
-        RenderSystem.disableBlend();
+    static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        panel(g, x, y, w, h, 1);
+    }
+
+    /** @param seen 0 = not at all, 1 = all of it */
+    static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, float seen) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL, x - 10, y - 8, w + 20, h + 16, seen);
+    }
+
+    static void text(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int color) {
+        text(g, font, text.getVisualOrderText(), x, y, color);
+    }
+
+    static void text(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
+        g.text(font, text, x, y, solid(color));
+    }
+
+    static void text(GuiGraphicsExtractor g, Font font, FormattedCharSequence text, int x, int y, int color) {
+        g.text(font, text, x, y, solid(color));
+    }
+
+    static void centered(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int color) {
+        g.centeredText(font, text, x, y, solid(color));
+    }
+
+    static void centered(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
+        g.centeredText(font, text, x, y, solid(color));
+    }
+
+    // A colour that says nothing about it is not transparent.
+    private static int solid(int color) {
+        return ARGB.alpha(color) < 4 ? ARGB.opaque(color) : color;
     }
 
     /**
@@ -44,7 +74,7 @@ final class Hud {
      * @param r from the middle of the die to the corners
      * @param p how large a pixel of the mark is
      */
-    static void marker(GuiGraphics g, int x, int y, int r, int p, boolean selected, boolean hovered) {
+    static void marker(GuiGraphicsExtractor g, int x, int y, int r, int p, boolean selected, boolean hovered) {
         if (hovered) {
             for (int i = 0; i < 4; i++) {
                 int a = (i & 1) == 0 ? x - r : x + r - 4 * p;
@@ -69,18 +99,18 @@ final class Hud {
         }
     }
 
-    static void line(GuiGraphics g, Font font, Component text, int width, int y) {
+    static void line(GuiGraphicsExtractor g, Font font, Component text, int width, int y) {
         float scale = Math.min(1f, (width - 12f) / Math.max(1, font.width(text)));
-        g.pose().pushPose();
-        g.pose().translate(width / 2f, y, 0);
-        g.pose().scale(scale, scale, 1);
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2f, y);
+        g.pose().scale(scale, scale);
         int half = font.width(text) / 2 + 5;
         g.fill(-half, -3, half, 11, 0x990c0906);
-        g.drawCenteredString(font, text, 0, 0, TEXT);
-        g.pose().popPose();
+        Hud.centered(g, font, text, 0, 0, TEXT);
+        g.pose().popMatrix();
     }
 
-    static void button(GuiGraphics g, Font font, Component label, int x, int y, int w, int fill, boolean hover) {
+    static void button(GuiGraphicsExtractor g, Font font, Component label, int x, int y, int w, int fill, boolean hover) {
         button(g, font, label, "", 0, x, y, w, fill, hover);
     }
 
@@ -89,7 +119,7 @@ final class Hud {
      *
      * @param gap how far the key is from the words
      */
-    static void button(GuiGraphics g, Font font, Component label, String key, int gap, int x, int y, int w, int fill,
+    static void button(GuiGraphicsExtractor g, Font font, Component label, String key, int gap, int x, int y, int w, int fill,
             boolean hover) {
         int edge = hover ? 0xFFFFF3CE : fill == 0 ? 0xFF635543 : fill == GO ? 0xFF88B780 : 0xFFEAC675;
         g.fill(x, y, x + w, y + 20, edge);
@@ -97,37 +127,34 @@ final class Hud {
         if (hover) g.fill(x + 1, y + 1, x + w - 1, y + 19, 0x22FFFFFF);
         int words = font.width(label) + gap, wide = words + font.width(key);
         float size = Math.min(1, (w - 6f) / Math.max(1, wide));
-        g.pose().pushPose();
-        g.pose().translate(x + (w - wide * size) / 2, y + 10 - 4 * size, 0);
-        g.pose().scale(size, size, 1);
-        g.drawString(font, label, 0, 0, TEXT);
-        g.drawString(font, key, words, 0, TEXT);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().translate(x + (w - wide * size) / 2, y + 10 - 4 * size);
+        g.pose().scale(size, size);
+        Hud.text(g, font, label, 0, 0, TEXT);
+        Hud.text(g, font, key, words, 0, TEXT);
+        g.pose().popMatrix();
     }
 
     /** The face of a die in the middle of a button. */
-    static void dieButton(GuiGraphics g, Font font, DieKind kind, int x, int y, int w, boolean chosen, boolean hover) {
+    static void dieButton(GuiGraphicsExtractor g, Font font, DieKind kind, int x, int y, int w, boolean chosen, boolean hover) {
         button(g, font, Component.empty(), x, y, w, chosen ? CHOSEN : 0, hover);
-        g.pose().pushPose();
-        g.pose().translate(x + (w - 12) / 2f, y + 4, 0);
+        g.pose().pushMatrix();
+        g.pose().translate(x + (w - 12) / 2f, y + 4);
         RulesPages.die(g, kind, 0, 0, 1, 12);
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     /** A button for this many emeralds. */
-    static void sumButton(GuiGraphics g, Font font, int emeralds, int x, int y, int w, boolean chosen, boolean affords,
+    static void sumButton(GuiGraphicsExtractor g, Font font, int emeralds, int x, int y, int w, boolean chosen, boolean affords,
             boolean hover) {
         button(g, font, Component.empty(), x, y, w, chosen ? CHOSEN : 0, hover);
         String number = String.valueOf(emeralds);
-        g.pose().pushPose();
-        g.pose().translate(x + (w - sumWidth(font, number)) / 2f, y + 6, 0);
+        g.pose().pushMatrix();
+        g.pose().translate(x + (w - sumWidth(font, number)) / 2f, y + 6);
         sum(g, font, Component.literal(number), 0, 0, affords ? TEXT : OFF);
-        g.pose().popPose();
+        g.pose().popMatrix();
         if (affords) return;
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 200); // in front of the item
         g.fill(x + 1, y + 1, x + w - 1, y + 19, 0xA02C251E);
-        g.pose().popPose();
     }
 
     /** How wide a text is with an emerald behind it. */
@@ -136,9 +163,9 @@ final class Hud {
     }
 
     /** A text with an emerald behind it, as high as the dice beside it and with its middle at that of the line. */
-    static void sum(GuiGraphics g, Font font, Component text, int x, int y, int color) {
-        g.drawString(font, text, x, y, color);
-        g.renderItem(new ItemStack(Items.EMERALD), x + font.width(text) - 1 + GAP - GEM_LEFT, y - 2 - GEM_TOP);
+    static void sum(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int color) {
+        Hud.text(g, font, text, x, y, color);
+        g.item(new ItemStack(Items.EMERALD), x + font.width(text) - 1 + GAP - GEM_LEFT, y - 2 - GEM_TOP);
     }
 
     static Component name(DieKind kind) {
@@ -151,7 +178,7 @@ final class Hud {
     }
 
     /** A number of emeralds and the faces of the dice, 12 pixels high around the line of text at this height. */
-    static void stake(GuiGraphics g, Font font, Stake stake, int x, int y) {
+    static void stake(GuiGraphicsExtractor g, Font font, Stake stake, int x, int y) {
         if (stake.emeralds() > 0) {
             String number = String.valueOf(stake.emeralds());
             sum(g, font, Component.literal(number), x, y, TEXT);
@@ -169,17 +196,17 @@ final class Hud {
     }
 
     /** The dark board that menus are drawn on, w by h, with its corner at the origin of the pose. */
-    static void board(GuiGraphics g, Font font, Component title, int w, int h) {
+    static void board(GuiGraphicsExtractor g, Font font, Component title, int w, int h) {
         panel(g, -4, -2, w + 8, h + 4);
         g.fill(-5, -4, w + 5, h + 4, 0xC217110C);
         g.fill(-5, -5, w + 5, -4, 0xFFAF8849);
         g.fill(-5, h + 4, w + 5, h + 5, 0xFFAF8849);
         RulesPages.die(g, 5, 6, 1, 16);
         RulesPages.die(g, w - 21, 6, 5, 16);
-        g.pose().pushPose();
-        g.pose().scale(2, 2, 1);
-        g.drawCenteredString(font, title, w / 4, 3, 0xFFF2E1B0);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().scale(2, 2);
+        Hud.centered(g, font, title, w / 4, 3, 0xFFF2E1B0);
+        g.pose().popMatrix();
     }
 
     static int capWidth(Font font, String key) {
@@ -216,7 +243,7 @@ final class Hud {
      * The score sheet: player | goal | opponent; rows: scored, this turn, selected. Also drawn on the help page.
      * Returns the x of the player's column.
      */
-    static int scoreTable(GuiGraphics g, Font font, int left, int top, String name, String rival, int goal,
+    static int scoreTable(GuiGraphicsExtractor g, Font font, int left, int top, String name, String rival, int goal,
                           int scoredYou, int scoredBot, int turnYou, int turnBot, int selectedYou, int selectedBot) {
         int[] w = scoreColumns(font, name, rival);
         int c0 = left + w[0] / 2;
@@ -225,19 +252,19 @@ final class Hud {
         int s2 = s1 + w[1];
         int c2 = s2 + 3 + w[2] / 2;
         int right = s2 + 3 + w[2];
-        g.drawCenteredString(font, shortName(font, name, NAME_MAX), c0, top, GOLD);
-        g.drawCenteredString(font, Component.translatable("farkle.col.goal"), c1, top, GOLD);
-        g.drawCenteredString(font, shortName(font, rival, RIVAL_MAX), c2, top, GOLD);
+        Hud.centered(g, font, shortName(font, name, NAME_MAX), c0, top, GOLD);
+        Hud.centered(g, font, Component.translatable("farkle.col.goal"), c1, top, GOLD);
+        Hud.centered(g, font, shortName(font, rival, RIVAL_MAX), c2, top, GOLD);
         g.fill(left, top + 12, right, top + 13, 0x60000000 | GOLD);
-        g.drawCenteredString(font, String.valueOf(scoredYou), c0, top + 17, YOU);
-        g.drawCenteredString(font, String.valueOf(goal), c1, top + 17, TEXT);
-        g.drawCenteredString(font, String.valueOf(scoredBot), c2, top + 17, RIVAL);
-        g.drawCenteredString(font, Component.translatable("farkle.row.turn"), c1, top + 29, DIM);
-        g.drawCenteredString(font, String.valueOf(turnYou), c0, top + 29, TEXT);
-        g.drawCenteredString(font, String.valueOf(turnBot), c2, top + 29, TEXT);
-        g.drawCenteredString(font, Component.translatable("farkle.row.selected"), c1, top + 41, DIM);
-        g.drawCenteredString(font, String.valueOf(selectedYou), c0, top + 41, TEXT);
-        g.drawCenteredString(font, String.valueOf(selectedBot), c2, top + 41, TEXT);
+        Hud.centered(g, font, String.valueOf(scoredYou), c0, top + 17, YOU);
+        Hud.centered(g, font, String.valueOf(goal), c1, top + 17, TEXT);
+        Hud.centered(g, font, String.valueOf(scoredBot), c2, top + 17, RIVAL);
+        Hud.centered(g, font, Component.translatable("farkle.row.turn"), c1, top + 29, DIM);
+        Hud.centered(g, font, String.valueOf(turnYou), c0, top + 29, TEXT);
+        Hud.centered(g, font, String.valueOf(turnBot), c2, top + 29, TEXT);
+        Hud.centered(g, font, Component.translatable("farkle.row.selected"), c1, top + 41, DIM);
+        Hud.centered(g, font, String.valueOf(selectedYou), c0, top + 41, TEXT);
+        Hud.centered(g, font, String.valueOf(selectedBot), c2, top + 41, TEXT);
         g.fill(s1 - 2, top + 15, s1 - 1, top + SCORE_H, 0x30FFFFFF);
         g.fill(s2 + 1, top + 15, s2 + 2, top + SCORE_H, 0x30FFFFFF);
         return c0;

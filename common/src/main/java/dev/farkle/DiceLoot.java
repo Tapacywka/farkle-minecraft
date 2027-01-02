@@ -2,7 +2,7 @@ package dev.farkle;
 
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -49,7 +49,7 @@ public final class DiceLoot {
         return finds.getLast().kind();
     }
 
-    public static void add(ResourceLocation id, Consumer<LootPool.Builder> append) {
+    public static void add(Identifier id, Consumer<LootPool.Builder> append) {
         if (!id.getNamespace().equals("minecraft")) return;
         var die = CHESTS.get(id.getPath());
         if (die != null) add(FarkleMod.DICE.get(die.kind()), die.chance(), append);

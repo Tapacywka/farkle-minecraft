@@ -14,23 +14,23 @@ import java.util.UUID;
 
 import static dev.farkle.client.MatchMenu.Action.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.lwjgl.glfw.GLFW.*;
+import static com.mojang.blaze3d.platform.InputConstants.*;
 
 class MatchMenuTest {
     @Test void arrowsAndWasdChangeOnlyTheDraft() {
         var menu = new MatchMenu(MatchSettings.DEFAULT, List::of);
         assertEquals(4000, menu.settings().target());
-        menu.key(GLFW_KEY_LEFT);
-        menu.key(GLFW_KEY_A);
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_D);
-        menu.key(GLFW_KEY_S);
-        menu.key(GLFW_KEY_RIGHT);
-        assertEquals(HELP, menu.key(GLFW_KEY_T));
+        menu.key(KEY_LEFT);
+        menu.key(KEY_A);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_D);
+        menu.key(KEY_S);
+        menu.key(KEY_RIGHT);
+        assertEquals(HELP, menu.key(KEY_T));
         assertEquals(new MatchSettings(1000, MatchSettings.Difficulty.HARD, MatchSettings.Style.BOLD), menu.settings());
-        assertEquals(START, menu.key(GLFW_KEY_ENTER));
-        assertEquals(LEAVE, menu.key(GLFW_KEY_ESCAPE));
+        assertEquals(START, menu.key(KEY_RETURN));
+        assertEquals(LEAVE, menu.key(KEY_ESCAPE));
         assertEquals(4000, MatchSettings.DEFAULT.target());
     }
 
@@ -41,8 +41,8 @@ class MatchMenuTest {
         assertTrue(menu.person());
         menu.click(38, 130); // the rows below are gone
         menu.click(38, 168);
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_RIGHT);
         assertEquals(new MatchSettings(10000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BALANCED), menu.settings());
         menu.click(200, 92);
         assertFalse(menu.person());
@@ -57,23 +57,23 @@ class MatchMenuTest {
     @Test void whoeverStandsNearbyCanBeAsked() {
         var around = new ArrayList<Neighbour>();
         var menu = new MatchMenu(MatchSettings.DEFAULT, () -> around);
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_LEFT);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_LEFT);
         assertTrue(menu.person(), "nobody is there between the bot and a person");
         for (int i = 0; i < 5; i++) around.add(neighbour(i));
-        menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_RIGHT);
         assertEquals(neighbour(0), menu.neighbour());
-        menu.key(GLFW_KEY_DOWN);
-        for (int i = 0; i < 4; i++) menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_DOWN);
+        for (int i = 0; i < 4; i++) menu.key(KEY_RIGHT);
         assertEquals(neighbour(4), menu.neighbour(), "also those who do not fit on the board at once");
         menu.click(50, 130);
         assertEquals(neighbour(2), menu.neighbour(), "the first of the three names on show");
         around.removeFirst();
-        menu.key(GLFW_KEY_UP);
+        menu.key(KEY_UP);
         assertEquals(neighbour(2), menu.neighbour(), "the same one when others come and go");
         around.clear();
         assertNull(menu.neighbour());
-        menu.key(GLFW_KEY_ENTER);
+        menu.key(KEY_RETURN);
         assertFalse(menu.person());
         assertEquals(MatchSettings.Difficulty.NORMAL, menu.settings().difficulty(),
                 "the bot plays when everybody has gone");
@@ -83,9 +83,9 @@ class MatchMenuTest {
         var menu = new MatchMenu(MatchSettings.DEFAULT, () -> List.of(neighbour(1), neighbour(2)));
         menu.ask(new UUID(0, 2));
         assertEquals(neighbour(2), menu.neighbour());
-        assertEquals(START, menu.key(GLFW_KEY_ENTER));
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_RIGHT);
+        assertEquals(START, menu.key(KEY_RETURN));
+        menu.key(KEY_DOWN);
+        menu.key(KEY_RIGHT);
         assertNull(menu.neighbour(), "another opponent can still be chosen");
         assertFalse(menu.person());
     }
@@ -96,20 +96,20 @@ class MatchMenuTest {
                 MatchSettings.Style.BOLD, false));
         var menu = new MatchMenu(MatchSettings.DEFAULT, () -> around, () -> has[0]);
         assertEquals(Stake.NONE, menu.stake(), "nothing against the bot");
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_RIGHT);
         assertTrue(menu.person());
-        menu.key(GLFW_KEY_DOWN);
-        for (int i = 0; i < 3; i++) menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_DOWN);
+        for (int i = 0; i < 3; i++) menu.key(KEY_RIGHT);
         assertEquals(Stake.of(16, null), menu.stake());
-        menu.key(GLFW_KEY_RIGHT);
+        menu.key(KEY_RIGHT);
         assertEquals(Stake.NONE, menu.stake(), "more than that is not there, so it begins anew");
-        menu.key(GLFW_KEY_LEFT);
+        menu.key(KEY_LEFT);
         assertEquals(Stake.of(16, null), menu.stake());
         menu.click(330, 130);
         assertEquals(Stake.of(16, null), menu.stake(), "nor with a click");
-        menu.key(GLFW_KEY_DOWN);
-        menu.key(GLFW_KEY_LEFT);
+        menu.key(KEY_DOWN);
+        menu.key(KEY_LEFT);
         assertEquals(Stake.of(16, DieKind.PIE), menu.stake());
         has[0] = new MatchMenu.Means(true, 9, List.of(DieKind.LUCKY));
         assertEquals(Stake.of(8, null), menu.stake(), "what has been spent since is left out");
@@ -129,15 +129,15 @@ class MatchMenuTest {
         var menu = new MatchMenu(MatchSettings.DEFAULT, List::of, () -> has[0]);
         var offer = new TableNet.Rival(TableNet.Rival.Phase.INVITED, "host", Optional.empty(), 4000, 0, Stake.of(16, DieKind.ODD));
         assertEquals(Stake.of(16, DieKind.LUCKY), menu.answer(offer.stake()));
-        menu.keyNotice(GLFW_KEY_RIGHT, offer);
+        menu.keyNotice(KEY_RIGHT, offer);
         assertEquals(Stake.of(16, DieKind.PIE), menu.answer(offer.stake()));
-        assertEquals(START, menu.keyNotice(GLFW_KEY_ENTER, offer));
+        assertEquals(START, menu.keyNotice(KEY_RETURN, offer));
         has[0] = new MatchMenu.Means(true, 20, List.of());
         assertNull(menu.answer(offer.stake()), "a die for a die");
-        assertEquals(NONE, menu.keyNotice(GLFW_KEY_ENTER, offer));
+        assertEquals(NONE, menu.keyNotice(KEY_RETURN, offer));
         has[0] = new MatchMenu.Means(true, 15, List.of(DieKind.PIE));
-        assertEquals(NONE, menu.keyNotice(GLFW_KEY_ENTER, offer), "not enough emeralds");
-        assertEquals(LEAVE, menu.keyNotice(GLFW_KEY_ESCAPE, offer));
+        assertEquals(NONE, menu.keyNotice(KEY_RETURN, offer), "not enough emeralds");
+        assertEquals(LEAVE, menu.keyNotice(KEY_ESCAPE, offer));
     }
 
     @Test void clicksAndKeyboardUseTheSameOptions() {

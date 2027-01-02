@@ -5,16 +5,20 @@ import com.mojang.math.Axis;
 import dev.farkle.compat.PouchSlot;
 import dev.farkle.DicePouch;
 import dev.farkle.game.PouchKind;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
 
 import java.util.Map;
@@ -24,7 +28,7 @@ import java.util.WeakHashMap;
  * The dice pouch that somebody wears hangs on the left side of their belt while they are on their feet. As they sit down at a
  * table their hand takes it along to the place it has there.
  */
-public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+public final class Belt extends RenderLayer<AvatarRenderState, PlayerModel> {
     /**
      * What it swings around, from the middle of the waist in pixels of the model and with the axes of table space, and how far
      * below that its cord is. It hangs where Beltborne Lanterns has its lantern: the middle of both is in the same place.
@@ -35,7 +39,7 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
     private static final float SIZE = .686f;
     private static final Map<Player, Sway> SWAYS = new WeakHashMap<>();
 
-    public Belt(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+    public Belt(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
     }
 
@@ -47,15 +51,20 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
 
     /** Where it hangs on this player: armour pushes it outwards. */
     private static Vector3f place(LivingEntity player) {
-        float armour = player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 1
-                : player.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem ? .5f : 0;
+        float armour = armoured(player, EquipmentSlot.CHEST) ? 1 : armoured(player, EquipmentSlot.LEGS) ? .5f : 0;
         return new Vector3f(PLACE).add(-armour, 0, -armour);
     }
 
+    private static boolean armoured(LivingEntity player, EquipmentSlot slot) {
+        ItemStack worn = player.getItemBySlot(slot);
+        return HumanoidArmorLayer.shouldRender(worn, slot) && !worn.has(DataComponents.GLIDER);
+    }
+
     @Override
-    public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float swing,
-                       float swingAmount, float partialTick, float age, float headYaw, float headPitch) {
-        if (player.isInvisible() || PlayerReach.seated(player)) return;
+    public void submit(PoseStack pose, SubmitNodeCollector buffers, int light, AvatarRenderState state, float headYaw, float headPitch) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || state.isInvisible || !(level.getEntity(state.id) instanceof AbstractClientPlayer player)) return;
+        if (PlayerReach.seated(player)) return;
         var worn = PouchSlot.of(player);
         if (!worn.shown() || !DicePouch.is(worn.look())) return;
         pose.pushPose();
@@ -65,7 +74,7 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         pose.translate(-at.x / 16, (12 - at.y) / 16, at.z / 16);
         // The space of a model has x and y the other way round.
         pose.scale(-1, -1, 1);
-        hang(player, DicePouch.make(worn.look()), SIZE, BELOW / 16, 1, partialTick, pose, buffers, light);
+        hang(player, DicePouch.make(worn.look()), SIZE, BELOW / 16, 1, PlayerReach.partialTick(), pose, buffers, light);
         pose.popPose();
     }
 
@@ -76,11 +85,11 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
      * @param free  how much of its swinging is to be seen, 0..1
      */
     private static void hang(Player player, PouchKind make, float size, float below, float free, float partialTick, PoseStack pose,
-                             MultiBufferSource buffers, int light) {
+                             SubmitNodeCollector buffers, int light) {
         Sway sway = SWAYS.get(player);
         if (sway != null && free > 0) {
-            pose.mulPose(Axis.XP.rotation(free * sway.pitch(partialTick)));
-            pose.mulPose(Axis.ZP.rotation(free * sway.roll(partialTick)));
+            pose.last().rotate(Axis.XP.rotation(free * sway.pitch(partialTick)));
+            pose.last().rotate(Axis.ZP.rotation(free * sway.roll(partialTick)));
         }
         pose.translate(0, -below - PouchMotion.HEM * size, 0);
         pose.scale(size, size, size);
@@ -131,7 +140,7 @@ public final class Belt extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         }
 
         /** @param pose table space */
-        void render(LivingEntity player, Torso torso, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        void render(LivingEntity player, Torso torso, float partialTick, PoseStack pose, SubmitNodeCollector buffers, int light) {
             if (inUse || !(player instanceof Player person)) return;
             // One that comes out of a pocket grows on the way.
             float size = Mth.lerp(way, PouchSlot.of(person).shown() ? SIZE * 16 * torso.unit() : 0, PouchMotion.SMALL);

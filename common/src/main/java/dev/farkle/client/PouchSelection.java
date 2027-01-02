@@ -1,16 +1,16 @@
 package dev.farkle.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
 import dev.farkle.table.TableNet.Handle;
 import dev.farkle.table.TableNet;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Arrays;
 import java.util.List;
@@ -65,16 +65,16 @@ final class PouchSelection {
         long now = session.frameTime();
         if (spread.busy(now)) return;
         if (pouch().held() >= 0) {
-            if (button == 1) putBack(now);
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) putBack(now);
             return;
         }
         int i = hit(x, y);
         if (i < 0) return;
-        if (button == 1) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             yaw = pitch = 0;
             spread.lift(i, now);
             tell(Handle.Act.LIFT, i);
-        } else if (button == 0) {
+        } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             // Clicking a displaced house die also undoes the same exchange.
             if (i >= collection.size()) i = pouch().row().get(i - collection.size());
             if (i < 0) return;
@@ -99,7 +99,7 @@ final class PouchSelection {
     /** @param duel whether the dice wait in the cup for another person */
     void key(int key, boolean duel) {
         long now = session.frameTime();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (spread.closing()) { // the menu comes at once
                 if (pouch().end() == Pouch.End.CANCEL) session.dropSelection();
             } else if (pouch().held() >= 0) {
@@ -109,7 +109,7 @@ final class PouchSelection {
                 spread.close(Pouch.End.CANCEL, now);
                 tell(Handle.Act.CANCEL, -1);
             }
-        } else if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)
+        } else if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)
                 && pouch().held() < 0 && !spread.busy(now)) {
             spread.close(duel ? Pouch.End.STOW : Pouch.End.THROW, now);
             tell(duel ? Handle.Act.STOW : Handle.Act.THROW, -1);
@@ -125,7 +125,7 @@ final class PouchSelection {
         return spread.done(now);
     }
 
-    void hud(GuiGraphics g, Font font, Canvas canvas, int x, int y, boolean shift, long now) {
+    void hud(GuiGraphicsExtractor g, Font font, Canvas canvas, int x, int y, boolean shift, long now) {
         int w = canvas.width(), h = canvas.height();
         spread.hover = -1;
         boolean busy = spread.busy(now);
@@ -145,9 +145,9 @@ final class PouchSelection {
         }
         Hud.line(g, font, Component.translatable(now < fullUntil ? "farkle.pouch.full" : "farkle.pouch.choose"), w,
                 h - 33);
-        g.drawString(font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, Hud.GOLD);
+        Hud.text(g, font, Component.translatable("farkle.pouch.count", spread.taken(now)), 8, h - 15, Hud.GOLD);
         var label = Component.translatable("farkle.pouch.start");
-        g.drawString(font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
+        Hud.text(g, font, label, w - font.width(label) - 8, h - 15, Hud.TEXT);
     }
 
     /** What moves the arms now. */

@@ -1,7 +1,7 @@
 package dev.farkle.client;
 
 import dev.farkle.game.DieKind;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 
 import java.util.Arrays;
@@ -17,7 +17,7 @@ record PackedDie(DieKind kind, Quaternionf rotation) {
     }
 
     /** Whether these are the same dice in any order. */
-    static boolean same(@Nullable PackedDie[] packed, List<DieKind> kit) {
+    static boolean same(PackedDie @Nullable [] packed, List<DieKind> kit) {
         return packed != null && Arrays.stream(packed).map(PackedDie::kind).sorted().toList()
                 .equals(kit.stream().sorted().toList());
     }

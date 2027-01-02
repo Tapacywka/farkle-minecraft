@@ -1,6 +1,6 @@
 package dev.farkle.client;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /** What both sides of a match feel. All who watch see the same. */
 final class Feelings {

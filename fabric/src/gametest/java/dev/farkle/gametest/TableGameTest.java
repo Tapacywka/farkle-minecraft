@@ -1,11 +1,12 @@
 package dev.farkle.gametest;
 
 import dev.farkle.FarkleMod;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -25,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public class TableGameTest implements FabricGameTest {
+public class TableGameTest {
     /** Facing south the clicked block is the north-east quarter, so the table spans x 3..4 and z 3..4. */
     static final BlockPos CLICKED = new BlockPos(4, 2, 3);
     static final BlockPos ORIGIN = new BlockPos(3, 2, 3);
@@ -74,17 +75,17 @@ public class TableGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void tableDropsOnceInSurvivalAndNeverInCreative(GameTestHelper helper) {
         breakEveryCorner(helper, FarkleMod.DICE_TABLE, FarkleMod.DICE_TABLE_ITEM);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void boardDropsOnceInSurvivalAndNeverInCreative(GameTestHelper helper) {
         breakEveryCorner(helper, FarkleMod.DICE_BOARD, FarkleMod.DICE_BOARD_ITEM);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void boardLiesOnFlatSurfacesOnly(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "placer");
         for (Block good : new Block[]{Blocks.GRASS_BLOCK, Blocks.BARREL, Blocks.OAK_PLANKS}) {
@@ -106,7 +107,7 @@ public class TableGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void boardFallsWithAnyLostSupport(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "digger");
         for (int corner = 0; corner < 4; corner++) {
@@ -130,7 +131,7 @@ public class TableGameTest implements FabricGameTest {
         player.setShiftKeyDown(false);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void boardCanBeTakenAlong(GameTestHelper helper) {
         var player = TestPlayers.join(helper, "traveller");
         floor(helper, Blocks.STONE);
@@ -152,9 +153,9 @@ public class TableGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void recipesStayDistinct(GameTestHelper helper) {
-        var c = new ItemStack(Items.GREEN_CARPET);
+        var c = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace("green_carpet")));
         var p = new ItemStack(Items.BIRCH_PLANKS);
         var s = new ItemStack(Items.STICK);
         var none = ItemStack.EMPTY;
@@ -166,8 +167,8 @@ public class TableGameTest implements FabricGameTest {
     private static void crafts(GameTestHelper helper, Item result, ItemStack... grid) {
         var input = CraftingInput.of(3, 3, List.of(grid));
         var level = helper.getLevel();
-        var made = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
-                .map(r -> r.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
+        var made = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level)
+                .map(r -> r.value().assemble(input)).orElse(ItemStack.EMPTY);
         helper.assertTrue(made.is(result) && made.getCount() == 1, "crafted " + made + " instead of " + result);
     }
 }

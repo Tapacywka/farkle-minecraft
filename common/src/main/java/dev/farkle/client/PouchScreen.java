@@ -1,14 +1,16 @@
 package dev.farkle.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.DicePouch;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.InteractionHand;
 import org.joml.Matrix4f;
@@ -17,7 +19,7 @@ import org.joml.Vector3f;
 import java.util.List;
 
 /** First-person inspection, also usable when the player's world camera is in third person. */
-public final class PouchScreen extends Screen {
+public final class PouchScreen extends DrawnScreen {
     private boolean hidden;
     private final DieHint hint = new DieHint();
     private final InteractionHand hand;
@@ -37,14 +39,13 @@ public final class PouchScreen extends Screen {
 
     @Override
     public void added() {
-        var options = Minecraft.getInstance().options;
-        hidden = options.hideGui;
-        options.hideGui = true;
+        hidden = Game.hidesHud();
+        Game.hideHud(true);
     }
 
     @Override
     public void removed() {
-        Minecraft.getInstance().options.hideGui = hidden;
+        Game.hideHud(hidden);
         if (!clock.closing()) tell(false);
     }
 
@@ -103,59 +104,55 @@ public final class PouchScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int x, int y, float partial) {
+    protected void draw(GuiGraphicsExtractor g, int x, int y) {
         long now = Util.getMillis();
-        float rise = clock.rise(now);
         if (clock.drawn(now)) index = next;
-        var grip = clock.grip(now, yaw, pitch);
-        var center = grip.bag();
-        var tilt = grip.tilt();
-        g.flush();
-        var p = g.pose();
-        p.pushPose();
         float size = Math.min(height * .83f, width * .7f);
-        p.translate(width * .5f, height * .51f, 180);
-        p.scale(size, -size, size);
-        var buffers = minecraft.renderBuffers().bufferSource();
-        int light = 0xf000f0;
-        // It comes from where the game draws it in the hand, as large as it is there.
-        boolean left = (hand == InteractionHand.MAIN_HAND) == (minecraft.player.getMainArm() == HumanoidArm.LEFT);
-        Vector3f at = new Vector3f((left ? -.594f : .594f) * height / size, -.33f * height / size, 0).lerp(center, rise);
-        p.pushPose();
-        p.translate(at.x, at.y, at.z);
-        p.mulPose(PouchGrip.held(left).slerp(tilt, rise));
-        float grown = Mth.lerp(rise, .92f * height / size, 1);
-        p.scale(grown, grown, grown);
-        Props.heldPouch(DicePouch.make(minecraft.player.getItemInHand(hand)), PouchGrip.loose(rise), p, buffers, light);
-        p.popPose();
-        // The arms come up from below and take hold of it on the way.
-        p.translate(at.x - center.x, at.y - center.y - .5f * (1 - rise), 0);
-        if (!dice.isEmpty() && !clock.emptyHanded(now)) {
-            p.pushPose();
-            p.translate(grip.die().x, grip.die().y, grip.die().z);
-            p.mulPose(grip.wrist());
-            p.mulPose(grip.spin());
-            p.scale(PouchGrip.SIZE, PouchGrip.SIZE, PouchGrip.SIZE);
-            Props.die(dice.get(index), p, buffers, light);
-            p.popPose();
-        }
-        Props.arms(arm(new Vector3f(center).add(-.192f, -.062f, 0), true),
-                dice.isEmpty() ? null : arm(grip.fist(), false), p, buffers, light);
-        buffers.endBatch();
-        p.popPose();
+        g.guiRenderState.addPicturesInPictureState(new HandPicture(width, height, size,
+                (pose, buffers) -> hands(pose, buffers, height / size, now)));
         // The text is in front of the arms.
+        g.nextStratum();
         Canvas canvas = Canvas.of(font, width, height);
         int wide = canvas.width(), high = canvas.height();
-        p.pushPose();
-        p.translate(0, 0, 2000);
         canvas.begin(g);
         if (dice.isEmpty()) Hud.line(g, font, Component.translatable("farkle.pouch.empty"), wide, 18);
         else hint.draw(g, font, wide, dice.get(index), "   " + (index + 1) + " / " + dice.size(),
-                hasShiftDown(), false, now);
+                minecraft.hasShiftDown(), false, now);
         Hud.line(g, font, Component.translatable("farkle.pouch.instructions"), wide, high - 34);
         Hud.line(g, font, Component.translatable("farkle.pouch.look"), wide, high - 17);
         canvas.end(g);
-        p.popPose();
+    }
+
+    /** @param high how high the window is, compared to one block */
+    private void hands(PoseStack pose, SubmitNodeCollector buffers, float high, long now) {
+        if (minecraft.player == null) return;
+        float rise = clock.rise(now);
+        var grip = clock.grip(now, yaw, pitch);
+        var center = grip.bag();
+        int light = LightCoordsUtil.FULL_BRIGHT;
+        // It comes from where the game draws it in the hand, as large as it is there.
+        boolean left = (hand == InteractionHand.MAIN_HAND) == (minecraft.player.getMainArm() == HumanoidArm.LEFT);
+        Vector3f at = new Vector3f((left ? -.594f : .594f) * high, -.33f * high, 0).lerp(center, rise);
+        pose.pushPose();
+        pose.translate(at.x, at.y, at.z);
+        pose.last().rotate(PouchGrip.held(left).slerp(grip.tilt(), rise));
+        float grown = Mth.lerp(rise, .92f * high, 1);
+        pose.scale(grown, grown, grown);
+        Props.heldPouch(DicePouch.make(minecraft.player.getItemInHand(hand)), PouchGrip.loose(rise), pose, buffers, light);
+        pose.popPose();
+        // The arms come up from below and take hold of it on the way.
+        pose.translate(at.x - center.x, at.y - center.y - .5f * (1 - rise), 0);
+        if (index < dice.size() && !clock.emptyHanded(now)) {
+            pose.pushPose();
+            pose.translate(grip.die().x, grip.die().y, grip.die().z);
+            pose.last().rotate(grip.wrist());
+            pose.last().rotate(grip.spin());
+            pose.scale(PouchGrip.SIZE, PouchGrip.SIZE, PouchGrip.SIZE);
+            Props.die(dice.get(index), pose, buffers, light);
+            pose.popPose();
+        }
+        Props.arms(arm(new Vector3f(center).add(-.192f, -.062f, 0), true), dice.isEmpty() ? null : arm(grip.fist(), false), pose,
+                buffers, light);
     }
 
     @Override
@@ -170,7 +167,7 @@ public final class PouchScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         yaw += (float) dx * .025f;
         pitch -= (float) dy * .025f;
         return true;

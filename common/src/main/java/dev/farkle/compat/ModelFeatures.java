@@ -15,7 +15,7 @@ public final class ModelFeatures {
 
     /** Does nothing without that mod. */
     public static void register() {
-        Function<Object, Boolean> seated = entity -> PlayerReach.of(entity) != null;
+        Function<Object, Boolean> seated = entity -> PlayerReach.at(entity);
         try {
             Class.forName("traben.entity_model_features.EMFAnimationApi", true, ModelFeatures.class.getClassLoader())
                     .getMethod("registerPauseCondition", Function.class).invoke(null, seated);

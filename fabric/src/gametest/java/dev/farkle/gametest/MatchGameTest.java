@@ -15,21 +15,25 @@ import dev.farkle.table.TableNet.Request;
 import dev.farkle.table.TableNet.Rival;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -44,7 +48,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /** Matches as the server runs them: what a player may ask for, and what stays at the table. */
-public class MatchGameTest implements FabricGameTest {
+public class MatchGameTest {
     private static final List<DieKind> PLAIN = Collections.nCopies(6, DieKind.ORDINARY);
     static final Map<UUID, List<CustomPacketPayload>> SENT = new HashMap<>();
     /** The rules of the world everybody has been told about, apart from the rest. */
@@ -56,7 +60,17 @@ public class MatchGameTest implements FabricGameTest {
         listening = true;
         var send = TableNet.toPlayer;
         TableNet.toPlayer = (player, payload) -> {
-            if (!(payload instanceof TableNet.Around)) {
+            // Other tests go on at tables nearby, and whoever sees them is told about those as well.
+            Vec3 seen = switch (payload) {
+                case TableNet.Watch watch -> Vec3.atCenterOf(watch.table());
+                case TableNet.Steps steps -> Vec3.atCenterOf(steps.table());
+                case TableNet.Pick pick -> Vec3.atCenterOf(pick.table());
+                case TableNet.Look look when player.level().getPlayerByUUID(look.player()) instanceof Player other
+                        -> other.position();
+                default -> player.position();
+            };
+            boolean elsewhere = seen.subtract(player.position()).horizontalDistance() > 8;
+            if (!elsewhere && !(payload instanceof TableNet.Around)) {
                 if (payload instanceof TableNet.Terms terms) TERMS.put(player.getUUID(), terms);
                 else SENT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(payload);
             }
@@ -104,7 +118,7 @@ public class MatchGameTest implements FabricGameTest {
         return last(helper, player, TableNet.Steps.class);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "terms")
+    @GameTest(environment = "farkle_gametest:terms")
     public void theServerTellsItsRules(GameTestHelper helper) {
         var config = FarkleConfig.get();
         try {
@@ -130,7 +144,7 @@ public class MatchGameTest implements FabricGameTest {
     }
 
     /** Now and then the opponent begins and reaches a low goal before the player has thrown at all. */
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void theFirstTurnCanWin(GameTestHelper helper) {
         var player = atTable(helper);
         var brief = new MatchSettings(1000, MatchSettings.Difficulty.NORMAL, MatchSettings.Style.BOLD);
@@ -152,7 +166,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void matchWaitsForItsPlayer(GameTestHelper helper) {
         var player = atTable(helper);
         helper.assertTrue(open(helper, player) == null, "a new table has no match");
@@ -180,7 +194,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void onlyDiceFromThePouchCanBePlayed(GameTestHelper helper) {
         var player = atTable(helper);
         var kit = new ArrayList<>(PLAIN);
@@ -200,13 +214,13 @@ public class MatchGameTest implements FabricGameTest {
                 helper.assertTrue(last(helper, player, TableNet.State.class).match().isEmpty(), "refused, step " + step);
             }
         }
-        helper.assertValueEqual(player.getInventory().getItem(0).get(DataComponents.CONTAINER).nonEmptyStream().count(), 1L,
+        helper.assertValueEqual(player.getInventory().getItem(0).get(DataComponents.CONTAINER).nonEmptyItemCopyStream().count(), 1L,
                 "dice in the pouch");
         TestPlayers.leave(player);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void oneSeatAndNoPlayFromAfar(GameTestHelper helper) {
         var player = atTable(helper);
         var other = TestPlayers.join(helper, "rival");
@@ -225,7 +239,7 @@ public class MatchGameTest implements FabricGameTest {
         MatchState mine = open(helper, player);
         helper.assertTrue(mine != null, "the first match is still there");
 
-        player.moveTo(player.getX() + 20, player.getY(), player.getZ());
+        player.snapTo(player.getX() + 20, player.getY(), player.getZ());
         TableNet.receive(player, Request.of(table(helper), Request.Kind.BANK, mine.move(), 0));
         helper.assertTrue(last(helper, player, TableNet.State.class).match().get().equals(mine), "no moves from afar");
         TableNet.receive(player, Request.start(table(helper).offset(0, 1, 0), MatchSettings.DEFAULT, List.of(), false));
@@ -263,15 +277,19 @@ public class MatchGameTest implements FabricGameTest {
         return state;
     }
 
+    static void load(DiceTableBlockEntity table, CompoundTag tag, HolderLookup.Provider access) {
+        table.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, access, tag));
+    }
+
     static void reload(GameTestHelper helper) {
         var old = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
         var access = helper.getLevel().registryAccess();
         var copy = new DiceTableBlockEntity(old.getBlockPos(), old.getBlockState());
-        copy.loadWithComponents(old.saveWithFullMetadata(access), access);
+        load(copy, old.saveWithFullMetadata(access), access);
         helper.getLevel().setBlockEntity(copy);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void twoPeoplePlayToTheEnd(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -328,7 +346,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void offersAndDuelsCanBeEnded(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -384,7 +402,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void clientsKnowWhoIsAtTheTable(GameTestHelper helper) {
         var player = atTable(helper);
         var other = TestPlayers.join(helper, "passer-by");
@@ -403,7 +421,7 @@ public class MatchGameTest implements FabricGameTest {
         var table = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
         var access = helper.getLevel().registryAccess();
         var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
-        copy.loadWithComponents(table.getUpdateTag(access), access);
+        load(copy, table.getUpdateTag(access), access);
         helper.assertValueEqual(copy.sitters(), table.sitters(), "known to clients");
         helper.assertTrue(!table.saveWithFullMetadata(access).contains("sitters"), "not kept in the world");
         return copy.sitters();
@@ -413,7 +431,7 @@ public class MatchGameTest implements FabricGameTest {
         TableNet.receive(player, TableNet.Handle.of(table(helper), act, die));
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void othersSeeHowDiceAreChosen(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -468,23 +486,23 @@ public class MatchGameTest implements FabricGameTest {
         var access = helper.getLevel().registryAccess();
         // a client makes its own copy from what it is sent
         var copy = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
-        copy.loadWithComponents(table.getUpdateTag(access), access);
+        load(copy, table.getUpdateTag(access), access);
         helper.assertValueEqual(copy.isAttended(player.getUUID()), table.isAttended(player.getUUID()), "known to clients");
         helper.assertTrue(!table.saveWithFullMetadata(access).contains("attended"), "not kept in the world");
         return copy.isAttended(player.getUUID());
     }
 
     /** Those a client finds at a table are on their seats already, whoever comes later still has to sit down. */
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void clientsKnowWhoHasJustCome(GameTestHelper helper) {
         var player = atTable(helper);
         var table = (DiceTableBlockEntity) helper.getLevel().getBlockEntity(table(helper));
         var access = helper.getLevel().registryAccess();
         var near = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
         var later = new DiceTableBlockEntity(table.getBlockPos(), table.getBlockState());
-        near.loadWithComponents(table.getUpdateTag(access), access);
+        load(near, table.getUpdateTag(access), access);
         use(helper, player);
-        for (var client : List.of(near, later)) client.loadWithComponents(table.getUpdateTag(access), access);
+        for (var client : List.of(near, later)) load(client, table.getUpdateTag(access), access);
         helper.assertTrue(near.isAttended(player.getUUID()) && near.stay(player.getUUID()) < 30_000, "has just come");
         helper.assertTrue(later.stay(player.getUUID()) >= 60_000, "has been here all along");
         TestPlayers.leave(player);
@@ -503,21 +521,21 @@ public class MatchGameTest implements FabricGameTest {
         return watch.shown().get().match();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+    @GameTest(maxTicks = 400)
     public void onlookersFollowTheMatch(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
         var onlooker = TestPlayers.join(helper, "onlooker");
         var far = TestPlayers.join(helper, "far");
-        far.moveTo(far.getX(), far.getY() + 60, far.getZ());
+        far.snapTo(far.getX(), far.getY() + 60, far.getZ());
         far.setNoGravity(true);
-        for (var player : List.of(host, guest, onlooker, far)) player.setInvulnerable(true);
+        for (var player : List.of(host, guest, onlooker, far)) player.getAbilities().invulnerable = true;
         UUID me = host.getUUID(), other = guest.getUUID();
         // Marks the chunks as received by the dummy clients.
-        var chunk = new ChunkPos(table(helper)).toLong();
+        var chunk = ChunkPos.containing(table(helper)).pack();
         Runnable received = () -> {
             for (var player : List.of(host, guest, onlooker, far)) {
-                player.connection.chunkSender.dropChunk(player, new ChunkPos(chunk));
+                player.connection.chunkSender.dropChunk(player, ChunkPos.unpack(chunk));
             }
         };
         helper.startSequence().thenIdle(25).thenExecute(() -> {
@@ -549,7 +567,7 @@ public class MatchGameTest implements FabricGameTest {
             open(helper, host);
             helper.assertTrue(shown(helper, onlooker, me, null).move() > 0, "and comes back with its player");
             take(guest);
-            far.moveTo(onlooker.getX(), onlooker.getY(), onlooker.getZ());
+            far.snapTo(onlooker.getX(), onlooker.getY(), onlooker.getZ());
         }).thenIdle(25).thenExecute(() -> {
             shown(helper, far, me, null);
             helper.assertTrue(take(onlooker).isEmpty() && take(host).isEmpty(), "told once");
@@ -557,8 +575,8 @@ public class MatchGameTest implements FabricGameTest {
             Vec3 side = host.position(), middle = Vec3.atLowerCornerOf(table(helper)).add(1, 0, 1);
             int[] facing = new int[2];
             for (int i = 0; i < 2; i++) {
-                if (i == 0) host.moveTo(2 * middle.x - side.x, side.y, 2 * middle.z - side.z);
-                else host.moveTo(side.x, side.y, side.z);
+                if (i == 0) host.snapTo(2 * middle.x - side.x, side.y, 2 * middle.z - side.z);
+                else host.snapTo(side.x, side.y, side.z);
                 open(helper, host);
                 facing[i] = last(helper, onlooker, TableNet.Watch.class).shown().get().facing();
             }
@@ -612,7 +630,7 @@ public class MatchGameTest implements FabricGameTest {
         return payload instanceof TableNet.State state && state.rival().filter(r -> r.phase() == Rival.Phase.LOST).isPresent();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    @GameTest(maxTicks = 4000)
     public void timeToDecideRunsOut(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -642,7 +660,7 @@ public class MatchGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    @GameTest(maxTicks = 4000)
     public void whoeverStaysAwayLoses(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -668,7 +686,7 @@ public class MatchGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+    @GameTest(maxTicks = 4000)
     public void nobodyLosesToAnEmptyTable(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -676,7 +694,8 @@ public class MatchGameTest implements FabricGameTest {
         for (var player : List.of(host, guest)) ask(helper, player, Request.Kind.LEAVE);
         reload(helper); // as after the server has been started again
         helper.startSequence().thenIdle(20 * 70).thenExecute(() -> {
-            helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "the match rests");
+            helper.assertTrue(!told(host, p -> true) && !told(guest, p -> true), "the match rests, but they hear " + SENT.get(host.getUUID())
+                    + " and " + SENT.get(guest.getUUID()));
             reopened(helper, guest);
         }).thenIdle(20 * 62).thenExecute(() -> {
             helper.assertTrue(told(guest, MatchGameTest::lost) && !told(host, p -> true),
@@ -685,7 +704,7 @@ public class MatchGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void theMatchEndsWithItsTable(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -699,7 +718,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void whoeverIsGoneHearsOfABrokenTable(GameTestHelper helper) {
         var host = atTable(helper);
         var guest = TestPlayers.join(helper, "guest");
@@ -714,13 +733,13 @@ public class MatchGameTest implements FabricGameTest {
     }
 
     /** What somebody looks at in their hands is told to those around, as far as it is there. */
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void othersSeeThePouchInTheHand(GameTestHelper helper) {
         listen();
         var owner = TestPlayers.join(helper, "owner");
         var other = TestPlayers.join(helper, "other");
         var far = TestPlayers.join(helper, "far");
-        far.moveTo(far.getX() + 60, far.getY(), far.getZ());
+        far.snapTo(far.getX() + 60, far.getY(), far.getZ());
         var pouch = new ItemStack(FarkleMod.POUCH);
         pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(
                 new ItemStack(FarkleMod.DICE.get(DieKind.LUCKY)), new ItemStack(FarkleMod.DICE.get(DieKind.ODD)))));
@@ -747,7 +766,7 @@ public class MatchGameTest implements FabricGameTest {
         helper.assertValueEqual(buffer.readableBytes(), 0, "left over");
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void messagesArriveUnchanged(GameTestHelper helper) {
         var at = new BlockPos(-12, 70, 3_000_000);
         var state = new MatchState(new MatchSettings(10000, MatchSettings.Difficulty.HARD, MatchSettings.Style.BOLD),

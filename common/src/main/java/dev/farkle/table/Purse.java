@@ -42,8 +42,7 @@ public final class Purse {
     /** Takes it from them. They have to have it. */
     public static void take(Player player, Stake stake) {
         if (stake.emeralds() > 0) {
-            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.EMERALD), stake.emeralds(),
-                    player.inventoryMenu.getCraftSlots());
+            Pockets.take(player, stack -> stack.is(Items.EMERALD), stake.emeralds());
         }
         stake.dice().forEach(kind -> DicePouch.take(player, kind));
     }
@@ -52,10 +51,10 @@ public final class Purse {
     public static void give(Player player, Stake stake) {
         for (DieKind kind : stake.dice()) {
             if (!DicePouch.put(player, kind)) {
-                player.getInventory().placeItemBackInInventory(new ItemStack(FarkleMod.DICE.get(kind)));
+                Pockets.give(player, new ItemStack(FarkleMod.DICE.get(kind)));
             }
         }
-        for (ItemStack stack : emeralds(stake)) player.getInventory().placeItemBackInInventory(stack);
+        for (ItemStack stack : emeralds(stake)) Pockets.give(player, stack);
     }
 
     public static void drop(Level level, BlockPos at, Stake stake) {
@@ -74,7 +73,8 @@ public final class Purse {
     }
 
     private static Component some(int count, Item item) {
-        return count == 1 ? item.getDescription() : Component.literal(count + " × ").append(item.getDescription());
+        var name = Component.translatable(item.getDescriptionId());
+        return count == 1 ? name : Component.literal(count + " × ").append(name);
     }
 
     private static List<ItemStack> emeralds(Stake stake) {

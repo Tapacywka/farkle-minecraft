@@ -6,13 +6,13 @@ import dev.farkle.table.Letters;
 import dev.farkle.table.TableNet;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,16 +39,16 @@ public final class FarkleFabric implements ModInitializer {
         PouchSlot.keepInHand(FarkleMod.POUCHES.values());
         // Trinkets knows no conditions: with Accessories, which has the slot itself, there would be two of them.
         var loader = FabricLoader.getInstance();
-        if (loader.isModLoaded("trinkets") && !loader.isModLoaded("accessories")) {
-            ResourceManagerHelper.registerBuiltinResourcePack(FarkleMod.id("trinkets"),
+        if (loader.isModLoaded("trinkets_updated") && !loader.isModLoaded("accessories")) {
+            ResourceLoader.registerBuiltinPack(FarkleMod.id("trinkets"),
                     loader.getModContainer(FarkleMod.ID).orElseThrow(), Component.translatable("farkle.pack.trinkets"),
-                    ResourcePackActivationType.ALWAYS_ENABLED);
+                    PackActivationType.ALWAYS_ENABLED);
         }
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> Letters.deliver(connection.player));
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
-            if (source.isBuiltin()) DiceLoot.add(key.location(), table::withPool);
+            if (source.isBuiltin()) DiceLoot.add(key.identifier(), table::withPool);
         });
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(entries -> FarkleMod.items().forEach(entries::accept));
     }
 
@@ -56,13 +56,13 @@ public final class FarkleFabric implements ModInitializer {
         @Override
         public <T extends CustomPacketPayload> void toServer(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec,
                                                              BiConsumer<ServerPlayer, T> receiver) {
-            PayloadTypeRegistry.playC2S().register(type, codec);
+            PayloadTypeRegistry.serverboundPlay().register(type, codec);
             ServerPlayNetworking.registerGlobalReceiver(type, (news, context) -> receiver.accept(context.player(), news));
         }
 
         @Override
         public <T extends CustomPacketPayload> void toClient(CustomPacketPayload.Type<T> type, StreamCodec<ByteBuf, T> codec) {
-            PayloadTypeRegistry.playS2C().register(type, codec);
+            PayloadTypeRegistry.clientboundPlay().register(type, codec);
         }
     }
 }

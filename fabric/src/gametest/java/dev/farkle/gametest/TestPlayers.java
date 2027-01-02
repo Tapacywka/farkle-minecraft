@@ -11,9 +11,11 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -50,7 +52,10 @@ final class TestPlayers {
         var level = helper.getLevel();
         var player = new ServerPlayer(level.getServer(), level, profile, ClientInformation.createDefault());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        LINES.put(profile.getId(), new EmbeddedChannel(connection));
+        LINES.put(profile.id(), new EmbeddedChannel(connection));
+        // The game does this while a player is still connecting.
+        level.getServer().getPlayerList().loadPlayerData(player.nameAndId())
+                .ifPresent(tag -> player.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag)));
         level.getServer().getPlayerList().placeNewPlayer(connection, player,
                 CommonListenerCookie.createInitial(profile, false));
         player.setGameMode(GameType.SURVIVAL);
@@ -60,11 +65,11 @@ final class TestPlayers {
 
     static void stand(GameTestHelper helper, ServerPlayer player) {
         Vec3 at = helper.absoluteVec(new Vec3(4, 2, 1));
-        player.moveTo(at.x, at.y, at.z, 0, 60);
+        player.snapTo(at.x, at.y, at.z, 0, 60);
     }
 
     static void leave(ServerPlayer player) {
-        player.server.getPlayerList().remove(player);
+        player.level().getServer().getPlayerList().remove(player);
     }
 
     static List<ItemEntity> dropped(GameTestHelper helper, Item item) {

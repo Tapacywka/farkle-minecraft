@@ -3,7 +3,7 @@ package dev.farkle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.farkle.game.PouchKind;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -20,7 +20,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -47,7 +47,6 @@ public final class PlayerReach {
     private static final float OFF = 2.4f;
     /** One who comes from further away than this is seen only for the last steps. */
     private static final float FAR = 4;
-    private static @Nullable Stance current;
     private static final Map<LivingEntity, Chair> CHAIRS = new WeakHashMap<>();
 
     /** A seat that has been taken or left, and somebody on their way there or back. */
@@ -215,8 +214,8 @@ public final class PlayerReach {
         }
     }
 
-    private static float partialTick() {
-        return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+    static float partialTick() {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 
     // Whether the seat is on the floor itself. Stairs count as a chair.
@@ -398,7 +397,7 @@ public final class PlayerReach {
     }
 
     /** Turns the space of the player's model into that of the table they sit at, or would sit at. */
-    static void toTable(PoseStack pose, AbstractClientPlayer player) {
+    static void toTable(PoseStack pose, LivingEntity player) {
         float unit = SCALE * player.getScale() / 16;
         pose.scale(-1 / (16 * unit), -1 / (16 * unit), 1 / (16 * unit));
         pose.translate(0, -NECK, -SEAT);
@@ -406,15 +405,13 @@ public final class PlayerReach {
 
     static void forget() {
         CHAIRS.clear();
-        current = null;
     }
 
-    /** Called once for everybody about to be drawn with the model of a player. */
-    public static @Nullable Stance prepare(LivingEntity player) {
-        current = null;
+    /** How somebody is about to be drawn with the model of a player, or null if the table has nothing to do with it. */
+    static @Nullable Stance prepare(LivingEntity player) {
         long now = Util.getMillis();
         Chair chair = follow(player, now);
-        return current = chair != null ? chair.stance(now)
+        return chair != null ? chair.stance(now)
                 : player instanceof AbstractClientPlayer person ? PouchLook.stance(person) : null;
     }
 
@@ -459,8 +456,9 @@ public final class PlayerReach {
         return CHAIRS.containsKey(player);
     }
 
-    public static @Nullable Stance of(Object player) {
-        return current != null && current.player() == player ? current : null;
+    /** Whether this is somebody at a table, or the picture the game has taken of them. */
+    public static boolean at(Object person) {
+        return Portrait.of(person) != null || person instanceof LivingEntity body && seated(body);
     }
 
     /** Whether the one sitting at a table is in view, wherever the game believes them to be. */

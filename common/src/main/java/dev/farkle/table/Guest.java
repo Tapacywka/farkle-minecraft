@@ -16,7 +16,7 @@ import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.Map;
@@ -190,7 +190,7 @@ public final class Guest {
                 if (path == null || walked > 60) walked = Math.max(walked, PATIENCE - 20);
             } else {
                 double speed = mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                mob.getNavigation().moveTo(path, speed <= 0 ? 1 : Mth.clamp(PACE / speed, .2, 2));
+                mob.getNavigation().moveTo(path, speed <= 0 ? 1 : Math.clamp(PACE / speed, .2, 2));
             }
         }
         if (walked < PATIENCE) return true;
@@ -202,7 +202,7 @@ public final class Guest {
         sits = true;
         close();
         Vec3 step = place.subtract(mob.position());
-        if (mob.level().noCollision(mob, mob.getBoundingBox().move(step))) mob.moveTo(place.x, place.y, place.z);
+        if (mob.level().noCollision(mob, mob.getBoundingBox().move(step))) mob.snapTo(place.x, place.y, place.z);
         hold();
     }
 

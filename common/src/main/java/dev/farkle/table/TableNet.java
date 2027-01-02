@@ -17,12 +17,13 @@ import dev.farkle.game.TurnStep;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -102,6 +103,10 @@ public final class TableNet {
         channel.toClient(Terms.TYPE, Terms.CODEC);
     }
 
+    private static <T> StreamCodec<ByteBuf, T> message(Codec<T> codec) {
+        return ByteBufCodecs.fromCodec(codec, NbtAccounter::defaultQuota);
+    }
+
     static <E extends Enum<E>> Codec<E> byName(Class<E> type) {
         return Codec.STRING.comapFlatMap(name -> {
             for (E value : type.getEnumConstants()) if (value.name().equals(name)) return DataResult.success(value);
@@ -169,7 +174,7 @@ public final class TableNet {
         }
 
         public static final Type<Request> TYPE = new Type<>(FarkleMod.id("request"));
-        public static final StreamCodec<ByteBuf, Request> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Request> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Request::table),
                 byName(Kind.class).fieldOf("kind").forGetter(Request::kind),
                 Codec.INT.fieldOf("move").forGetter(Request::move),
@@ -223,7 +228,7 @@ public final class TableNet {
         public enum Act { OPEN, SWAP, LIFT, TURN, PUT_BACK, CANCEL, THROW, STOW }
 
         public static final Type<Handle> TYPE = new Type<>(FarkleMod.id("handle"));
-        public static final StreamCodec<ByteBuf, Handle> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Handle> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Handle::table),
                 byName(Act.class).fieldOf("act").forGetter(Handle::act),
                 Codec.INT.optionalFieldOf("die", -1).forGetter(Handle::die),
@@ -245,7 +250,7 @@ public final class TableNet {
     public record State(BlockPos table, boolean open, Optional<MatchState> match, Optional<Rival> rival)
             implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(FarkleMod.id("state"));
-        public static final StreamCodec<ByteBuf, State> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, State> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(State::table),
                 Codec.BOOL.fieldOf("open").forGetter(State::open),
                 MATCH.optionalFieldOf("match").forGetter(State::match),
@@ -265,7 +270,7 @@ public final class TableNet {
      */
     public record Around(BlockPos table, List<Neighbour> neighbours, Optional<UUID> chosen) implements CustomPacketPayload {
         public static final Type<Around> TYPE = new Type<>(FarkleMod.id("around"));
-        public static final StreamCodec<ByteBuf, Around> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Around> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Around::table),
                 Neighbour.CODEC.listOf().fieldOf("neighbours").forGetter(Around::neighbours),
                 UUIDUtil.CODEC.optionalFieldOf("chosen").forGetter(Around::chosen)
@@ -280,7 +285,7 @@ public final class TableNet {
     /** The rules of this world, told to everybody who sits down. */
     public record Terms(FarkleConfig.Rules rules) implements CustomPacketPayload {
         public static final Type<Terms> TYPE = new Type<>(FarkleMod.id("terms"));
-        public static final StreamCodec<ByteBuf, Terms> CODEC = ByteBufCodecs.fromCodec(
+        public static final StreamCodec<ByteBuf, Terms> CODEC = message(
                 FarkleConfig.Rules.CODEC.xmap(Terms::new, Terms::rules));
 
         @Override
@@ -296,7 +301,7 @@ public final class TableNet {
      */
     public record Steps(BlockPos table, int move, List<TurnStep> steps, Optional<DieKind> gift) implements CustomPacketPayload {
         public static final Type<Steps> TYPE = new Type<>(FarkleMod.id("steps"));
-        public static final StreamCodec<ByteBuf, Steps> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Steps> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Steps::table),
                 Codec.INT.fieldOf("move").forGetter(Steps::move),
                 STEP.listOf().fieldOf("steps").forGetter(Steps::steps),
@@ -316,7 +321,7 @@ public final class TableNet {
     /** The dice a person has picked so far, and the one they point at or -1, for those who watch them choose. */
     public record Pick(BlockPos table, int move, int mask, int hover) implements CustomPacketPayload {
         public static final Type<Pick> TYPE = new Type<>(FarkleMod.id("pick"));
-        public static final StreamCodec<ByteBuf, Pick> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Pick> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Pick::table),
                 Codec.INT.fieldOf("move").forGetter(Pick::move),
                 DICE_MASK.fieldOf("mask").forGetter(Pick::mask),
@@ -347,7 +352,7 @@ public final class TableNet {
     /** What onlookers see on this table from now on; steps follow as for the players. */
     public record Watch(BlockPos table, Optional<Shown> shown) implements CustomPacketPayload {
         public static final Type<Watch> TYPE = new Type<>(FarkleMod.id("watch"));
-        public static final StreamCodec<ByteBuf, Watch> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Watch> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("table").forGetter(Watch::table),
                 Shown.CODEC.optionalFieldOf("shown").forGetter(Watch::shown)
         ).apply(i, Watch::new)));
@@ -361,7 +366,7 @@ public final class TableNet {
     /** The player looks at the dice of a pouch in their hand; {@code die} is its place in the pouch. */
     public record Inspect(boolean offhand, boolean open, int die, float yaw, float pitch) implements CustomPacketPayload {
         public static final Type<Inspect> TYPE = new Type<>(FarkleMod.id("inspect"));
-        public static final StreamCodec<ByteBuf, Inspect> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Inspect> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 Codec.BOOL.fieldOf("offhand").forGetter(Inspect::offhand),
                 Codec.BOOL.fieldOf("open").forGetter(Inspect::open),
                 Codec.INT.fieldOf("die").forGetter(Inspect::die),
@@ -383,7 +388,7 @@ public final class TableNet {
     public record Look(UUID player, boolean open, int die, Optional<DieKind> kind, float yaw,
             float pitch) implements CustomPacketPayload {
         public static final Type<Look> TYPE = new Type<>(FarkleMod.id("look"));
-        public static final StreamCodec<ByteBuf, Look> CODEC = ByteBufCodecs.fromCodec(RecordCodecBuilder.create(i -> i.group(
+        public static final StreamCodec<ByteBuf, Look> CODEC = message(RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("player").forGetter(Look::player),
                 Codec.BOOL.fieldOf("open").forGetter(Look::open),
                 Codec.INT.fieldOf("die").forGetter(Look::die),
@@ -408,7 +413,7 @@ public final class TableNet {
         boolean there = inspect.die() >= 0 && inspect.die() < dice.size();
         var look = new Look(player.getUUID(), inspect.open() && DicePouch.is(pouch), inspect.die(),
                 there ? Optional.of(dice.get(inspect.die())) : Optional.empty(), inspect.yaw(), inspect.pitch());
-        for (ServerPlayer other : player.serverLevel().players()) {
+        for (ServerPlayer other : player.level().players()) {
             if (other != player && other.distanceToSqr(player) <= SIGHT * SIGHT) toPlayer.accept(other, look);
         }
     }

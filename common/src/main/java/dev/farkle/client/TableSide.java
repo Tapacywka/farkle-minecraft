@@ -30,7 +30,7 @@ record TableSide(Vec3 middle, Quaternionf turn) {
     /** Turns the space of the block into theirs. */
     void enter(PoseStack pose) {
         pose.translate(middle.x, middle.y, middle.z);
-        pose.mulPose(turn);
+        pose.last().rotate(turn);
     }
 
     float surface() {

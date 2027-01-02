@@ -2,7 +2,6 @@ package dev.farkle.compat;
 
 import dev.farkle.DicePouch;
 import dev.farkle.FarkleMod;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -11,8 +10,10 @@ import net.minecraft.world.item.ItemStack;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /**
@@ -42,7 +43,7 @@ public final class PouchSlot {
 
     /** Looks for one of the mods. Does nothing without them. */
     public static void find() {
-        for (var name : List.<Named>of(PouchSlot::accessories, PouchSlot::trinkets, PouchSlot::curios)) {
+        for (var name : List.<Named>of(PouchSlot::accessories, PouchSlot::curios, PouchSlot::trinkets)) {
             try {
                 source = name.find();
                 return;
@@ -115,17 +116,28 @@ public final class PouchSlot {
         }
     }
 
+    /** Trinkets Updated, which has taken over from Trinkets and runs on both loaders. */
     private static Source trinkets() throws ReflectiveOperationException {
-        String api = "dev.emi.trinkets.api.";
-        Method slots = type(api + "TrinketsApi").getMethod("getTrinketComponent", LivingEntity.class);
-        Method equipped = type(api + "TrinketComponent").getMethod("getEquipped", Predicate.class);
+        String api = "eu.pb4.trinkets.api.";
+        Method slots = type(api + "TrinketsApi").getMethod("getAttachment", LivingEntity.class);
+        Class<?> attachment = type(api + "TrinketAttachment"), access = type(api + "TrinketSlotAccess");
+        Method equipped = attachment.getMethod("equipped", Predicate.class, boolean.class);
+        Method visible = attachment.getMethod("forEachVisible", BiConsumer.class);
+        Method stack = access.getMethod("get"), cosmetic = access.getMethod("cosmetic");
         return player -> {
-            var all = (Optional<?>) slots.invoke(null, player);
-            if (all.isEmpty()) return Worn.NOTHING;
-            var found = (List<?>) equipped.invoke(all.get(), POUCH);
-            if (found.isEmpty()) return Worn.NOTHING;
-            var pouch = (ItemStack) ((Tuple<?, ?>) found.getFirst()).getB();
-            return new Worn(pouch, pouch, true);
+            Object all = slots.invoke(null, player);
+            if (all == null) return Worn.NOTHING;
+            ItemStack pouch = ItemStack.EMPTY;
+            for (Object slot : (List<?>) equipped.invoke(all, POUCH, false)) {
+                if (!(boolean) cosmetic.invoke(slot)) pouch = (ItemStack) stack.invoke(slot);
+            }
+            if (pouch.isEmpty()) return Worn.NOTHING;
+            List<ItemStack> looks = new ArrayList<>();
+            BiConsumer<Object, ItemStack> look = (slot, seen) -> {
+                if (DicePouch.is(seen)) looks.add(seen);
+            };
+            visible.invoke(all, look);
+            return looks.isEmpty() ? new Worn(pouch, pouch, false) : new Worn(pouch, looks.getFirst(), true);
         };
     }
 

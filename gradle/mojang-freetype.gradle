@@ -1,0 +1,13 @@
+// Minecraft 26.2 has a FreeType of its own, which only Mojang's server offers. Loom takes all of LWJGL from Maven Central
+// unless there is a repository with this name already, so it is added before Loom is applied, for this one file.
+def game = gradle.startParameter.projectProperties.mc ?: System.getenv('ORG_GRADLE_PROJECT_mc')
+if (game == '26.2') {
+    gradle.beforeProject { project ->
+        if (project.name != 'fabric' || project.repositories.findByName('MavenCentralLWJGL')) return
+        project.repositories.maven {
+            name = 'MavenCentralLWJGL'
+            url = 'https://libraries.minecraft.net/'
+            content { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
+        }
+    }
+}

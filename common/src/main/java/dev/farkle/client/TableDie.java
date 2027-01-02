@@ -2,7 +2,7 @@ package dev.farkle.client;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Vector3f;
 
 /** One of the six dice in play, as it moves over the board. Places are relative to the table's block. */
@@ -17,7 +17,7 @@ final class TableDie {
     long rollStart = Long.MIN_VALUE / 2, lastFrame;
     int duration;
     DiceMotion.Track track;
-    @Nullable DiceMotion.Recoil recoil;
+    DiceMotion.@Nullable Recoil recoil;
     long recoilStart;
 
     // Set aside: a fixed place in its player's row, reached with a short hop.

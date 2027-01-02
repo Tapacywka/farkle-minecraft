@@ -1,11 +1,11 @@
 package dev.farkle.client;
 
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 /** Where a die is seen, for the mouse: worked out anew whenever it is drawn, in the pixels of the interface. */
@@ -25,8 +25,9 @@ final class ScreenSpot {
         Window window = Minecraft.getInstance().getWindow();
         x = (clip.x / clip.w * .5f + .5f) * window.getGuiScaledWidth();
         y = (.5f - clip.y / clip.w * .5f) * window.getGuiScaledHeight();
-        // m11 = 1 / tan(fov / 2): converts the size at this depth to screen height
-        r = Math.max(6, Board.DIE * RenderSystem.getProjectionMatrix().m11() / clip.w * .5f * window.getGuiScaledHeight());
+        // 1 / tan(fov / 2), whichever way the camera looks: converts the size at this depth to screen height
+        float zoom = new Vector3f(toClip.m01(), toClip.m11(), toClip.m21()).length();
+        r = Math.max(6, Board.DIE * zoom / clip.w * .5f * window.getGuiScaledHeight());
     }
 
     void hide() {

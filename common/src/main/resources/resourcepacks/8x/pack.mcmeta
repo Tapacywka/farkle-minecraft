@@ -1,3 +1,3 @@
 {
-  "pack": { "description": { "translate": "farkle.pack.8x.more" }, "pack_format": 34 }
+  "pack": { "description": { "translate": "farkle.pack.8x.more" }, "min_format": 84, "max_format": 104 }
 }

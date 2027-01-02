@@ -1,22 +1,29 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.FarkleGame;
-import net.minecraft.Util;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /** Draws the match in progress on top of its table: the dice, the cups and the arms of the one who plays. */
-public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEntity> {
+public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlockEntity, DiceTableRenderer.Picture> {
+    /** All is worked out while it is drawn, by the clock of the table. */
+    public static final class Picture extends BlockEntityRenderState {
+        private @Nullable DiceTableBlockEntity table;
+    }
+
     public DiceTableRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -26,19 +33,32 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
     }
 
     @Override
-    public void render(DiceTableBlockEntity table, float partialTick, PoseStack pose, MultiBufferSource buffers, int light,
-            int overlay) {
+    public Picture createRenderState() {
+        return new Picture();
+    }
+
+    @Override
+    public void extractRenderState(DiceTableBlockEntity table, Picture picture, float partialTick, Vec3 camera,
+            ModelFeatureRenderer.@Nullable CrumblingOverlay cracks) {
+        BlockEntityRenderer.super.extractRenderState(table, picture, partialTick, camera, cracks);
+        picture.table = table;
+    }
+
+    @Override
+    public void submit(Picture picture, PoseStack pose, SubmitNodeCollector buffers, CameraRenderState camera) {
+        DiceTableBlockEntity table = picture.table;
+        if (table == null) return;
         FarkleSession session = FarkleClient.at(table);
         TableSetup setup = FarkleClient.setup(table);
         if (session == null && setup == null || table.getLevel() == null) return;
 
         double surface = setup == null ? session.surface() : setup.middle.y;
-        int topLight = LevelRenderer.getLightColor(table.getLevel(), surface < 1 ? table.getBlockPos()
+        int topLight = Game.light(table.getLevel(), surface < 1 ? table.getBlockPos()
                 : table.getBlockPos().above());
         if (setup != null) setup.render(Util.getMillis(), pose, buffers, topLight);
         if (session == null) return;
-        // The level renderer puts the view rotation in the model-view matrix; the pose only holds the block offset.
-        Matrix4f toClip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
+        // The pose only holds the offset of the block from the camera.
+        Matrix4f toClip = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);
         session.sample();
         if (session.watching()) session.audio.playDue(session.frameTime(), session.table);
         long now = session.frameTime();
@@ -59,11 +79,11 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
         arms(session, now, pose, buffers, topLight);
     }
 
-    private static void arms(FarkleSession session, long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void arms(FarkleSession session, long now, PoseStack pose, SubmitNodeCollector buffers, int light) {
         Props.arms(session.ownSide(), session.ownArm(true, now), session.ownArm(false, now), pose, buffers, light);
     }
 
-    private static void dice(FarkleSession session, long now, Matrix4f toClip, PoseStack pose, MultiBufferSource buffers,
+    private static void dice(FarkleSession session, long now, Matrix4f toClip, PoseStack pose, SubmitNodeCollector buffers,
             int light) {
         for (int i = 0; i < session.dice.length; i++) {
             TableDie die = session.dice[i];
@@ -80,13 +100,13 @@ public final class DiceTableRenderer implements BlockEntityRenderer<DiceTableBlo
         }
     }
 
-    private static void parkedCup(FarkleSession session, boolean opposite, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void parkedCup(FarkleSession session, boolean opposite, PoseStack pose, SubmitNodeCollector buffers, int light) {
         Props.standingCup(session.cupMake(opposite), session.side(opposite), session.parkedLoad(opposite), session.cupSize(), pose,
                 buffers, light);
     }
 
     // The cup is posed in table space (see CupThrow).
-    private static void heldCup(FarkleSession session, long now, Matrix4f cup, PoseStack pose, MultiBufferSource buffers,
+    private static void heldCup(FarkleSession session, long now, Matrix4f cup, PoseStack pose, SubmitNodeCollector buffers,
             int light) {
         TableSide side = session.side(false);
         Vector3f middle = cup.getTranslation(new Vector3f());

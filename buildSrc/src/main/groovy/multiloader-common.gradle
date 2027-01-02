@@ -1,9 +1,8 @@
 plugins {
     id 'java-library'
-    id 'maven-publish'
 }
 
-// The files are called farkle-v0.5.0+mc1.21.1-fabric.jar. The version of the mod itself is only 0.5.0.
+// The files are called farkle-v0.5.0+mc26.1.2-fabric.jar. The version of the mod itself is only 0.5.0.
 base {
     archivesName = mod_id
 }
@@ -13,9 +12,11 @@ tasks.withType(AbstractArchiveTask).configureEach {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
-    withSourcesJar()
-    withJavadocJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
 repositories {
@@ -29,40 +30,39 @@ repositories {
         }
         filter { includeGroupAndSubgroups('org.spongepowered') }
     }
-    exclusiveContent {
-        forRepositories(
-                maven {
-                    name = 'ParchmentMC'
-                    url = 'https://maven.parchmentmc.org/'
-                },
-                maven {
-                    name = "NeoForge"
-                    url = 'https://maven.neoforged.net/releases'
-                }
-        )
-        filter { includeGroup('org.parchmentmc.data') }
-    }
-    maven {
-        name = 'BlameJared'
-        url = 'https://maven.blamejared.com'
-    }
 }
 
-['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements'].each { variant ->
-    configurations."$variant".outgoing {
-        capability("$group:$mod_id-${project.name}:$version")
-        capability("$group:$mod_id-${project.name}-${minecraft_version}:$version")
-        capability("$group:$mod_id:$version")
-    }
-    publishing.publications.configureEach {
-        suppressPomMetadataWarningsFor(variant)
-    }
+// What one game has different lies beside main, in src/mc26.3/java. What several of them share lies in folders of its own
+// (version_sources). A later patch of a game takes the sources of the first one (source_version).
+def folders = (["mc${source_version}"] + "${version_sources}".split(",").collect { it.trim() }.findAll { it }) as List<String>
+folders.each {
+    sourceSets.main.java.srcDir("src/$it/java")
+    sourceSets.main.resources.srcDir("src/$it/resources")
 }
 
-sourcesJar {
-    from(rootProject.file('LICENSE')) {
-        rename { "${it}_${mod_name}" }
+// Classes that got another name: versions/26.3.renames has a line "old.Name new.Name" for each, and the sources are
+// compiled from a copy with the new names.
+def renames = rootProject.file("versions/${source_version}.renames")
+if (renames.exists()) {
+    def pairs = renames.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.collect { it.split(/\s+/) }
+    def renamed = { String name, List<String> from ->
+        def task = tasks.register("rename${name.capitalize()}Sources", Sync) {
+            from.each { folder -> it.from(folder) }
+            into layout.buildDirectory.dir("renamed/$name")
+            inputs.file renames
+            filteringCharset = "UTF-8"
+            filter { String line ->
+                pairs.each { line = line.replaceAll("(?<![A-Za-z0-9_.])" + java.util.regex.Pattern.quote(it[0]) + "(?![A-Za-z0-9_])", it[1]) }
+                line
+            }
+        }
+        sourceSets.matching { it.name == name }.configureEach { set ->
+            set.java.srcDirs = [task.get().destinationDir]
+            tasks.named(set.compileJavaTaskName) { dependsOn task }
+        }
     }
+    renamed("main", ["src/main/java"] + folders.collect { "src/$it/java".toString() })
+    ["test", "gametest"].findAll { file("src/$it/java").exists() }.each { renamed(it, ["src/$it/java".toString()]) }
 }
 
 jar {
@@ -86,17 +86,15 @@ jar {
 processResources {
     var expandProps = [
             'version'                      : version,
-            'group'                        : project.group,
-            'minecraft_version'            : minecraft_version,
             'minecraft_version_range'      : minecraft_version_range,
-            'fabric_version'               : fabric_version,
-            'fabric_loader_version'        : fabric_loader_version,
+            'fabric_minecraft_range'       : fabric_minecraft_range,
+            'fabric_loader_range'          : fabric_loader_range,
             'mod_name'                     : mod_name,
             'mod_author'                   : mod_author,
             'mod_id'                       : mod_id,
             'license'                      : license,
             'description'                  : project.description,
-            'neoforge_version'             : neoforge_version,
+            'neoforge_version_range'       : neoforge_version_range,
             'neoforge_loader_version_range': neoforge_loader_version_range,
             'java_version'                 : java_version
     ]
@@ -105,18 +103,4 @@ processResources {
         expand expandProps
     }
     inputs.properties(expandProps)
-}
-
-publishing {
-    publications {
-        register('mavenJava', MavenPublication) {
-            artifactId "${mod_id}-${project.name}-${minecraft_version}"
-            from components.java
-        }
-    }
-    repositories {
-        maven {
-            url System.getenv('local_maven_url')
-        }
-    }
 }

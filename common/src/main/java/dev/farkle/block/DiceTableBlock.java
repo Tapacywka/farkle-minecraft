@@ -1,11 +1,11 @@
 package dev.farkle.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.farkle.FarkleMod;
 import dev.farkle.client.FarkleClient;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -13,8 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
@@ -28,14 +28,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A 2x1x2 table made of four blocks. CORNER says which quarter a block is: bit 0 set = the +x half,
  * bit 1 set = the +z half. Corner 0 (lowest x and z) is the origin: it holds the block entity and drops the item.
  */
-public class DiceTableBlock extends BaseEntityBlock {
-    public static final MapCodec<DiceTableBlock> CODEC = simpleCodec(DiceTableBlock::new);
+public class DiceTableBlock extends FlatBlock {
     public static final IntegerProperty CORNER = IntegerProperty.create("corner", 0, 3);
     private static final VoxelShape[] OUTLINES = {outline(0), outline(1), outline(2), outline(3) };
 
@@ -82,11 +81,6 @@ public class DiceTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(CORNER);
     }
@@ -119,7 +113,7 @@ public class DiceTableBlock extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos origin = origin(pos, state);
             for (int corner = 0; corner < 4; corner++) {
                 BlockPos part = origin.offset(corner & 1, 0, corner >> 1);
@@ -130,8 +124,8 @@ public class DiceTableBlock extends BaseEntityBlock {
 
     // A part whose x or z partner is gone removes itself.
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
-            BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction,
+            BlockPos neighborPos, BlockState neighborState, RandomSource random) {
         int corner = state.getValue(CORNER);
         Direction partnerX = (corner & 1) == 0 ? Direction.EAST : Direction.WEST;
         Direction partnerZ = (corner >> 1) == 0 ? Direction.SOUTH : Direction.NORTH;
@@ -141,21 +135,13 @@ public class DiceTableBlock extends BaseEntityBlock {
                 return Blocks.AIR.defaultBlockState();
             }
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-    }
-
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
-        if (!level.isClientSide && !next.is(this) && level.getBlockEntity(pos) instanceof DiceTableBlockEntity table) {
-            table.broken();
-        }
-        super.onRemove(state, level, pos, next, moved);
+        return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
     }
 
     // Only the origin drops the item. Breaking another part in survival breaks the origin first.
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && state.getValue(CORNER) != 0) {
+        if (!level.isClientSide() && state.getValue(CORNER) != 0) {
             if (player.isCreative()) level.removeBlock(origin(pos, state), false); // no drop
             else level.destroyBlock(origin(pos, state), true, player);
         }
@@ -176,7 +162,7 @@ public class DiceTableBlock extends BaseEntityBlock {
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
             BlockEntityType<T> type) {
         // On a client FarkleClient ticks the table.
-        return level.isClientSide
+        return level.isClientSide()
                 ? createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> FarkleClient.tick(table))
                 : createTickerHelper(type, FarkleMod.DICE_TABLE_ENTITY, (l, p, s, table) -> table.tick());
     }
@@ -187,7 +173,7 @@ public class DiceTableBlock extends BaseEntityBlock {
                 && level.getBlockEntity(origin(pos, state)) instanceof DiceTableBlockEntity table) {
             table.open(server); // the answer opens the screen
         }
-        if (level.isClientSide) FarkleClient.use();
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        if (level.isClientSide()) FarkleClient.use();
+        return InteractionResult.SUCCESS;
     }
 }

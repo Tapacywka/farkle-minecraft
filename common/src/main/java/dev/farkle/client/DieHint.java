@@ -1,9 +1,8 @@
 package dev.farkle.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.farkle.game.DieKind;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /** The name, the note and the chances of a die, at the table and in the hand. */
@@ -15,7 +14,7 @@ final class DieHint {
         return value / 10 + (value % 10 == 0 ? "" : separator + value % 10) + "%";
     }
 
-    void draw(GuiGraphics g, Font font, int width, DieKind kind, String suffix,
+    void draw(GuiGraphicsExtractor g, Font font, int width, DieKind kind, String suffix,
               boolean odds, boolean hover, long now) {
         if (kind == null) {
             current = null;
@@ -32,32 +31,26 @@ final class DieHint {
         int half = Math.max(109, (Math.max(font.width(title), font.width(note)) + 17) / 2);
         float scale = Math.min(1f, (width - 18f) / (2 * half));
         int alpha = Math.round(255 * reveal) << 24;
-        g.pose().pushPose();
-        g.pose().translate(width / 2f, 4 + 4 * reveal, 0);
-        g.pose().scale(scale, scale, 1);
-        RenderSystem.setShaderColor(1, 1, 1, reveal);
-        Hud.panel(g, -half, 0, 2 * half, odds ? 44 : 38);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        g.drawCenteredString(font, title, 0, 2, alpha | Hud.GOLD);
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2f, 4 + 4 * reveal);
+        g.pose().scale(scale, scale);
+        Hud.panel(g, -half, 0, 2 * half, odds ? 44 : 38, reveal);
+        Hud.centered(g, font, title, 0, 2, alpha | Hud.GOLD);
         if (odds) {
             String separator = Component.translatable("farkle.pouch.decimal").getString();
-            RenderSystem.enableBlend();
-            RenderSystem.setShaderColor(1, 1, 1, reveal);
             for (int i = 0; i < 6; i++) {
                 int x = (2 * i - 5) * 17;
-                RulesPages.die(g, kind, x - 7, 14, i + 1, 14);
+                RulesPages.die(g, kind, x - 7, 14, i + 1, 14, reveal);
             }
-            RenderSystem.setShaderColor(1, 1, 1, 1);
-            RenderSystem.disableBlend();
             for (int i = 0; i < 6; i++) {
                 int value = kind.tenthsOfPercent(i + 1);
                 int color = value == 0 ? 0xDE9985 : value > 167 ? Hud.GOLD : Hud.TEXT;
-                g.drawCenteredString(font, chance(value, separator), (2 * i - 5) * 17, 32, alpha | color);
+                Hud.centered(g, font, chance(value, separator), (2 * i - 5) * 17, 32, alpha | color);
             }
         } else {
-            g.drawCenteredString(font, note, 0, 15, alpha | Hud.TEXT);
-            g.drawCenteredString(font, controls, 0, 28, alpha | 0xCEC19E);
+            Hud.centered(g, font, note, 0, 15, alpha | Hud.TEXT);
+            Hud.centered(g, font, controls, 0, 28, alpha | 0xCEC19E);
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 }

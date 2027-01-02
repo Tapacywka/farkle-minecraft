@@ -5,13 +5,14 @@ import dev.farkle.DicePouch;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.TableNet;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -111,7 +112,7 @@ public final class PouchLook {
     }
 
     /** Draws the pouch and the die. The pose is that of the player's model. */
-    public static void render(AbstractClientPlayer player, PoseStack pose, MultiBufferSource buffers, int light) {
+    public static void render(LivingEntity player, PoseStack pose, SubmitNodeCollector buffers, int light) {
         long now = Util.getMillis();
         PouchLook look = LOOKS.get(player.getUUID());
         if (look == null) return;
@@ -128,7 +129,7 @@ public final class PouchLook {
         float size = Mth.lerp(up, IN_HAND, SIZE);
         pose.pushPose();
         pose.translate(PLACE.x, PLACE.y, PLACE.z);
-        pose.mulPose(PouchGrip.held(left).slerp(grip.tilt(), up));
+        pose.last().rotate(PouchGrip.held(left).slerp(grip.tilt(), up));
         pose.scale(size, size, size);
         Props.heldPouch(DicePouch.make(bag), PouchGrip.loose(up), pose, buffers, light);
         pose.popPose();
@@ -136,7 +137,7 @@ public final class PouchLook {
             Vector3f at = hold(grip, grip.die());
             float edge = PouchGrip.SIZE * SIZE * Math.min(1, 1.6f * up);
             pose.translate(at.x, at.y, at.z);
-            pose.mulPose(new Quaternionf(grip.wrist()).mul(grip.spin()));
+            pose.last().rotate(new Quaternionf(grip.wrist()).mul(grip.spin()));
             pose.scale(edge, edge, edge);
             Props.die(look.die, pose, buffers, light);
         }
@@ -144,7 +145,7 @@ public final class PouchLook {
     }
 
     /** Whether this person stands there with an open pouch right now. */
-    public static boolean shows(AbstractClientPlayer player) {
-        return PlayerReach.of(player) != null && PlayerReach.of(player).moved() <= 0 && LOOKS.containsKey(player.getUUID());
+    public static boolean shows(Stance stance) {
+        return stance.moved() <= 0 && LOOKS.containsKey(stance.player().getUUID());
     }
 }

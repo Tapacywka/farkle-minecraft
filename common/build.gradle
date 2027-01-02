@@ -4,23 +4,19 @@ plugins {
 }
 
 neoForge {
-    neoFormVersion = neo_form_version
-    // Automatically enable AccessTransformers if the file exists
-    def at = file('src/main/resources/META-INF/accesstransformer.cfg')
-    if (at.exists()) {
-        accessTransformers.from(at.absolutePath)
+    enable {
+        neoFormVersion = neo_form_version
     }
-    parchment {
-        minecraftVersion = parchment_minecraft
-        mappingsVersion = parchment_version
-    }
+    // Opens the same members of the game on both loaders
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 dependencies {
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
     compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
     annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -36,14 +32,17 @@ configurations {
 }
 
 artifacts {
-    commonJava sourceSets.main.java.sourceDirectories.singleFile
-    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+    def renamed = tasks.findByName('renameMainSources')
+    sourceSets.main.java.srcDirs.each { dir ->
+        if (renamed != null && dir == renamed.destinationDir) commonJava(dir) { builtBy renamed }
+        else if (dir.exists()) commonJava dir
+    }
+    sourceSets.main.resources.srcDirs.findAll { it.exists() }.each { commonResources it }
 }
-
-// Minecraft's classes for the tests.
-sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
-sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 
 test {
     useJUnitPlatform()
+    // Where the data of this game lies beside that of all of them
+    systemProperty "farkle.resources", sourceSets.main.resources.srcDirs.findAll { it.exists() }.join(File.pathSeparator)
+    maxParallelForks = Math.min(6, Runtime.runtime.availableProcessors().intdiv(2) ?: 1)
 }

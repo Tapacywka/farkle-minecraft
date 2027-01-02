@@ -3,7 +3,7 @@ package dev.farkle.client;
 import dev.farkle.FarkleConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -28,7 +28,7 @@ record Canvas(float scale, int width, int height) {
         float most = Math.min(Math.min(w / LEAST_WIDTH, h / LEAST_HEIGHT), (w / 2 - fieldEdge() * h) / beside(font));
         int wish = Math.round(unit) + FarkleConfig.get().size.ordinal() - 1;
         // Only a window that is smaller than any page gets less than a whole pixel.
-        float pixels = most < 1 ? Math.max(.25f, most) : Mth.clamp(wish, 1, (int) most);
+        float pixels = most < 1 ? Math.max(.25f, most) : Math.clamp(wish, 1, (int) most);
         return new Canvas(pixels / unit, Mth.ceil(w / pixels), Mth.ceil(h / pixels));
     }
 
@@ -63,12 +63,12 @@ record Canvas(float scale, int width, int height) {
         return Math.max(1, Math.round(height / 180f));
     }
 
-    void begin(GuiGraphics g) {
-        g.pose().pushPose();
-        g.pose().scale(scale, scale, 1);
+    void begin(GuiGraphicsExtractor g) {
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
     }
 
-    void end(GuiGraphics g) {
-        g.pose().popPose();
+    void end(GuiGraphicsExtractor g) {
+        g.pose().popMatrix();
     }
 }

@@ -1,0 +1,4 @@
+# What 26.2 calls differently
+EntityType.VILLAGER net.minecraft.world.entity.EntityTypes.VILLAGER
+EntityType.WANDERING_TRADER net.minecraft.world.entity.EntityTypes.WANDERING_TRADER
+EntityType.ZOMBIE net.minecraft.world.entity.EntityTypes.ZOMBIE

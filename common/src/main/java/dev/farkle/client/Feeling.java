@@ -1,6 +1,6 @@
 package dev.farkle.client;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /** Somebody shows what they feel, from some moment on and until it is over or their hands are needed. */
 final class Feeling {

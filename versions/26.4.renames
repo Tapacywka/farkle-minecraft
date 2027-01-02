@@ -1,0 +1,10 @@
+# What 26.4 calls differently
+com.mojang.blaze3d.PrimitiveTopology com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+PushReaction.DESTROY PushReaction.POPPED
+net.minecraft.client.renderer.RenderPipelines net.minecraft.client.gui.GuiPipeline
+RenderPipelines.GUI_TEXTURED GuiPipeline.TEXTURED
+net.minecraft.core.HolderLookup net.minecraft.core.HolderGetter
+HolderLookup.Provider HolderGetter.Provider
+EntityType.VILLAGER net.minecraft.world.entity.EntityTypes.VILLAGER
+EntityType.WANDERING_TRADER net.minecraft.world.entity.EntityTypes.WANDERING_TRADER
+EntityType.ZOMBIE net.minecraft.world.entity.EntityTypes.ZOMBIE

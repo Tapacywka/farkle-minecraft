@@ -3,7 +3,7 @@ package dev.farkle.client;
 import dev.farkle.FarkleConfig;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Vector3f;
 
 /** How the viewer sees the table: from their seat, and from above while they lean over the dice. */

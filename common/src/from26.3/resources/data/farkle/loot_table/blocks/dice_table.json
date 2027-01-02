@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": { "type": "minecraft:survives_explosion" },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "farkle:dice_table",
+          "condition": { "type": "minecraft:match_block", "blocks": "farkle:dice_table", "state": { "corner": "0" } }
+        }
+      ]
+    }
+  ]
+}

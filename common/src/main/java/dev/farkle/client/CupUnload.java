@@ -2,7 +2,7 @@ package dev.farkle.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.PouchKind;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -155,7 +155,7 @@ final class CupUnload implements Handwork {
     }
 
     /** @param scale how large it all is drawn, 0..1 */
-    void render(long now, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
+    void render(long now, float scale, PoseStack pose, SubmitNodeCollector buffers, int light) {
         float t = time(now);
         for (int i = 0; i < dice.length; i++) {
             var p = die(i, dice.length, t);

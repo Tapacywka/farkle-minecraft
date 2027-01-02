@@ -3,14 +3,11 @@ package dev.farkle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.Stake;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -35,6 +32,7 @@ final class Stakes {
     /** Where the left hand is while it moves them. */
     static final Vector3f GRIP = new Vector3f(.04f, .135f, .03f);
     /** The middles of the emeralds lie as far apart as this; how large one of them is, and how many are in a layer. */
+    private static final Identifier EMERALD = Identifier.withDefaultNamespace("emerald");
     private static final float WIDE = .05f, LONG = .105f, GEM = .15f, THICK = GEM / 16;
     private static final int LAYER = 6;
     private static final int COME = 340, GO = 340;
@@ -279,7 +277,7 @@ final class Stakes {
 
     // --- drawing ---
 
-    void render(TableSide near, TableSide far, long now, PoseStack pose, MultiBufferSource buffers, int light) {
+    void render(TableSide near, TableSide far, long now, PoseStack pose, SubmitNodeCollector buffers, int light) {
         float size = 1 - Ease.smooth((now - left) / (float) FadingDice.FADE_MS);
         if (isEmpty() || gone(now) || size <= 0) return;
         for (int i = 0; i < 2; i++) {
@@ -319,14 +317,13 @@ final class Stakes {
         }
     }
 
-    private static void gem(Gem gem, PoseStack pose, MultiBufferSource buffers, int light) {
-        Minecraft game = Minecraft.getInstance();
+    private static void gem(Gem gem, PoseStack pose, SubmitNodeCollector buffers, int light) {
         pose.pushPose();
         pose.translate(gem.at.x, gem.at.y, gem.at.z);
-        pose.mulPose(gem.turn);
+        pose.last().rotate(gem.turn);
         pose.scale(GEM, GEM, GEM);
-        game.getItemRenderer().renderStatic(new ItemStack(Items.EMERALD), ItemDisplayContext.NONE, light,
-                OverlayTexture.NO_OVERLAY, pose, buffers, game.level, 0);
+        pose.translate(-.5f, -.5f, -.5f);
+        TableModels.draw(EMERALD, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 }

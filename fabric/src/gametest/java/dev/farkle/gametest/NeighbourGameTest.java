@@ -9,16 +9,15 @@ import dev.farkle.table.Guest;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
 import dev.farkle.table.TableNet.Request;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -34,8 +33,8 @@ import java.util.UUID;
  * Those who live in the world come to the table, play and go again. Here plain villagers stand for the people of other
  * mods: the tag of these tests lets them play.
  */
-public class NeighbourGameTest implements FabricGameTest {
-    private static final String BATCH = "neighbours";
+public class NeighbourGameTest {
+    private static final String BATCH = "farkle_gametest:neighbours";
 
     private static ServerPlayer atTable(GameTestHelper helper) {
         for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
@@ -84,7 +83,7 @@ public class NeighbourGameTest implements FabricGameTest {
     }
 
     /** They sit down from the other side of the stool when something stands on the nearer one. */
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aNeighbourTakesTheFreeSide(GameTestHelper helper) {
         var player = atTable(helper);
         for (int y = 2; y < 4; y++) helper.setBlock(3, y, 5, Blocks.STONE);
@@ -92,7 +91,7 @@ public class NeighbourGameTest implements FabricGameTest {
     }
 
     /** With stairs in place of a stool they go to the end of these. */
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aNeighbourSitsOnABench(GameTestHelper helper) {
         var player = atTable(helper);
         for (int x = 3; x < 5; x++) {
@@ -110,7 +109,7 @@ public class NeighbourGameTest implements FabricGameTest {
                 .thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aNeighbourComesAndPlays(GameTestHelper helper) {
         var player = atTable(helper);
         var villager = neighbour(helper, 1, 6);
@@ -167,7 +166,7 @@ public class NeighbourGameTest implements FabricGameTest {
         return helper.spawn(EntityType.WANDERING_TRADER, new BlockPos(3, 2, 7));
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aGuestOpensTheDoorAndClosesIt(GameTestHelper helper) {
         var player = atTable(helper);
         var trader = behindAWall(helper, true);
@@ -189,7 +188,7 @@ public class NeighbourGameTest implements FabricGameTest {
                 .thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aGuestWalksAroundTheTable(GameTestHelper helper) {
         var player = atTable(helper);
         var trader = helper.spawn(EntityType.WANDERING_TRADER, new BlockPos(4, 2, 0));
@@ -201,7 +200,7 @@ public class NeighbourGameTest implements FabricGameTest {
                 .thenExecute(() -> TestPlayers.leave(player)).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 500)
+    @GameTest(environment = BATCH, maxTicks = 500)
     public void aGuestDoesNotPassThroughAWall(GameTestHelper helper) {
         var player = atTable(helper);
         var trader = behindAWall(helper, false);
@@ -217,7 +216,7 @@ public class NeighbourGameTest implements FabricGameTest {
                 }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 900)
+    @GameTest(environment = BATCH, maxTicks = 900)
     public void theMatchWaitsForOneWhoIsDisturbed(GameTestHelper helper) {
         var player = atTable(helper);
         var villager = neighbour(helper, 6, 6);
@@ -243,7 +242,7 @@ public class NeighbourGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 900)
+    @GameTest(environment = BATCH, maxTicks = 900)
     public void nobodyComesThroughAWall(GameTestHelper helper) {
         var player = atTable(helper);
         var villager = neighbour(helper, 0, 0);
@@ -260,7 +259,7 @@ public class NeighbourGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 900)
+    @GameTest(environment = BATCH, maxTicks = 900)
     public void theOpponentIsRememberedWithTheTable(GameTestHelper helper) {
         var player = atTable(helper);
         var villager = neighbour(helper, 6, 5);
@@ -286,7 +285,7 @@ public class NeighbourGameTest implements FabricGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = BATCH)
     public void whoCanBeAsked(GameTestHelper helper) {
         var player = atTable(helper);
         var at = table(helper).getBlockPos();

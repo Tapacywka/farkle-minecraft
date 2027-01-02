@@ -6,7 +6,7 @@ import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
 import dev.farkle.table.Neighbour;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
@@ -16,7 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -40,7 +40,7 @@ public final class FarkleClient {
     private static @Nullable FarkleSession session;
     private static WeakReference<DiceTableBlockEntity> owner = new WeakReference<>(null);
     /** Whom the player could ask at the table they have been told about last. */
-    private static @Nullable TableNet.Around around;
+    private static TableNet.@Nullable Around around;
     /** The player has used a table since they last left one. An answer may open its screen. */
     private static boolean wanted;
     /** What the server allows at its tables. */
@@ -67,12 +67,12 @@ public final class FarkleClient {
 
     public static boolean consumeKey(long window, int key, int action) {
         Minecraft mc = Minecraft.getInstance();
-        return window == mc.getWindow().getWindow() && KEYS.consume(key, action, Util.getMillis(),
-                mc.screen instanceof FarkleScreen, mc.screen == null && mc.level != null);
+        return window == mc.getWindow().handle() && KEYS.consume(key, action, Util.getMillis(),
+                Game.screen() instanceof FarkleScreen, Game.screen() == null && mc.level != null);
     }
 
     public static void inspectPouch(InteractionHand hand) {
-        Minecraft.getInstance().setScreen(new PouchScreen(hand));
+        Game.open(new PouchScreen(hand));
     }
 
     /** The player uses a table. The server answers every click. */
@@ -108,13 +108,13 @@ public final class FarkleClient {
             if (follows(state.table())) session.restore(state);
             return;
         }
-        if (!wanted && !(Minecraft.getInstance().screen instanceof FarkleScreen)) {
+        if (!wanted && !(Game.screen() instanceof FarkleScreen)) {
             leave(state.table()); // the answer to an earlier click, but the player has left since
             return;
         }
         FarkleSession at = session(state.table());
         if (at == null || !at.open(state)) return;
-        Minecraft.getInstance().setScreen(new FarkleScreen(at));
+        Game.open(new FarkleScreen(at));
         at.show();
     }
 
@@ -174,7 +174,7 @@ public final class FarkleClient {
             return;
         }
         if (owner.get() == entity) {
-            if (Minecraft.getInstance().screen instanceof FarkleScreen) return;
+            if (Game.screen() instanceof FarkleScreen) return;
             owner = new WeakReference<>(null); // the player's own match here is over or waits on the server
         }
         FarkleSession at = new FarkleSession(watch.table().immutable(), block.surface());
@@ -220,7 +220,7 @@ public final class FarkleClient {
         return setup != null && setup.has(player);
     }
 
-    static @Nullable PackedDie[] cup(BlockPos table, UUID player, List<DieKind> kit) {
+    static PackedDie @Nullable [] cup(BlockPos table, UUID player, List<DieKind> kit) {
         TableSetup setup = setup(table);
         return setup == null || player == null ? null : setup.cup(player, kit);
     }
@@ -259,7 +259,7 @@ public final class FarkleClient {
     }
 
     /** How a person playing at one of the tables in sight sits there, or null. */
-    static @Nullable PlayerReach.Seat seat(LivingEntity player) {
+    static PlayerReach.@Nullable Seat seat(LivingEntity player) {
         // The stakes are still on their way when the table is ready for another match.
         DiceTableBlockEntity own = owner.get();
         PlayerReach.Seat seat = own != null && session.pays(player.getUUID()) ? seat(own, session, player) : null;
@@ -337,8 +337,18 @@ public final class FarkleClient {
         return !active(session) ? 0 : session.camera.opened(Util.getMillis());
     }
 
+    /** The same for the picture of them: they are not in it at all while the player looks into a pouch. */
+    public static float handsGone() {
+        return Game.screen() instanceof PouchScreen ? 1 : handsDown();
+    }
+
+    /** Whether they are still to be seen although the rest of the interface is not. */
+    public static boolean lowersHands() {
+        return Game.screen() instanceof FarkleScreen && handsDown() < 1;
+    }
+
     /** Camera override while sitting at the table, or null to keep the vanilla camera. */
-    public static @Nullable TableCamera.View cameraView(Vec3 pos, float yaw, float pitch) {
+    public static TableCamera.@Nullable View cameraView(Vec3 pos, float yaw, float pitch) {
         return !active(session) ? null : session.view(new TableCamera.View(pos, yaw, pitch));
     }
 }

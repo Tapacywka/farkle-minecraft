@@ -6,7 +6,7 @@ import dev.farkle.game.MatchSettings;
 import dev.farkle.game.MatchState;
 import dev.farkle.game.PouchKind;
 import dev.farkle.table.TableNet;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.junit.jupiter.api.AfterEach;

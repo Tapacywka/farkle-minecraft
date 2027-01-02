@@ -1,6 +1,6 @@
 package dev.farkle.client;
 
-import static org.lwjgl.glfw.GLFW.*;
+import static com.mojang.blaze3d.platform.InputConstants.*;
 
 /** Keeps the keys of the table from doing something in the world, in the moment after its screen has closed. */
 final class TableKeys {
@@ -14,12 +14,12 @@ final class TableKeys {
 
     boolean consume(int key, int action, long now, boolean atTable, boolean inWorld) {
         boolean leaving = inWorld && now < resumeAt;
-        if (key == GLFW_KEY_ESCAPE) {
+        if (key == KEY_ESCAPE) {
             // A fresh press clears the state of an earlier one.
-            if (action == GLFW_REPEAT) return tableEscape || leaving;
-            tableEscape = action == GLFW_PRESS && (atTable || leaving);
+            if (action == REPEAT) return tableEscape || leaving;
+            tableEscape = action == PRESS && (atTable || leaving);
         }
         // A release always reaches Minecraft.
-        return leaving && action != GLFW_RELEASE;
+        return leaving && action != RELEASE;
     }
 }

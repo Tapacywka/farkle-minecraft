@@ -3,7 +3,7 @@ package dev.farkle.compat;
 import dev.farkle.FarkleMod;
 import dev.farkle.block.DiceTableBlockEntity;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 
@@ -37,7 +37,7 @@ public final class EasyNpc {
                 case "toString" -> "farkle:play";
                 default -> null;
             });
-            registry.getMethod("register", ResourceLocation.class, executor).invoke(null, FarkleMod.id("play"), play);
+            registry.getMethod("register", Identifier.class, executor).invoke(null, FarkleMod.id("play"), play);
         } catch (ClassNotFoundException absent) {
             // Not installed, or a version that knows no actions of other mods.
         } catch (ReflectiveOperationException | LinkageError e) {
@@ -59,7 +59,7 @@ public final class EasyNpc {
         }
         if (player == null || npc == null) return;
         DiceTableBlockEntity table = DiceTableBlockEntity.shared(player, npc);
-        if (table == null) player.displayClientMessage(Component.translatable("farkle.guest.no_table"), true);
+        if (table == null) player.sendOverlayMessage(Component.translatable("farkle.guest.no_table"));
         else table.invite(player, npc);
     }
 }

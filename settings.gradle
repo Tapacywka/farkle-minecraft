@@ -1,7 +1,5 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        mavenCentral()
         exclusiveContent {
             forRepository {
                 maven {
@@ -10,40 +8,35 @@ pluginManagement {
                 }
             }
             filter {
-                includeGroup('net.fabricmc')
+                includeGroupAndSubgroups('net.fabricmc')
                 includeGroup('fabric-loom')
             }
         }
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = 'Sponge'
-                    url = uri('https://repo.spongepowered.org/repository/maven-public')
-                }
-            }
-            filter {
-                includeGroupAndSubgroups("org.spongepowered")
-            }
-        }
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = 'Forge'
-                    url = uri('https://maven.minecraftforge.net')
-                }
-            }
-            filter {
-                includeGroupAndSubgroups('net.minecraftforge')
-            }
-        }
+        gradlePluginPortal()
+        mavenCentral()
     }
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'farkle'
 include('common')
 include('fabric')
 include('neoforge')
+
+// The game comes from gradle.properties. gradlew build -Pmc=26.3 takes the values of versions/26.3.properties over them.
+def mc = startParameter.projectProperties.mc ?: System.getenv('ORG_GRADLE_PROJECT_mc')
+if (mc) {
+    def file = new File(settingsDir, "versions/${mc}.properties")
+    def usual = new Properties()
+    new File(settingsDir, 'gradle.properties').withInputStream { usual.load(it) }
+    if (file.exists()) {
+        def own = new Properties()
+        file.withInputStream { own.load(it) }
+        gradle.beforeProject { project -> own.each { key, value -> project.ext.set(key, value) } }
+    } else if (usual.minecraft_version != mc) {
+        throw new GradleException("There is no versions/${mc}.properties")
+    }
+}

@@ -5,7 +5,9 @@ import dev.farkle.block.DiceTableBlock;
 import dev.farkle.block.DiceTableBlockEntity;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 /** The content of the mod. Each loader calls the register methods in its own registration phase. */
@@ -41,8 +44,8 @@ public final class FarkleMod {
     private FarkleMod() {
     }
 
-    public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(ID, path);
     }
 
     /** Everything one can hold, in the order of the creative menu. */
@@ -54,35 +57,42 @@ public final class FarkleMod {
     }
 
     // Called while the registries are open.
-    public static void registerBlocks(BiConsumer<ResourceLocation, Block> registry) {
-        DICE_TABLE = new DiceTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion());
+    public static void registerBlocks(BiConsumer<Identifier, Block> registry) {
+        DICE_TABLE = new DiceTableBlock(planks("dice_table"));
         registry.accept(id("dice_table"), DICE_TABLE);
-        DICE_BOARD = new DiceBoardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion()
-                .strength(.6f).pushReaction(PushReaction.DESTROY));
+        DICE_BOARD = new DiceBoardBlock(planks("dice_board").strength(.6f).pushReaction(PushReaction.DESTROY));
         registry.accept(id("dice_board"), DICE_BOARD);
     }
 
-    public static void registerItems(BiConsumer<ResourceLocation, Item> registry) {
-        DICE_TABLE_ITEM = new BlockItem(DICE_TABLE, new Item.Properties());
+    private static BlockBehaviour.Properties planks(String name) {
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).setId(ResourceKey.create(Registries.BLOCK, id(name))).noOcclusion();
+    }
+
+    private static Item.Properties item(String name) {
+        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name)));
+    }
+
+    public static void registerItems(BiConsumer<Identifier, Item> registry) {
+        DICE_TABLE_ITEM = new BlockItem(DICE_TABLE, item("dice_table").useBlockDescriptionPrefix());
         registry.accept(id("dice_table"), DICE_TABLE_ITEM);
-        DICE_BOARD_ITEM = new BlockItem(DICE_BOARD, new Item.Properties());
+        DICE_BOARD_ITEM = new BlockItem(DICE_BOARD, item("dice_board").useBlockDescriptionPrefix());
         registry.accept(id("dice_board"), DICE_BOARD_ITEM);
         for (var kind : PouchKind.values()) {
-            Item pouch = new DicePouch(kind);
+            Item pouch = new DicePouch(kind, item(kind.id()));
             POUCHES.put(kind, pouch);
             registry.accept(id(kind.id()), pouch);
         }
         POUCH = POUCHES.get(PouchKind.PLAIN);
         for (var kind : DieKind.values()) {
             if (kind == DieKind.ORDINARY) continue;
-            Item die = new Item(new Item.Properties());
+            Item die = new Item(item(kind.id()));
             DICE.put(kind, die);
             registry.accept(id(kind.id()), die);
         }
     }
 
-    public static void registerBlockEntities(BiConsumer<ResourceLocation, BlockEntityType<?>> registry) {
-        DICE_TABLE_ENTITY = BlockEntityType.Builder.of(DiceTableBlockEntity::new, DICE_TABLE, DICE_BOARD).build(null);
+    public static void registerBlockEntities(BiConsumer<Identifier, BlockEntityType<?>> registry) {
+        DICE_TABLE_ENTITY = new BlockEntityType<>(DiceTableBlockEntity::new, Set.of(DICE_TABLE, DICE_BOARD));
         registry.accept(id("dice_table"), DICE_TABLE_ENTITY);
     }
 }

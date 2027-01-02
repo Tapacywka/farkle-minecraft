@@ -4,11 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
 import dev.farkle.table.Pouch;
-import net.minecraft.Util;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.Util;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -41,7 +41,7 @@ final class PouchSpread implements Handwork {
     private @Nullable PouchReturn back;
     /** The moment of the opening at which that began. */
     private float undone;
-    private @Nullable PouchMotion.Exchange exchange;
+    private PouchMotion.@Nullable Exchange exchange;
     // A die on its way to the eyes of its owner or back.
     private int moving = -1, contact, landing, finish;
     private long moveStart;
@@ -53,7 +53,7 @@ final class PouchSpread implements Handwork {
     int hover = -1;
     /** The row on its way into the cup, and how it lies there. */
     private @Nullable DiceGather gather;
-    private @Nullable PackedDie[] packed;
+    private PackedDie @Nullable [] packed;
     private final PouchKind make;
 
     /**
@@ -389,7 +389,7 @@ final class PouchSpread implements Handwork {
     }
 
     /** All of it once more, after its owner has turned away. */
-    void render(float scale, PoseStack pose, MultiBufferSource buffers, int light) {
+    void render(float scale, PoseStack pose, SubmitNodeCollector buffers, int light) {
         render(Util.getMillis(), scale, null, null, pose, buffers, light);
     }
 
@@ -397,7 +397,7 @@ final class PouchSpread implements Handwork {
      * @param scale  how large it all is drawn, 0..1
      * @param toClip projects the dice for the mouse of their owner, or null
      */
-    void render(long now, float scale, Matrix4f toClip, @Nullable ScreenSpot[] hits, PoseStack pose, MultiBufferSource buffers,
+    void render(long now, float scale, Matrix4f toClip, ScreenSpot @Nullable [] hits, PoseStack pose, SubmitNodeCollector buffers,
             int light) {
         float ease = 1 - (float) Math.exp(-Math.max(0, now - lastFrame) / 62f);
         lastFrame = now;
@@ -451,7 +451,7 @@ final class PouchSpread implements Handwork {
         loading(now, scale, pose, buffers, light);
     }
 
-    private void leather(PouchMotion.Bag bag, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void leather(PouchMotion.Bag bag, float scale, PoseStack pose, SubmitNodeCollector buffers, int light) {
         Vec3 at = side.at(bag.at());
         Vector3f belly = bag.point(new Vector3f(0, .1f, 0));
         if (Math.max(Math.abs(belly.x), Math.abs(belly.z)) < .8f) {
@@ -460,8 +460,8 @@ final class PouchSpread implements Handwork {
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.scale(1, bag.flat(), 1);
-        pose.mulPose(side.turn());
-        pose.mulPose(bag.turn());
+        pose.last().rotate(side.turn());
+        pose.last().rotate(bag.turn());
         Vector3f shape = bag.shape().mul(scale);
         pose.scale(shape.x, shape.y, shape.z);
         Props.pouch(make, bag.loose(), pose, buffers, light);
@@ -469,7 +469,7 @@ final class PouchSpread implements Handwork {
     }
 
     // The row on its way into the cup.
-    private void loading(long now, float scale, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void loading(long now, float scale, PoseStack pose, SubmitNodeCollector buffers, int light) {
         if (gathering(now) == null) return;
         int ms = gather.elapsed(now);
         for (int slot = 0; slot < Pouch.ROW; slot++) {

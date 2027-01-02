@@ -7,7 +7,7 @@ import com.google.gson.JsonParser;
 import dev.farkle.FarkleMod;
 import dev.farkle.game.DieKind;
 import dev.farkle.game.PouchKind;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -39,10 +39,11 @@ class TableModelsTest {
     private static final int GRAIN = 24;
 
     /** A model with what it has from its parent. */
-    private static JsonObject model(ResourceLocation id) {
+    private static JsonObject model(Identifier id) {
         try {
-            JsonObject own = JsonParser.parseString(Files.readString(ASSETS.resolve("models/" + id.getPath() + ".json"))).getAsJsonObject();
-            ResourceLocation parent = own.has("parent") ? ResourceLocation.parse(own.get("parent").getAsString()) : null;
+            String path = id.getPath().contains("/") ? id.getPath() : "item/" + id.getPath(); // how a thing looks has its name
+            JsonObject own = JsonParser.parseString(Files.readString(ASSETS.resolve("models/" + path + ".json"))).getAsJsonObject();
+            Identifier parent = own.has("parent") ? Identifier.parse(own.get("parent").getAsString()) : null;
             if (parent == null || !parent.getNamespace().equals(FarkleMod.ID)) return own;
             JsonObject whole = model(parent);
             own.asMap().forEach(whole::add);
@@ -79,7 +80,7 @@ class TableModelsTest {
     }
 
     /** The smallest and the largest corner of all the boxes of a model. */
-    private static float[][] bounds(ResourceLocation id) {
+    private static float[][] bounds(Identifier id) {
         float[][] out = {{99, 99, 99}, {-99, -99, -99}};
         for (JsonElement box : model(id).getAsJsonArray("elements")) for (int axis = 0; axis < 3; axis++) {
             out[0][axis] = Math.min(out[0][axis], numbers(box.getAsJsonObject().get("from"))[axis]);
@@ -89,7 +90,7 @@ class TableModelsTest {
     }
 
     /** How far a model reaches to the side from its middle, in each of its rows of pixels from below, in blocks. */
-    static float[] widths(ResourceLocation id) {
+    static float[] widths(Identifier id) {
         float[] out = new float[FACE];
         for (JsonElement element : model(id).getAsJsonArray("elements")) {
             float[] from = numbers(element.getAsJsonObject().get("from")), to = numbers(element.getAsJsonObject().get("to"));
@@ -101,7 +102,7 @@ class TableModelsTest {
     }
 
     /** All models that have boxes, those of the table and the board too. */
-    private static List<ResourceLocation> models() throws IOException {
+    private static List<Identifier> models() throws IOException {
         try (var files = Files.walk(ASSETS.resolve("models"))) {
             return files.filter(f -> f.toString().endsWith(".json")).map(f -> ASSETS.resolve("models").relativize(f).toString())
                     .map(name -> FarkleMod.id(name.replace('\\', '/').replace(".json", "")))
@@ -111,7 +112,7 @@ class TableModelsTest {
 
     /** Every face shows a painted piece of a texture exactly as large as itself: pixels are square and of one size everywhere. */
     @Test void theTexturesFitTheModels() throws IOException {
-        for (ResourceLocation id : models()) {
+        for (Identifier id : models()) {
             JsonObject model = model(id);
             for (JsonElement element : model.getAsJsonArray("elements")) {
                 JsonObject box = element.getAsJsonObject();
@@ -142,9 +143,9 @@ class TableModelsTest {
 
     /** The table and the board have no pieces of pixels, which would look like small ones: only between two quarters one goes on. */
     @Test void theTableHasWholePixels() throws IOException {
-        List<ResourceLocation> blocks = models().stream().filter(id -> id.getPath().startsWith("block/")).toList();
+        List<Identifier> blocks = models().stream().filter(id -> id.getPath().startsWith("block/")).toList();
         assertEquals(12, blocks.size());
-        for (ResourceLocation id : blocks) for (JsonElement element : model(id).getAsJsonArray("elements")) {
+        for (Identifier id : blocks) for (JsonElement element : model(id).getAsJsonArray("elements")) {
             JsonObject box = element.getAsJsonObject();
             float[] from = numbers(box.get("from")), to = numbers(box.get("to"));
             for (var entry : box.getAsJsonObject("faces").entrySet()) {
@@ -296,7 +297,7 @@ class TableModelsTest {
 
     /** Whoever looks into the cup or a pouch sees its inside, never what is behind it. */
     @Test void nothingShowsThroughTheBottoms() {
-        for (ResourceLocation id : TableModels.SETS.values().stream().flatMap(TableModels.Set::all).toList()) {
+        for (Identifier id : TableModels.SETS.values().stream().flatMap(TableModels.Set::all).toList()) {
             List<Box> boxes = boxes(id);
             List<Face> faces = boxes.stream().flatMap(Box::faces).toList();
             // The mouth is what is open in the plane of the brim.
@@ -312,7 +313,7 @@ class TableModelsTest {
 
     /** Two sides in one plane would flicker. */
     @Test void noTwoSidesShareAPlace() throws IOException {
-        for (ResourceLocation id : models()) {
+        for (Identifier id : models()) {
             List<Face> faces = boxes(id).stream().flatMap(Box::faces).toList();
             for (int i = 0; i < faces.size(); i++) for (int k = 0; k < i; k++) {
                 assertFalse(faces.get(i).covers(faces.get(k)), id + ": " + faces.get(i) + " and " + faces.get(k));
@@ -356,7 +357,7 @@ class TableModelsTest {
         }
     }
 
-    private static List<Box> boxes(ResourceLocation id) {
+    private static List<Box> boxes(Identifier id) {
         return model(id).getAsJsonArray("elements").asList().stream().map(JsonElement::getAsJsonObject)
                 .map(box -> new Box(numbers(box.get("from")), numbers(box.get("to")),
                         box.getAsJsonObject("faces").keySet().stream().map(Box.SIDES::indexOf).toList())).toList();
@@ -394,7 +395,7 @@ class TableModelsTest {
         for (TableModels.Set set : TableModels.SETS.values()) {
             assertTrue(Arrays.deepEquals(new float[][]{{8 - wide, 0, 8 - wide}, {8 + wide, 16, 8 + wide}}, bounds(set.cup())),
                     set.cup().toString());
-            for (ResourceLocation id : List.of(set.tied(), set.loose(), set.open())) {
+            for (Identifier id : List.of(set.tied(), set.loose(), set.open())) {
                 assertEquals(0, bounds(id)[0][1]);
                 assertEquals(16, bounds(id)[1][1]);
             }
